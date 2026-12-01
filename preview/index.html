@@ -17270,7 +17270,7 @@ function _tdcklItemsWithStatus(s,row){
     if(lastEvent?.dueOn&&['done','waived'].includes(it.completionState)) task._target=lastEvent.dueOn;
 
     if(kind==='assessment'&&!_tdaHasAssessment(s)){
-      Object.assign(task,{_status:'na',_naLabel:'No L2 configured'});
+      task._status='na';
     }else if(kind){
       const at=kind==='report'?(reportDone?report.checklistSubmittedAt:null):(s.status==='completed'?s.deliveryFinalizedAt:null);
       const actor=kind==='report'?report?.checklistSubmittedBy:s.deliveryFinalizedBy;
@@ -17284,7 +17284,6 @@ function _tdcklItemsWithStatus(s,row){
       task._status='pending';
     }else if(it.isNA){
       task._timing=it.deadlineMissed?'Deadline missed':'';
-      task._naLabel=it.completionState==='waived'?'N/A':'Historical N/A';
     }else if(it.completedOn){
       task._timing=it.completionResult==='on_time'?'On time':it.completionResult==='late'?'Late':'Self-reported';
     }else{
@@ -17334,11 +17333,10 @@ function _tdcklCompletionDate(it){
 function _tdcklVerifiedStatusHtml(row,it,locked){
   const done=it._status==='completed';
   const waived=it._status==='na';
-  const pendingWaiver=it.completionState==='waiver_requested';
   const icon=_tdIconSvg(waived?'x':'check','currentColor',18);
   const style=`tdckl-check${done?' is-done':''}`;
-  if(locked||it._kind||done||waived||pendingWaiver){
-    const label=done?'Completed':waived?'Not applicable':pendingWaiver?'N/A requested':it._kind?'Tracked automatically':'Open';
+  if(locked||it._kind||done||waived){
+    const label=done?'Completed':waived?'Skipped':it._kind?'Tracked automatically':'Open';
     return `<span class="${style}" role="img" aria-label="${label}" title="${label}">${icon}</span>`;
   }
   const name=`Mark complete: ${Utils.esc(it.task)}`;
@@ -17354,8 +17352,7 @@ function _tdcklActionsHtml(s,row,it,locked){
     onclick="_tdcklConfirmStatus('${id}',${index},'undo',this)">${_pdpSvg('undo',15)}</button>`:'';
   const history=it._automaticEvent||it.completionEvents?.length?`<button type="button" class="tdckl-item-tool"
     aria-label="View history: ${task}" title="View history" onclick="_tdcklOpenHistory('${id}',${index})">${_tdIconSvg('filetext','currentColor',15)}</button>`:'';
-  const na=_tdcklNotApplicableHtml(s,row,it,locked);
-  return `<div class="tdckl-item-tools">${reopen}${history}${na}</div>`;
+  return `<div class="tdckl-item-tools">${reopen}${history}</div>`;
 }
 
 function _tdcklOpenHistory(rowId,itemIndex){
@@ -17383,29 +17380,11 @@ function _tdcklTimingHtml(it){
   return `<span class="tdckl-timing" style="color:${color}">${Utils.esc(timing||'—')}</span>`;
 }
 
-function _tdcklNotApplicableHtml(s,row,it,locked){
-  const id=Utils.esc(row.id), i=it._i;
-  const button=(label,action,handler='_tdcklWriteAction')=>`<button type="button" class="btn btn-secondary btn-xs" onclick="${handler}('${id}',${i},'${action}',this)">${label}</button>`;
-  if(it._status==='na'){
-    const label=Utils.esc(it._naLabel||'N/A');
-    return locked||it._kind?label:`${label} ${button('Clear','undo','_tdcklConfirmStatus')}`;
-  }
-  if(it.completionState==='waiver_requested'){
-    if(locked) return 'Requested';
-    const canDecide=Auth.user&&it.naRequestedBy!==Auth.user.id&&
-      (Auth.user.isAdmin||[s.trainerId,s.coFacilitatorId,s.createdBy].some(id=>_tdIsAboveInChain(id,Auth.user.id)));
-    return `<div style="display:flex;gap:4px;flex-wrap:wrap"><span>Requested</span>
-      ${canDecide?button('Approve','approve')+button('Decline','deny'):''}${button('Withdraw','undo')}</div>`;
-  }
-  return locked||it._kind||it._status==='completed'?'':button('N/A','na');
-}
-
 function _tdcklConfirmStatus(rowId,itemIndex,action,button){
   const item=SessionChecklistDB.byId(rowId)?.items?.[itemIndex];
   if(!item||_tdcklWritesInFlight.has(rowId)) return;
   const completing=action==='done';
   const message=completing?'Did you complete this item today? Choose Continue to record today’s date and time.'
-    :item.isNA?'Reopening clears the N/A status. The previous decision stays in History.'
     :'Reopening clears the current completion date. The previous completion stays in History. When you mark it complete again, LEAP records a new date and time.';
   confirm$(completing?'Mark checklist item complete':'Reopen checklist item',
     `<p><strong>${Utils.esc(item.task)}</strong></p><p>${message}</p>`,
@@ -17417,16 +17396,11 @@ const _tdcklWritesInFlight=new Set();
 async function _tdcklWriteAction(rowId,itemIndex,action,button,extra={}){
   const row=SessionChecklistDB.byId(rowId);
   if(!row||_tdcklWritesInFlight.has(rowId)) return;
-  let reason=null;
-  if(action==='na'){
-    reason=prompt('Why does this checklist item not apply?')?.trim();
-    if(!reason) return;
-  }
   _tdcklWritesInFlight.add(rowId);
   if(button) button.disabled=true;
   try{
     const {data,error}=await sb.rpc('change_trainer_checklist_item',{
-      p_row:rowId,p_index:itemIndex,p_task:row.items?.[itemIndex]?.task||null,p_action:action,p_reason:reason,...extra
+      p_row:rowId,p_index:itemIndex,p_task:row.items?.[itemIndex]?.task||null,p_action:action,...extra
     });
     if(error) throw error;
     const saved=rowToCamel('session_checklists',Array.isArray(data)?data[0]:data);
@@ -17773,17 +17747,6 @@ async function _tdcklSetCompletedOn(rowId,itemIndex,dateStr){
     renderTrainingDetail();
   }catch(e){ /* error already surfaced */ }
 }
-async function _tdcklToggleNA(rowId,itemIndex){
-  const row=SessionChecklistDB.byId(rowId); if(!row) return;
-  const cur=(row.items||[])[itemIndex]; if(!cur) return;
-  if(_tdcklGuardLocked(row,cur.phase||'pre')) return;
-  const turningOn=!cur.isNA;
-  const items=(row.items||[]).map((it,i)=>i===itemIndex?{...it,isNA:turningOn,completedOn:turningOn?null:it.completedOn,completedOnTs:turningOn?null:it.completedOnTs}:it);
-  try{
-    await SessionChecklistDB.update(rowId,{sessionId:row.sessionId,templateId:row.templateId,templateTitle:row.templateTitle,items});
-    renderTrainingDetail();
-  }catch(e){ /* error already surfaced */ }
-}
 // Inline "+ Add Item" (2026-08-07, round 3, per Sandra: session-only, "should not reflect in the
 // template") -- appended directly to this session's own snapshot, tagged custom:true purely for
 // bookkeeping/future filtering; it's already impossible for this to write back to
@@ -17990,7 +17953,7 @@ function _tdcklBoardHtml(s,row){
         <td style="font-size:11px;color:var(--text3);padding:6px 4px;white-space:nowrap;vertical-align:top">${verified&&it._target?Utils.esc(Utils.formatDate(it._target)):_tdcklTargetDateLabel(s,it.phase||'pre',it.timelineDays)}</td>
         ${verified?`<td class="tdckl-completion-date">${_tdcklCompletionDate(it)}</td>`:''}
         <td style="padding:6px 4px;vertical-align:top">
-          ${verified?_tdcklVerifiedStatusHtml(row,it,locked):`<span style="display:inline-flex;align-items:center;gap:5px;${locked?'':'cursor:pointer'}" title="${locked?'Locked':(it.isNA?'Marked N/A -- click to un-mark':'Mark as Not Applicable')}" ${locked?'':`onclick="_tdcklToggleNA('${row.id}',${it._i})"`}>${iconHtml}</span>`}
+          ${verified?_tdcklVerifiedStatusHtml(row,it,locked):`<span>${iconHtml}</span>`}
         </td>
         ${verified?`
           <td style="padding:6px 4px;vertical-align:top">${_tdcklTimingHtml(it)}</td>
@@ -18039,11 +18002,10 @@ function _tdcklBoardHtml(s,row){
   withStatus.forEach(it=>{ overallCounts[it._status]=(overallCounts[it._status]||0)+1; });
   const summaryRow=`<div style="display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center;margin:14px 0 4px">
     ${_tdcklProgressRing(overallPct)}
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
       ${_tdaKpiCard('check','var(--green)','Completed',overallCounts.completed)}
       ${_tdaKpiCard('clock','var(--amber)','Pending',overallCounts.pending)}
       ${_tdaKpiCard('x','#64748b','Not Started',overallCounts.not_started)}
-      ${_tdaKpiCard('question','#94a3b8','N/A',overallCounts.na)}
     </div>
   </div>`;
   return `<div class="card" style="padding:18px 20px">
