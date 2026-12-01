@@ -1741,7 +1741,6 @@
 .td-ilt-stages li[data-schedule=tentative] small{color:#854d0e;font-weight:700}
 .td-ilt-stages li[data-schedule=confirmed] small{color:#166534;font-weight:700}
 .td-ilt-schedule-history{display:flex;flex-wrap:wrap;gap:6px 22px;padding-top:10px;margin-top:10px;border-top:1px solid var(--border-lt);font-size:11.5px;color:var(--text2)}
-.tdckl-status{display:flex;align-items:center;gap:6px;font-size:11px}
 .tdckl-check{display:inline-flex;align-items:center;justify-content:center;flex:none;width:27px;height:27px;padding:0;color:#64748b;background:#f1f5f9;border:1px solid #dbe2ea;border-radius:6px}
 button.tdckl-check{cursor:pointer}
 button.tdckl-check:hover{background:#e2e8f0}
@@ -1750,10 +1749,17 @@ button.tdckl-check:focus-visible{outline:2px solid var(--pri);outline-offset:2px
 button.tdckl-check.is-done:hover{background:#bbf7d0}
 .tdckl-table-wrap{overflow-x:auto}
 .tdckl-timing{display:inline-block;font-size:11px;white-space:nowrap}
-.tdckl-item-tools{display:flex;align-items:flex-start;gap:4px;margin-top:4px;font-size:11px}
+.tdckl-item-tools{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:11px}
+.tdckl-completion-date{padding:6px 4px;vertical-align:top;white-space:nowrap;font-size:11px;color:var(--text2)}
+.tdckl-history{position:fixed;inset:0 0 0 auto;margin:0;padding:0;border:0;width:min(100vw,460px);max-width:100vw;height:100dvh;max-height:100dvh;background:var(--white);color:var(--text);box-shadow:-8px 0 48px #0003}
+.tdckl-history[open]{display:flex;flex-direction:column;animation:drSlide .26s cubic-bezier(.16,1,.3,1)}
+.tdckl-history::backdrop{background:rgba(15,23,42,.36)}
+.tdckl-history-thread{list-style:none;margin:0;padding:0;display:grid;gap:18px}
+.tdckl-history-thread li{border-inline-start:2px solid var(--border);padding-inline-start:12px;font-size:13px;overflow-wrap:anywhere}
+.tdckl-history-thread p{margin:4px 0;color:var(--text2);font-size:12px}
 .tdckl-item-tool{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:5px;background:transparent;color:#475569;cursor:pointer;list-style:none}
 .tdckl-item-tool:hover{background:#e2e8f0}
-.tdckl-item-tool::-webkit-details-marker{display:none}
+
 .td-ilt-optional-eval{margin-top:6px}
 .td-ilt-status-badge[data-status=scheduled]{background:#dbeafe;color:#164287;border-color:#7aa2df}
 .td-ilt-status-badge[data-status=completed]{background:#dcfce7;color:#17653a;border-color:#5db584}
@@ -3269,6 +3275,16 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
 </div>
 
 <!-- ══ PANEL: MANAGE LIST (Positions / Venues / Modalities / Deliverable Types / Categories / Audiences) ════════════ -->
+<dialog id="tdckl-history" class="tdckl-history" aria-labelledby="tdckl-history-title">
+  <div class="drawer-hdr">
+    <div class="drawer-hdr-meta">
+      <div class="drawer-title" id="tdckl-history-title">Checklist History</div>
+      <div class="drawer-sub" id="tdckl-history-task"></div>
+    </div>
+    <button type="button" class="btn btn-ghost btn-sm" aria-label="Close history" onclick="this.closest('dialog').close()" autofocus>✕</button>
+  </div>
+  <div class="drawer-body"><ol id="tdckl-history-thread" class="tdckl-history-thread"></ol></div>
+</dialog>
 <div id="modal-listmanage" class="drawer-overlay" onclick="if(event.target===this)closeListManageDrawer()">
   <div class="drawer" onclick="event.stopPropagation()" style="width:min(80vw,720px)">
     <div class="drawer-hdr">
@@ -17289,9 +17305,9 @@ function _tdcklCloseoutRemaining(s,row){
     (it._status!=='completed'&&it._status!=='na'||it._status==='na'&&it.mandatory&&!it._kind&&it.completionState!=='waived')).map(it=>it.task);
 }
 
-function _tdcklWhen(timestamp){
+function _tdcklWhen(timestamp,dateOnly=false){
   const date=new Date(timestamp);
-  return Number.isNaN(date.getTime())?'Date unavailable':new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(date);
+  return Number.isNaN(date.getTime())?'Date unavailable':new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',...(dateOnly?{}:{timeStyle:'short'})}).format(date);
 }
 
 function _tdScheduleMilestoneHistory(s){
@@ -17308,33 +17324,57 @@ function _tdScheduleMilestoneHistory(s){
 }
 
 
-function _tdcklVerifiedStatusHtml(s,row,it,locked){
+
+function _tdcklCompletionDate(it){
+  if(it._status!=='completed') return '';
+  const stamp=it._automaticEvent?.at||(it.completionResult?it.completedOnTs:null)||(!it._kind?it.completedOn:null);
+  return stamp?Utils.esc(_tdcklWhen(stamp,true)):'';
+}
+
+function _tdcklVerifiedStatusHtml(row,it,locked){
   const done=it._status==='completed';
-  const waived=it._status==='na'||it.completionState==='waiver_requested';
-  const stamp=it._automaticEvent?.at||(it.completionResult?it.completedOnTs:null);
-  const date=done&&(stamp?_tdcklWhen(stamp):!it._kind&&it.completedOn?Utils.formatDate(it.completedOn):'');
-  const icon=_tdIconSvg('check','currentColor',18);
+  const waived=it._status==='na';
+  const pendingWaiver=it.completionState==='waiver_requested';
+  const icon=_tdIconSvg(waived?'x':'check','currentColor',18);
   const style=`tdckl-check${done?' is-done':''}`;
+  if(locked||it._kind||done||waived||pendingWaiver){
+    const label=done?'Completed':waived?'Not applicable':pendingWaiver?'N/A requested':it._kind?'Tracked automatically':'Open';
+    return `<span class="${style}" role="img" aria-label="${label}" title="${label}">${icon}</span>`;
+  }
   const name=`Mark complete: ${Utils.esc(it.task)}`;
-  const check=waived?'':locked||it._kind||done
-    ?`<span class="${style}" role="img" aria-label="${done?'Completed':it._kind?'Tracked automatically':'Open'}">${icon}</span>`
-    :`<button type="button" class="${style}" aria-label="${name}" title="${name}"
-      onclick="_tdcklConfirmStatus('${Utils.esc(row.id)}',${it._i},'done',this)">${icon}</button>`;
-  const status=`<div class="tdckl-status">${check}${date?Utils.esc(date):waived?'—':it._kind&&!done?'Automatic':done?'Completed':''}</div>`;
-  const events=it._automaticEvent?[...(it.completionEvents||[]),it._automaticEvent]:(it.completionEvents||[]);
+  return `<button type="button" class="${style}" aria-label="${name}" title="${name}"
+    onclick="_tdcklConfirmStatus('${Utils.esc(row.id)}',${it._i},'done',this)">${icon}</button>`;
+}
+
+function _tdcklActionsHtml(s,row,it,locked){
+  const id=Utils.esc(row.id), index=it._i, task=Utils.esc(it.task);
   const completedBy=it.completionEvents?.findLast(e=>e.action==='done')?.actorId||s.trainerId||s.coFacilitatorId||s.createdBy;
-  const canReopen=done&&!it._kind&&!locked&&Auth.user&&(Auth.user.isAdmin||_tdIsAboveInChain(completedBy,Auth.user.id));
-  const reopen=canReopen?`<button type="button" class="tdckl-item-tool" aria-label="Reopen: ${Utils.esc(it.task)}" title="Reopen" onclick="_tdcklConfirmStatus('${Utils.esc(row.id)}',${it._i},'undo',this)">${_pdpSvg('undo',15)}</button>`:'';
-  if(!events.length&&!reopen) return status;
+  const canReopen=it._status==='completed'&&!it._kind&&!locked&&Auth.user&&(Auth.user.isAdmin||_tdIsAboveInChain(completedBy,Auth.user.id));
+  const reopen=canReopen?`<button type="button" class="tdckl-item-tool" aria-label="Reopen: ${task}" title="Reopen"
+    onclick="_tdcklConfirmStatus('${id}',${index},'undo',this)">${_pdpSvg('undo',15)}</button>`:'';
+  const history=it._automaticEvent||it.completionEvents?.length?`<button type="button" class="tdckl-item-tool"
+    aria-label="View history: ${task}" title="View history" onclick="_tdcklOpenHistory('${id}',${index})">${_tdIconSvg('filetext','currentColor',15)}</button>`:'';
+  const na=_tdcklNotApplicableHtml(s,row,it,locked);
+  return `<div class="tdckl-item-tools">${reopen}${history}${na}</div>`;
+}
+
+function _tdcklOpenHistory(rowId,itemIndex){
+  const row=SessionChecklistDB.byId(rowId);
+  const s=row&&TrSessionDB.byId(row.sessionId);
+  if(!s) return;
+  const it=_tdcklItemsWithStatus(s,row).find(item=>item._i===itemIndex);
+  if(!it) return;
+  const events=[...(it.completionEvents||[]),...(it._automaticEvent?[it._automaticEvent]:[])];
+  if(!events.length) return;
   const labels={done:'Done',na:'N/A requested or recorded',approve:'Waiver approved',deny:'Waiver declined',undo:'Reopened',auto:'Recorded by LEAP'};
-  const history=events.length?`<details>
-    <summary class="tdckl-item-tool" aria-label="View history: ${Utils.esc(it.task)}" title="View history">${_tdIconSvg('filetext','currentColor',15)}</summary>
-    <ul style="margin:4px 0;padding-inline-start:16px">${events.slice().reverse().map(e=>`<li>${labels[e.action]||'Updated'}
-      · ${Utils.esc(_tdcklWhen(e.at))}${e.actorId?` · ${Utils.esc(_lpName(e.actorId)||'')}`:''}
-      ${e.dueOn?` · Due ${Utils.esc(Utils.formatDate(e.dueOn))}`:''}
-      ${e.reason?` · ${Utils.esc(e.reason)}`:''}${e.deadlineMissed?' · Deadline missed':''}</li>`).join('')}</ul>
-  </details>`:'';
-  return status+`<div class="tdckl-item-tools">${reopen}${history}</div>`;
+  document.getElementById('tdckl-history-task').textContent=it.task;
+  document.getElementById('tdckl-history-thread').innerHTML=events.reverse().map(e=>`<li>
+    <strong>${labels[e.action]||'Updated'}</strong>
+    <p>${Utils.esc(_tdcklWhen(e.at))}${e.actorId?` · ${Utils.esc(_lpName(e.actorId)||'')}`:''}</p>
+    ${e.dueOn?`<p>Due ${Utils.esc(Utils.formatDate(e.dueOn))}${e.deadlineMissed?' · Deadline missed':''}</p>`:''}
+    ${e.reason?`<p>${Utils.esc(e.reason)}</p>`:''}
+  </li>`).join('');
+  document.getElementById('tdckl-history').showModal();
 }
 
 function _tdcklTimingHtml(it){
@@ -17357,7 +17397,7 @@ function _tdcklNotApplicableHtml(s,row,it,locked){
     return `<div style="display:flex;gap:4px;flex-wrap:wrap"><span>Requested</span>
       ${canDecide?button('Approve','approve')+button('Decline','deny'):''}${button('Withdraw','undo')}</div>`;
   }
-  return locked||it._kind||it._status==='completed'?'—':button('N/A','na');
+  return locked||it._kind||it._status==='completed'?'':button('N/A','na');
 }
 
 function _tdcklConfirmStatus(rowId,itemIndex,action,button){
@@ -17948,18 +17988,19 @@ function _tdcklBoardHtml(s,row){
         <td style="font-size:11px;color:var(--text3);padding:6px 4px;white-space:nowrap;vertical-align:top">${it._i+1}</td>
         <td style="font-size:12.5px;padding:6px 4px;vertical-align:top">${Utils.esc(it.task)}${mandatoryMark}${infoIcon}${noteBubble}${verified?remove:''}</td>
         <td style="font-size:11px;color:var(--text3);padding:6px 4px;white-space:nowrap;vertical-align:top">${verified&&it._target?Utils.esc(Utils.formatDate(it._target)):_tdcklTargetDateLabel(s,it.phase||'pre',it.timelineDays)}</td>
+        ${verified?`<td class="tdckl-completion-date">${_tdcklCompletionDate(it)}</td>`:''}
         <td style="padding:6px 4px;vertical-align:top">
-          ${verified?_tdcklVerifiedStatusHtml(s,row,it,locked):`<span style="display:inline-flex;align-items:center;gap:5px;${locked?'':'cursor:pointer'}" title="${locked?'Locked':(it.isNA?'Marked N/A -- click to un-mark':'Mark as Not Applicable')}" ${locked?'':`onclick="_tdcklToggleNA('${row.id}',${it._i})"`}>${iconHtml}</span>`}
+          ${verified?_tdcklVerifiedStatusHtml(row,it,locked):`<span style="display:inline-flex;align-items:center;gap:5px;${locked?'':'cursor:pointer'}" title="${locked?'Locked':(it.isNA?'Marked N/A -- click to un-mark':'Mark as Not Applicable')}" ${locked?'':`onclick="_tdcklToggleNA('${row.id}',${it._i})"`}>${iconHtml}</span>`}
         </td>
         ${verified?`
           <td style="padding:6px 4px;vertical-align:top">${_tdcklTimingHtml(it)}</td>
-          <td style="padding:6px 4px;vertical-align:top">${_tdcklNotApplicableHtml(s,row,it,locked)}</td>
+          <td style="padding:6px 4px;vertical-align:top">${_tdcklActionsHtml(s,row,it,locked)}</td>
         `:`
           <td style="padding:6px 4px;vertical-align:top;white-space:nowrap"><input type="date" class="form-control" style="font-size:11px;padding:3px 5px;width:118px" value="${completedOnVal}" ${(it.isNA||locked)?'disabled':''} onchange="_tdcklSetCompletedOn('${row.id}',${it._i},this.value)"></td>
           <td style="padding:6px 2px;vertical-align:top">${remove}</td>
         `}
       </tr>`;
-    }).join(''):`<tr><td colspan="6" style="font-size:11.5px;color:var(--text3);padding:10px 4px">No items in this phase.</td></tr>`;
+    }).join(''):`<tr><td colspan="${verified?7:6}" style="font-size:11.5px;color:var(--text3);padding:10px 4px">No items in this phase.</td></tr>`;
     const lockBadge=locked?`<span title="Locked -- no further edits allowed for this phase" style="display:inline-flex;align-items:center;gap:3px;font-size:9.5px;font-weight:700;color:#64748b;background:#f1f5f9;padding:2px 6px;border-radius:4px;margin-left:6px">${_tdIconSvg('lock','#64748b',10)} LOCKED</span>`:'';
     return `<div>
       <div style="background:${p.bg};border-radius:8px 8px 0 0;padding:10px 12px">
@@ -17983,9 +18024,10 @@ function _tdcklBoardHtml(s,row){
             <th style="text-align:left;font-size:10px;color:var(--text3);padding:4px;width:22px">#</th>
             <th style="text-align:left;font-size:10px;color:var(--text3);padding:4px">Checklist Item</th>
             <th style="text-align:left;font-size:10px;color:var(--text3);padding:4px">Target Date</th>
+            ${verified?'<th style="text-align:left;font-size:10px;color:var(--text3);padding:4px">Completion Date</th>':''}
             <th style="text-align:left;font-size:10px;color:var(--text3);padding:4px">Status</th>
             <th style="text-align:left;font-size:10px;color:var(--text3);padding:4px">${verified?'Timing':'Completed On'}</th>
-            <th style="text-align:left;font-size:10px;color:var(--text3);padding:4px">${verified?'N/A':''}</th>
+            <th style="text-align:left;font-size:10px;color:var(--text3);padding:4px">${verified?'Actions':''}</th>
           </tr></thead>
           <tbody>${rowsHtml}</tbody>
         </table></div>
