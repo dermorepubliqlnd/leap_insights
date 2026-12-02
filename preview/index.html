@@ -3934,6 +3934,7 @@ const _FIELD_MAPS = {
     isMandatory:'is_mandatory',
     // v5.14d (2026-11-10, per Sandra): Training Report required? (false = SME-led, survey results only)
     reportRequired:'report_required', reportWaiverReason:'report_waiver_reason', reportWaiverNote:'report_waiver_note',
+    smeObservationRequired:'sme_observation_required', // v5.20f
     // Trainer Checklist template selector (Phase D2, 2026-08-07): which Checklist Template
     // (see checklist_templates) applies to this ILT session. Additive, nullable.
     checklistTemplateId:'checklist_template_id',
@@ -13633,6 +13634,13 @@ function _tdTypeBadge(dt){
 // every L1 dashboard/scorecard keeps reading it unchanged.
 const TD_REPORT_WAIVER_REASONS={sme_led:'SME-led session',other:'Other'};
 function _tdReportWaived(s){ return !!s && s.reportRequired===false && (s.deliveryType==='ILT'||s.deliveryType==='VILT'); }
+/* v5.20f (2026-12-03, per Sandra): the SME Observation is now a per-session choice made at setup,
+   not an automatic consequence of waiving the Training Report. Null/undefined counts as required so
+   every session that existed before this change keeps its current behaviour. The observation is
+   owned by the L&D co-facilitator -- the same person the Report SLA is already charged to. */
+function _tdSmeObsRequired(s){ return _tdReportWaived(s) && s.smeObservationRequired!==false; }
+function _tdSmeObsOwnerId(s){ return s?(s.coFacilitatorId||s.trainerId||null):null; }
+function _tdSmeObsOwnerName(s){ const u=_tdSmeObsOwnerId(s)?DB.byId(_tdSmeObsOwnerId(s)):null; return u?`${u.firstName||''} ${u.lastName||''}`.trim():''; }
 function _tdReportReqLabel(s){ if(!_tdReportWaived(s)) return 'Required'; const r=TD_REPORT_WAIVER_REASONS[s.reportWaiverReason]||'Not required'; return 'Not required — '+r+(s.reportWaiverNote?' ('+s.reportWaiverNote+')':'')+' · survey results only'; }
 function _tdReportReqViewHtml(s){ if(!(s.deliveryType==='ILT'||s.deliveryType==='VILT')) return ''; return _tddInfoBlock('edit3','#d97706','Training Report',_tdReportWaived(s)?`<span class="badge" style="background:#fef3c7;color:#92400e">Not required</span> <span style="font-weight:400;font-size:12px;color:var(--text2)">${Utils.esc((TD_REPORT_WAIVER_REASONS[s.reportWaiverReason]||'')+(s.reportWaiverNote?' — '+s.reportWaiverNote:''))} · survey results only</span>`:'Required'); }
 function _tdReportReqEditHtml(s){
@@ -13643,12 +13651,20 @@ function _tdReportReqControl(s,st){
   const rep=TrainingReportsDB.all().find(r=>r.sessionId===s.id&&(r.status==='submitted'||r.status==='approved'));
   const locked=s.status==='completed'||!!rep;
   const val=_tdReportWaived(s)?(s.reportWaiverReason||'sme_led'):'yes';
-  return `<select id="tdd-report-req" class="form-control" style="${st}" ${locked?'disabled':''} onchange="document.getElementById('tdd-report-note-wrap').classList.toggle('hidden',this.value==='yes')">
+  return `<select id="tdd-report-req" class="form-control" style="${st}" ${locked?'disabled':''} onchange="document.getElementById('tdd-report-note-wrap').classList.toggle('hidden',this.value==='yes');document.getElementById('tdd-sme-obs-wrap').classList.toggle('hidden',this.value==='yes')">
       <option value="yes" ${val==='yes'?'selected':''}>Required (trainer submits report)</option>
       <option value="sme_led" ${val==='sme_led'?'selected':''}>Not required — SME-led (survey results only)</option>
       <option value="other" ${val==='other'?'selected':''}>Not required — Other (survey results only)</option>
     </select>
     <div id="tdd-report-note-wrap" class="${val==='yes'?'hidden':''}" style="margin-top:5px"><input type="text" id="tdd-report-note" class="form-control" style="${st}" placeholder="Note (required for Other)" value="${Utils.esc(s.reportWaiverNote||'')}" ${locked?'disabled':''}></div>
+    <div id="tdd-sme-obs-wrap" class="${val==='yes'?'hidden':''}" style="margin-top:7px">
+      <label class="form-label" style="font-size:11.5px;margin-bottom:3px;display:block">Will the SME be observed?</label>
+      <select id="tdd-sme-obs" class="form-control" style="${st}" ${locked?'disabled':''}>
+        <option value="yes" ${s.smeObservationRequired!==false?'selected':''}>Yes — SME Observation required to close</option>
+        <option value="no" ${s.smeObservationRequired===false?'selected':''}>No — close on survey results alone</option>
+      </select>
+      <div style="font-size:11px;color:var(--text3);margin-top:3px">If Yes, the observation is due 2 working days after the session ends, same as a Training Report, and is owned by the L&amp;D co-facilitator.</div>
+    </div>
     ${locked?'<div style="font-size:11px;color:var(--text3);margin-top:3px">Locked once Delivery Complete or a report is submitted.</div>':''}`;
 }
 function _tdHasNoReportRequirement(s){
@@ -13663,7 +13679,11 @@ function _tdSlaSubmittedAt(s){
   if(_tdReportWaived(s)){
     const r=TrainingReportsDB.all().find(x=>x.sessionId===s.id&&(x.status==='submitted'||x.status==='approved')&&x.submittedAt);
     const o=(typeof SmeObsDB!=='undefined'?SmeObsDB.all():[]).filter(x=>x.sessionId===s.id&&x.status==='submitted'&&x.submittedAt).map(x=>x.submittedAt).sort().pop();
-    if(!r||!o) return null; return String(r.submittedAt)>String(o)?r.submittedAt:o;
+    if(!r) return null;
+    // v5.20f: when no observation is required the clock stops at the survey results alone --
+    // otherwise the SLA would never complete and the co-facilitator would carry a permanent late mark.
+    if(!_tdSmeObsRequired(s)) return r.submittedAt;
+    if(!o) return null; return String(r.submittedAt)>String(o)?r.submittedAt:o;
   }
   const rep=TrainingReportsDB.all().find(x=>x.sessionId===s.id);
   return rep?.emailSentOn||(rep?.status!=='awaiting_email'?rep?.submittedAt:null)||null;
@@ -13674,7 +13694,7 @@ function _tdPostDeliveryState(s){
     if(_tdSessionFullyClosed(s)) return {label:'Fully Closed',bg:'#dcfce7',fg:'#15803d'};
     const r0=TrainingReportsDB.all().find(r=>r.sessionId===s.id);
     if(!(r0&&(r0.status==='submitted'||r0.status==='approved'))) return {label:'Survey Pending',bg:'#fef9c3',fg:'#a16207'};
-    if(!_smeObsDone(s)) return {label:'Observation Pending',bg:'#fef9c3',fg:'#a16207'}; // v5.14e
+    if(_tdSmeObsRequired(s)&&!_smeObsDone(s)) return {label:'Observation Pending',bg:'#fef9c3',fg:'#a16207'}; // v5.14e; v5.20f only when required
     if(_tdL3Applicable(s)&&!_tdL3Complete(s)) return _tdl3Status(s)==='overdue'?{label:'L3 Overdue',bg:'#fee2e2',fg:'#dc2626'}:{label:'L3 Pending',bg:'#fef9c3',fg:'#a16207'};
     if(_tdL4Applicable(s)&&!_tdL4Complete(s)) return {label:'L4 Pending',bg:'#fef9c3',fg:'#a16207'};
     return {label:'Survey Submitted',bg:'#dbeafe',fg:'#1d4ed8'};
@@ -14834,13 +14854,20 @@ function _smeCalc(ratings){
 }
 function _smeDecisionChip(d){ const m={'VALIDATED':['#dcfce7','#15803d'],'CONDITIONAL PASS / REVALIDATION REQUIRED':['#fef3c7','#92400e'],'NOT YET VALIDATED':['#fee2e2','#b91c1c']}[d]||['#f1f5f9','#475569']; return `<span class="badge" style="background:${m[0]};color:${m[1]}">${Utils.esc(d||'—')}</span>`; }
 function _smeCanCreate(s){ const me=Auth.user; return !!me&&(me.isAdmin||Auth.formAccess(me).trainerEval||_tdCanEditSession(s)); }
-function _smeCanEdit(o){ const me=Auth.user; return !!me&&!!o&&o.status==='draft'&&(me.isAdmin||o.assessorId===me.id); }
+// v5.20f: the assigned owner, anyone above them in the reporting line, or an admin -- the same
+// rule the rest of the app uses, so a pre-assigned observation is never stuck with one person.
+function _smeCanEdit(o){ const me=Auth.user; if(!me||!o||o.status!=='draft') return false;
+  if(me.isAdmin||o.assessorId===me.id) return true;
+  return _tdIsAboveInChain(o.assessorId,me.id); }
 function _smeName(s){ if(s.guestTrainerName) return s.guestTrainerName; const u=s.trainerId?DB.byId(s.trainerId):null; return u?`${u.firstName||''} ${u.lastName||''}`.trim():''; }
 async function smeStart(sessionId){
   const s=TrSessionDB.byId(sessionId); if(!s||!_smeCanCreate(s)) return;
   const me=Auth.user;
   try{
-    const o=await SmeObsDB.create({sessionId:s.id,smeName:_smeName(s),smeDeptRole:'',assessorId:me.id,assessorRole:me.id===s.coFacilitatorId?'Co-Facilitator':'L&D',
+    // v5.20f (2026-12-03, per Sandra): the observation belongs to the L&D co-facilitator, not to
+    // whoever happens to open it first -- this is the person the Report SLA is already charged to.
+    const ownerId=_tdSmeObsOwnerId(s)||me.id;
+    const o=await SmeObsDB.create({sessionId:s.id,smeName:_smeName(s),smeDeptRole:'',assessorId:ownerId,assessorRole:ownerId===s.coFacilitatorId?'Co-Facilitator':'L&D',
       validationDate:s.trainingDate||null,validationType:'Actual Workplace Facilitation',topic:s.trainingProgram||'',durationObserved:(typeof _rpDur==='function'?_rpDur(s.durationHours):''),
       setting:(typeof _venueDisplayName==='function'?_venueDisplayName(s):'')||'',ratings:{},evidence:{},status:'draft'});
     _smeDraftFor=null; renderTrainingDetail(); toast('SME Observation started.','success');
@@ -14864,6 +14891,7 @@ function _smeRenderTab(s){
   const intro=`<div style="font-size:12.5px;color:var(--text3);margin-bottom:12px">Basic Facilitation Skills – Facilitation Validation Form. Completed by the co-facilitator for the SME. No acknowledgement step — download the PDF and send it to the SME. Not counted in any L&amp;D scorecard.</div>`;
   if(!o){
     return `<div class="card" style="padding:22px 24px"><div style="font-weight:700;font-size:15px;margin-bottom:6px">SME Facilitation Observation</div>${intro}
+      ${_tdSmeObsOwnerName(s)?`<div style="font-size:12.5px;color:var(--text3);margin-bottom:8px">Owner: <strong>${Utils.esc(_tdSmeObsOwnerName(s))}</strong> &middot; due 2 working days after the session ends</div>`:''}
       ${_smeCanCreate(s)?`<button class="btn btn-primary btn-sm" onclick="smeStart('${s.id}')">+ Start Observation</button>`:'<div style="font-size:12.5px;color:var(--text3)">No observation yet. The co-facilitator or anyone with Trainer Evaluation access can start it.</div>'}</div>`;
   }
   const d=_smeLoad(o), ed=_smeCanEdit(o), dis=ed?'':'disabled', esc=Utils.esc, st='font-size:12.5px;padding:5px 8px';
@@ -15842,7 +15870,7 @@ function _tdVisibleDetailTabs(s,_tdMoActive,_tdGrp){
     // Self-led/owner-type sessions do not use trainer evaluation.
     .filter(t=>t.id!=='trainer-eval'||(!ownerType&&s.deliveryType!=='Self-led'&&s.deliveryType!=='SLT'))
     .filter(t=>t.id!=='checklist'||!_tdReportWaived(s))
-    .filter(t=>t.id!=='sme-obs'||_tdReportWaived(s))
+    .filter(t=>t.id!=='sme-obs'||_tdSmeObsRequired(s))
     .filter(t=>t.id!=='trainer-eval'||!_tdReportWaived(s))
   ).map(t=>t.id==='report'&&_tdReportWaived(s)?{...t,label:'Survey Results'}:t);
 }
@@ -16253,10 +16281,13 @@ async function tdDetailSave(statusChoice,trigger){
     d.reportRequired=!isSmeLed;
     d.reportWaiverReason=isSmeLed?'sme_led':null;
     d.reportWaiverNote=null;
+    if(isSmeLed&&s.smeObservationRequired==null) d.smeObservationRequired=true; // v5.20f: default to observed
   }else if(_rrEl&&!_rrEl.disabled&&(deliveryType==='ILT'||deliveryType==='VILT')){
     const v=_rrEl.value;
     d.reportRequired=v==='yes'; d.reportWaiverReason=v==='yes'?null:v;
     d.reportWaiverNote=v==='yes'?null:(document.getElementById('tdd-report-note')?.value.trim()||null);
+    const _soEl=document.getElementById('tdd-sme-obs'); // v5.20f
+    d.smeObservationRequired=v==='yes'?true:(_soEl&&!_soEl.disabled?_soEl.value!=='no':(s.smeObservationRequired!==false));
     if(v==='other'&&!d.reportWaiverNote){
       const message='Add a note explaining why the Training Report is not required.';
       if(iltLayout) errs.push(message); else{ toast(message,'error'); return; }
@@ -17532,17 +17563,10 @@ function _tdl3MethodsDisplay(s){
   const methods=Array.isArray(s.l3Methods)?s.l3Methods:[];
   return methods.length?methods.map(m=>_TDL3_METHOD_LABELS[m]||m).join(', '):'—';
 }
-// End-to-end closure rollup. training_sessions.status='completed' means Delivery Complete only:
-// Attendance + applicable L2 are finalized and the delivery record is locked. Fully Closed is a
-// separate derived lifecycle state that additionally requires the Training Report plus applicable
-// L3 and L4 follow-through. Trainer Evaluation is intentionally tracked outside this gate.
-function _tdClosureStatus(s,report){
-  const deliveryDone=s.status==='completed';
-  const reportDone=!!report&&(report.status==='approved'||report.status==='submitted');
-  if(deliveryDone&&reportDone&&_tdL3Complete(s)&&_tdL4Complete(s)&&!_tdcklCloseoutRemaining(s).length) return {key:'closed',label:'Fully Closed',bg:'#f0fdf4',fg:'#16a34a'};
-  if(deliveryDone) return {key:'follow_through',label:'Post-Delivery Follow-through',bg:'#f0f9ff',fg:'#0284c7'};
-  return {key:'in_progress',label:'Delivery In Progress',bg:'#f1f5f9',fg:'#64748b'};
-}
+// v5.20f (2026-12-03, per Sandra): the parallel _tdClosureStatus() rollup was removed here. It had
+// no callers and computed closure WITHOUT the SME Observation check, so it disagreed with
+// _tdSessionFullyClosed() -- the single authoritative rule used by the Calendar, Session Progress,
+// the journey steps and the Excel export. See _tdSessionFullyClosed() for the closure definition.
 
 const _TDA_STATUS_STYLE={
   present:{bg:'var(--green-lt)',fg:'var(--green)',label:'Present'},
@@ -20511,7 +20535,7 @@ function _tdSessionFullyClosed(s){
   if(!s||s.status!=='completed') return false;
   const report=TrainingReportsDB.all().find(r=>r.sessionId===s.id);
   const reportDone=!!report&&(report.status==='submitted'||report.status==='approved');
-  return reportDone&&_tdL3Complete(s)&&_tdL4Complete(s)&&(!_tdReportWaived(s)||_smeObsDone(s))&&!_tdcklCloseoutRemaining(s).length; // v5.14e
+  return reportDone&&_tdL3Complete(s)&&_tdL4Complete(s)&&(!_tdSmeObsRequired(s)||_smeObsDone(s))&&!_tdcklCloseoutRemaining(s).length; // v5.14e; v5.20f
 }
 
 function _tdOverviewJourneySteps(s,ownerType){
@@ -20626,7 +20650,7 @@ function _tdOverviewJourneySteps(s,ownerType){
   const report=TrainingReportsDB.all().find(r=>r.sessionId===s.id);
   const reportState=report?(report.status==='submitted'||report.status==='approved'?'done':'in_progress'):'pending';
   steps.push({label:'Training Report',state:reportState,sub:_tdReportWaived(s)?'Survey results only':null});
-  if(_tdReportWaived(s)) steps.push({label:'SME Observation',state:_smeObsDone(s)?'done':(_smeObsFor(s)?'in_progress':'pending')}); // v5.14e
+  if(_tdSmeObsRequired(s)) steps.push({label:'SME Observation',state:_smeObsDone(s)?'done':(_smeObsFor(s)?'in_progress':'pending')}); // v5.14e; v5.20f
   if(_tdL3Applicable(s)) steps.push({label:'L3',state:_tdL3Complete(s)?'done':(_tdl3Status(s)==='overdue'?'in_progress':'pending'),sub:_tdL3Complete(s)?'Complete':(_tdl3Status(s)==='overdue'?'Overdue':null)});
   if(_tdL4Applicable(s)) steps.push({label:'L4',state:_tdL4Complete(s)?'done':'pending'});
   steps.push({label:'Fully Closed',state:_tdSessionFullyClosed(s)?'done':'pending'});
@@ -21064,7 +21088,7 @@ function _tdLinkedIltProgress(s,editing){
   if(assessment) stages.push({name:'L2 Assessments',tab:'assessments',done:done('L2 Assessments')});
   stages.push({name:reportLabel,tab:'report',done:reportDone,
     detail:report?.status==='awaiting_email'?'Awaiting Email Confirmation':reportDone?(waived?'Submitted':report.emailSentOn?'Email confirmed':'Submitted'):report?.status==='draft'?'Draft':''});
-  if(waived) stages.push({name:'SME Observation',tab:'sme-obs',done:_smeObsDone(s)});
+  if(_tdSmeObsRequired(s)) stages.push({name:'SME Observation',tab:'sme-obs',done:_smeObsDone(s)});
   if(l3) stages.push({name:'L3',tab:'l3eval',done:_tdL3Complete(s)});
   if(l4) stages.push({name:'L4',tab:'l4eval',done:_tdL4Complete(s)});
   stages.push({name:'Fully Closed',done:_tdSessionFullyClosed(s)});
