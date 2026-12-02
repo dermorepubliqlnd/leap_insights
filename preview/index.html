@@ -1708,10 +1708,12 @@
 .td-ilt-progress-body h3{flex:0 0 auto;padding-top:3px}
 .td-ilt-stages{flex:1;display:flex;list-style:none;margin:0;padding:0;min-width:0}
 .td-ilt-stages li{position:relative;flex:1;text-align:center;font-size:12px;color:var(--text2);padding:0 4px}
-.td-ilt-stages li:not(:last-child):after{content:'';position:absolute;background:var(--border);height:2px;top:10px;left:50%;width:100%}
-.td-ilt-stage-dot{display:block;position:relative;z-index:1;width:21px;height:21px;margin:0 auto 6px;border:2px solid var(--border);border-radius:50%;background:#fff}
+.td-ilt-stages li:not(:last-child):after{content:'';position:absolute;background:var(--border);height:2px;top:13px;left:50%;width:100%}
+/* v5.20h (2026-12-03, per Sandra): the stage dot carries the step's own SVG icon again -- the
+   icon says WHAT the step is, the colour says where you are in it. */
+.td-ilt-stage-dot{display:flex;align-items:center;justify-content:center;position:relative;z-index:1;width:28px;height:28px;margin:0 auto 6px;border:2px solid var(--border);border-radius:50%;background:#fff;color:var(--text3)}
 .td-ilt-stages li[aria-current]{font-weight:700;color:var(--text)}
-.td-ilt-stages li[aria-current] .td-ilt-stage-dot{background:var(--pri);border-color:var(--pri)}
+.td-ilt-stages li[aria-current] .td-ilt-stage-dot{background:var(--pri);border-color:var(--pri);color:#fff}
 .td-ilt-setup-hint{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--border-lt);font-size:12px;color:var(--text2)}
 .td-ilt-issues{margin-top:12px;padding:10px 12px;background:#fff7ed;color:#9a3412;border-radius:8px;font-size:12px}
 .td-ilt-issues ul{margin:6px 0 0;padding-left:18px}
@@ -1732,12 +1734,13 @@
 @container ilt-schedule (max-width:360px){.td-ilt-schedule .td-linked-part-fields{grid-template-columns:minmax(0,1fr)!important}}
 @media(max-width:720px){.td-ilt-setup-columns,.td-ilt-booking-fields{grid-template-columns:minmax(0,1fr)}.td-ilt-progress-body{display:block}.td-ilt-stages{margin-top:12px}}
 .td-ilt-stage-name{display:block}
-.td-ilt-stage-dot{line-height:17px;text-align:center}
+.td-ilt-stage-dot svg{display:block}
 .td-ilt-stages li[data-stage=complete] .td-ilt-stage-dot{background:#15803d;border-color:#15803d;color:#fff}
+.td-ilt-stages li[data-stage=pending] .td-ilt-stage-dot{color:#94a3b8}
 .td-ilt-stages li button{position:relative;z-index:2;display:block;width:100%;border:0;background:none;font:inherit;color:inherit;cursor:pointer;padding:0}
 .td-ilt-stages li button:hover .td-ilt-stage-name,.td-ilt-stages li button:focus-visible .td-ilt-stage-name{text-decoration:underline}
 .td-ilt-stages li small{display:block;margin-top:3px;color:var(--text2);font-size:10px}
-.td-ilt-stages li[data-schedule=tentative] .td-ilt-stage-dot{background:#fde68a;border-color:#a16207}
+.td-ilt-stages li[data-schedule=tentative] .td-ilt-stage-dot{background:#fde68a;border-color:#a16207;color:#854d0e}
 .td-ilt-stages li[data-schedule=tentative] small{color:#854d0e;font-weight:700}
 .td-ilt-stages li[data-schedule=confirmed] small{color:#166534;font-weight:700}
 .td-ilt-schedule-history{display:flex;flex-wrap:wrap;gap:6px 22px;padding-top:10px;margin-top:10px;border-top:1px solid var(--border-lt);font-size:11.5px;color:var(--text2)}
@@ -21254,17 +21257,17 @@ function _tdLinkedIltProgress(s,editing){
   const checklistRequired=!waived&&s.checklistTemplateId!==CKTPL_NONE_SENTINEL;
   const assessment=_tdaHasAssessment(s), l3=_tdL3Applicable(s), l4=_tdL4Applicable(s);
   const scheduleStatus=tentative?'Tentative':cancelled?'Cancelled':'Confirmed';
-  const stages=[{name:'Schedule',tab:'overview',done:!tentative&&!cancelled,detail:scheduleStatus}];
-  if(checklistRequired) stages.push({name:'Checklist',tab:'checklist',done:!!checklistItems.length&&checklistDone===checklistItems.length,detail:checklistItems.length?`${checklistDone} of ${checklistItems.length} complete`:''});
-  const attendance={name:'Attendance',tab:'attendance',done:done('Attendance'),detail:delivered?'Delivery Complete':''};
+  const stages=[{name:'Schedule',tab:'overview',icon:'calendar',done:!tentative&&!cancelled,detail:scheduleStatus}];
+  if(checklistRequired) stages.push({name:'Checklist',tab:'checklist',icon:'clipboard',done:!!checklistItems.length&&checklistDone===checklistItems.length,detail:checklistItems.length?`${checklistDone} of ${checklistItems.length} complete`:''});
+  const attendance={name:'Attendance',tab:'attendance',icon:'users',done:done('Attendance'),detail:delivered?'Delivery Complete':''};
   stages.push(attendance);
-  if(assessment) stages.push({name:'L2 Assessments',tab:'assessments',done:done('L2 Assessments')});
-  stages.push({name:reportLabel,tab:'report',done:reportDone,
+  if(assessment) stages.push({name:'L2 Assessments',tab:'assessments',icon:'filecheck',done:done('L2 Assessments')});
+  stages.push({name:reportLabel,tab:'report',icon:'edit3',done:reportDone,
     detail:report?.status==='awaiting_email'?'Awaiting Email Confirmation':reportDone?(waived?'Submitted':report.emailSentOn?'Email confirmed':'Submitted'):report?.status==='draft'?'Draft':''});
-  if(_tdSmeObsRequired(s)) stages.push({name:'SME Observation',tab:'sme-obs',done:_smeObsDone(s)});
-  if(l3) stages.push({name:'L3',tab:'l3eval',done:_tdL3Complete(s)});
-  if(l4) stages.push({name:'L4',tab:'l4eval',done:_tdL4Complete(s)});
-  stages.push({name:'Fully Closed',done:_tdSessionFullyClosed(s)});
+  if(_tdSmeObsRequired(s)) stages.push({name:'SME Observation',tab:'sme-obs',icon:'award',done:_smeObsDone(s)});
+  if(l3) stages.push({name:'L3',tab:'l3eval',icon:'trend',done:_tdL3Complete(s)});
+  if(l4) stages.push({name:'L4',tab:'l4eval',icon:'target',done:_tdL4Complete(s)});
+  stages.push({name:'Fully Closed',icon:'lock',done:_tdSessionFullyClosed(s)});
   const sessionEnd=_tdSessionEndDate(s);
   const today=_todayStr();
   const current=cancelled||_tdSessionFullyClosed(s)?null:tentative?stages[0]:!delivered?
@@ -21287,7 +21290,7 @@ function _tdLinkedIltProgress(s,editing){
         ${stages.map(stage=>{
           const state=stage===current?'current':stage.done?'complete':'pending';
           const name=stage.tab==='report'?`<span class="td-ilt-stage-name" id="td-ilt-report-step" data-initial-mode="${waived?'sme_led':'yes'}">${Utils.esc(stage.name)}</span>`:`<span class="td-ilt-stage-name">${Utils.esc(stage.name)}</span>`;
-          const label=`<span class="td-ilt-stage-dot" aria-hidden="true">${state==='complete'?'✓':''}</span>${name}${stage.detail?`<small>${Utils.esc(stage.detail)}</small>`:''}`;
+          const label=`<span class="td-ilt-stage-dot" aria-hidden="true">${_tdIconSvg(stage.icon||'check','currentColor',15)}</span>${name}${stage.detail?`<small>${Utils.esc(stage.detail)}</small>`:''}`;
           return `<li data-stage="${state}"${stage.tab==='overview'?` data-schedule="${scheduleStatus.toLowerCase()}"`:''}${stage===current?' aria-current="step"':''}>${canNavigate(stage)?`<button type="button" onclick="tdDetailSwitchTab('${stage.tab}')">${label}</button>`:`<div>${label}</div>`}</li>`;
         }).join('')}
       </ol>
