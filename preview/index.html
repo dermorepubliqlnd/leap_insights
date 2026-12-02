@@ -12289,7 +12289,9 @@ let tdHoursSelectedDay=null;
 // Per Sandra's explicit scope for this first pass: build the view + switching UI now; the SLT
 // hour-calculation rules are intentionally left as a simple placeholder (see _tdHoursForDay) to
 // be defined and refined in a follow-up, not finalized here.
-let tdCalSubView=Store.get('leap_td_cal_subview_v1')||'schedule';
+/* v5.20g (2026-12-03, per Sandra): sub-views are Monthly / Weekly / Training Hours.
+   'schedule' was the old name for Monthly -- browsers that stored it keep working. */
+let tdCalSubView=(v=>v==='schedule'?'monthly':(v||'monthly'))(Store.get('leap_td_cal_subview_v1'));
 function _tdSetCalSubView(v){
   tdCalSubView=v;
   Store.set('leap_td_cal_subview_v1',v);
@@ -12298,7 +12300,8 @@ function _tdSetCalSubView(v){
 // Menu attached to the "Calendar" button itself (2026-08-12, per Sandra: replaces the separate
 // <select> that sat beside the List/Calendar buttons -- see tdViewBtnClick/tdPickSubview below).
 function _tdViewCalMenuHtml(){
-  return `<div class="td-viewmenu-item ${tdCalSubView==='schedule'?'active':''}" onclick="tdPickSubview('calendar','schedule')">Schedule View</div>
+  return `<div class="td-viewmenu-item ${tdCalSubView==='monthly'?'active':''}" onclick="tdPickSubview('calendar','monthly')">Monthly View</div>
+    <div class="td-viewmenu-item ${tdCalSubView==='weekly'?'active':''}" onclick="tdPickSubview('calendar','weekly')">Weekly View</div>
     <div class="td-viewmenu-item ${tdCalSubView==='hours'?'active':''}" onclick="tdPickSubview('calendar','hours')">Training Hours View</div>`;
 }
 
@@ -14518,9 +14521,16 @@ function tdGoPage(p){ tdPage=p; renderTDList(_tdFilteredRows()); }
 function tdSetPageSize(v){ tdPageSize=parseInt(v,10)||25; tdPage=1; renderTDList(_tdFilteredRows()); }
 
 // Hour KPI cards are scoped to tdCalCursor's month, so nav must also refresh them.
-function tdCalPrev(){ tdHoursSelectedDay=null; tdCalCursor.setMonth(tdCalCursor.getMonth()-1); renderTDCalendar(_tdFilteredRows()); renderTDMetrics(); }
-function tdCalNext(){ tdHoursSelectedDay=null; tdCalCursor.setMonth(tdCalCursor.getMonth()+1); renderTDCalendar(_tdFilteredRows()); renderTDMetrics(); }
-function tdCalToday(){ tdHoursSelectedDay=null; tdCalCursor=new Date(); tdCalCursor.setDate(1); renderTDCalendar(_tdFilteredRows()); renderTDMetrics(); }
+// v5.20g: Weekly moves a week at a time; Monthly and Training Hours keep their month step.
+function tdCalPrev(){ tdHoursSelectedDay=null;
+  if(tdCalSubView==='weekly'){ tdWeekCursor=_tdWeekShift(-7); } else tdCalCursor.setMonth(tdCalCursor.getMonth()-1);
+  renderTDCalendar(_tdFilteredRows()); renderTDMetrics(); }
+function tdCalNext(){ tdHoursSelectedDay=null;
+  if(tdCalSubView==='weekly'){ tdWeekCursor=_tdWeekShift(7); } else tdCalCursor.setMonth(tdCalCursor.getMonth()+1);
+  renderTDCalendar(_tdFilteredRows()); renderTDMetrics(); }
+function tdCalToday(){ tdHoursSelectedDay=null;
+  if(tdCalSubView==='weekly'){ tdWeekCursor=_tdWeekStart(new Date()); }
+  tdCalCursor=new Date(); tdCalCursor.setDate(1); renderTDCalendar(_tdFilteredRows()); renderTDMetrics(); }
 
 // Duration text for the calendar chip/tooltip -- "N days (start – end)" for date-range entries,
 // otherwise just the single date (2026-07-31, richer pill content + SLT continuous bar work).
@@ -15298,6 +15308,7 @@ function renderTDCalendar(rows){
   // render function (_tdRenderHoursCalendar below) rather than interleaving its logic into the
   // Schedule View code that follows, so the existing Schedule View stays untouched either way.
   if(tdCalSubView==='hours'){ _tdRenderHoursCalendar(rows); return; }
+  if(tdCalSubView==='weekly'){ _tdRenderWeekCalendar(rows); return; } // v5.20g
   const wrap=document.getElementById('td-cal-wrap');
   const year=tdCalCursor.getFullYear(), month=tdCalCursor.getMonth();
   const monthLabel=tdCalCursor.toLocaleDateString('en-US',{month:'long',year:'numeric'});
@@ -15645,6 +15656,168 @@ function _tdHoursSelectDay(dateStr){
   tdHoursSelectedDay=(dateStr && dateStr===tdHoursSelectedDay)?null:dateStr;
   renderTDCalendar(_tdFilteredRows());
 }
+
+/* ────────────────────────────────────────────────────────────────────────────────────────────
+   WEEKLY VIEW (v5.20g, 2026-12-03, per Sandra)
+   A real time grid for the week, in the spirit of an Outlook week view.
+
+   Only ILT/VILT sessions set up through the December flow carry a start time -- it lives on
+   deliveryPartDates[i].startTime, one entry per delivery part. Those are the only sessions that
+   can honestly be placed against a clock, so they are the only ones drawn on the grid.
+
+   Everything else -- every session created before the December flow, and every External, Ad-hoc
+   and Self-led session, none of which capture a time at all -- goes into a compact all-day strip
+   above the grid. The strip is deliberately one line per session: these sessions are NOT all-day
+   events, we simply do not know when they start, so blocking out the whole day would assert
+   something the data does not say. A session sitting in that strip is also a useful prompt: it
+   means nobody has given it a time yet.
+   ──────────────────────────────────────────────────────────────────────────────────────────── */
+let tdWeekCursor=null; // Monday of the week on screen; null until the first render
+const TD_WEEK_HOUR_PX=46, TD_WEEK_DEFAULT_FROM=7, TD_WEEK_DEFAULT_TO=18;
+
+function _tdWeekStart(d){ const x=new Date(d); const dow=(x.getDay()+6)%7; x.setDate(x.getDate()-dow); x.setHours(0,0,0,0); return x; }
+function _tdWeekShift(days){ const base=tdWeekCursor||_tdWeekStart(new Date()); const x=new Date(base); x.setDate(x.getDate()+days); return _tdWeekStart(x); }
+function _tdWeekDays(){ const start=tdWeekCursor||_tdWeekStart(new Date());
+  return Array.from({length:7},(_,i)=>{ const d=new Date(start); d.setDate(d.getDate()+i); return d; }); }
+const _tdHM=t=>Number(String(t).slice(0,2))*60+Number(String(t).slice(3,5));
+const _tdHMLabel=t=>{ const h=Math.floor(t/60), m=t%60; const ap=h<12?'AM':'PM'; const h12=h%12===0?12:h%12;
+  return m?`${h12}:${String(m).padStart(2,'0')} ${ap}`:`${h12} ${ap}`; };
+
+/* The start/end a session actually has on one day, or null when it has no time that day. */
+function _tdDayTime(s,dateStr){
+  if(!s||!(s.deliveryType==='ILT'||s.deliveryType==='VILT')) return null;
+  const parts=Array.isArray(s.deliveryPartDates)?s.deliveryPartDates:[];
+  const idx=parts.findIndex(p=>p&&p.date===dateStr);
+  if(idx<0) return null;
+  const p=parts[idx]||{};
+  const start=String(p.startTime||'').trim();
+  if(!/^\d{2}:\d{2}$/.test(start)) return null;
+  let end=String(p.endTime||'').trim();
+  if(!/^\d{2}:\d{2}$/.test(end)){
+    const plan=Array.isArray(s.deliveryPlan)?s.deliveryPlan:[];
+    const mins=Number(plan[idx]&&plan[idx].minutes)||Math.round((Number(s.durationHours)||1)*60);
+    end=_tddCalcEndTime(start,mins)||'';
+  }
+  if(!/^\d{2}:\d{2}$/.test(end)||_tdHM(end)<=_tdHM(start)) return null;
+  return {start,end,part:idx+1,parts:parts.length};
+}
+
+function _tdWeekAllDayChip(s){
+  const c=_tdCalSessionColors(s);
+  return `<div onclick="openTrainingDetail('${s.id}')" title="${Utils.esc(_tdCalTitle(s))} — no start time recorded"
+    style="cursor:pointer;background:${c.bg};color:${c.fg};border:${_tdCalBorderStyle(s,c.fg)};border-radius:4px;
+      font-size:10px;line-height:1.25;padding:2px 5px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+    ${_tdCalStatusIcon(s,c.fg)}<span style="font-weight:600">${Utils.esc(s.trainingProgram||s.code||'')}</span>
+  </div>`;
+}
+
+function _tdWeekBlock(s,t,fromMin){
+  const c=_tdCalSessionColors(s);
+  const top=((_tdHM(t.start)-fromMin)/60)*TD_WEEK_HOUR_PX;
+  const h=Math.max(16,((_tdHM(t.end)-_tdHM(t.start))/60)*TD_WEEK_HOUR_PX);
+  const person=_tdPersonName(s), venue=_venueDisplayName(s);
+  const partTag=t.parts>1?` · Part ${t.part} of ${t.parts}`:'';
+  const tall=h>=44;
+  return `<div onclick="openTrainingDetail('${s.id}')" title="${Utils.esc(_tdCalTitle(s))} — ${_tdHMLabel(_tdHM(t.start))} to ${_tdHMLabel(_tdHM(t.end))}${partTag}"
+    style="position:absolute;left:2px;right:2px;top:${top}px;height:${h}px;overflow:hidden;cursor:pointer;
+      background:${c.bg};color:${c.fg};border:${_tdCalBorderStyle(s,c.fg)};border-left:3px solid ${c.fg};
+      border-radius:4px;padding:2px 5px;box-sizing:border-box;font-size:10px;line-height:1.25">
+    <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_tdCalStatusIcon(s,c.fg)}${Utils.esc(s.trainingProgram||s.code||'')}</div>
+    ${tall?`<div style="font-size:9px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_tdHMLabel(_tdHM(t.start))}–${_tdHMLabel(_tdHM(t.end))}${Utils.esc(partTag)}</div>
+    <div style="font-size:9px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${Utils.esc(person)}${venue?' · '+Utils.esc(venue):''}</div>`:''}
+  </div>`;
+}
+
+function _tdRenderWeekCalendar(rows){
+  const wrap=document.getElementById('td-cal-wrap');
+  if(!tdWeekCursor) tdWeekCursor=_tdWeekStart(new Date());
+  const days=_tdWeekDays(), todayStr=_todayStr();
+  const dayKeys=days.map(d=>_isoLocal(d));
+
+  // Bucket every session-day into timed (goes on the grid) or untimed (goes in the strip).
+  const timed=dayKeys.map(()=>[]), untimed=dayKeys.map(()=>[]);
+  (rows||[]).forEach(s=>{
+    const covered=_tdSessionDayList(s);
+    dayKeys.forEach((key,i)=>{
+      if(!covered.includes(key)) return;
+      const t=_tdDayTime(s,key);
+      if(t) timed[i].push({s,t}); else untimed[i].push(s);
+    });
+  });
+
+  // Hour window: the default working band, widened only as far as the week's own sessions need.
+  let fromH=TD_WEEK_DEFAULT_FROM, toH=TD_WEEK_DEFAULT_TO;
+  timed.flat().forEach(({t})=>{
+    fromH=Math.min(fromH,Math.floor(_tdHM(t.start)/60));
+    toH=Math.max(toH,Math.ceil(_tdHM(t.end)/60));
+  });
+  const fromMin=fromH*60, hourCount=Math.max(1,toH-fromH);
+
+  const fmt=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  const rangeLabel=`${fmt(days[0])} – ${fmt(days[6])}, ${days[6].getFullYear()}`;
+  const timedCount=timed.reduce((a,x)=>a+x.length,0), untimedCount=untimed.reduce((a,x)=>a+x.length,0);
+
+  const col='56px repeat(7,minmax(0,1fr))';
+  const header=days.map((d,i)=>{
+    const key=dayKeys[i], isToday=key===todayStr;
+    return `<div style="padding:7px 6px;text-align:center;border-left:1px solid var(--border);
+        ${isToday?'background:var(--blue-lt,#eff6ff)':''}">
+      <div style="font-size:10.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">${d.toLocaleDateString('en-US',{weekday:'short'})}</div>
+      <div style="font-size:16px;font-weight:${isToday?'800':'600'};color:${isToday?'var(--blue,#2563eb)':'var(--text)'}">${d.getDate()}</div>
+    </div>`;
+  }).join('');
+
+  const allDayRow=dayKeys.map((key,i)=>`<div style="border-left:1px solid var(--border);padding:3px 3px 2px;min-height:22px;
+      ${key===todayStr?'background:var(--blue-lt,#eff6ff)':''}">${untimed[i].map(_tdWeekAllDayChip).join('')}</div>`).join('');
+
+  const gutter=Array.from({length:hourCount},(_,i)=>`<div style="height:${TD_WEEK_HOUR_PX}px;position:relative">
+      <div style="position:absolute;top:-7px;right:6px;font-size:10px;color:var(--text3)">${_tdHMLabel((fromH+i)*60)}</div>
+    </div>`).join('');
+
+  const dayCols=dayKeys.map((key,i)=>`<div style="position:relative;border-left:1px solid var(--border);height:${hourCount*TD_WEEK_HOUR_PX}px;
+      ${key===todayStr?'background:var(--blue-lt,#eff6ff)':''}">
+      ${Array.from({length:hourCount},(_,h)=>`<div style="position:absolute;left:0;right:0;top:${h*TD_WEEK_HOUR_PX}px;height:1px;background:var(--border);opacity:.55"></div>`).join('')}
+      ${timed[i].sort((a,b)=>_tdHM(a.t.start)-_tdHM(b.t.start)).map(({s,t})=>_tdWeekBlock(s,t,fromMin)).join('')}
+    </div>`).join('');
+
+  wrap.innerHTML=`
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap">
+        <div>
+          <div style="font-weight:700;font-size:15px">${Utils.esc(rangeLabel)}</div>
+          <div style="font-size:11.5px;color:var(--text3);margin-top:2px">
+            ${timedCount} scheduled by time${untimedCount?` · ${untimedCount} without a start time`:''}
+          </div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-sm btn-secondary" onclick="tdCalPrev()">‹</button>
+          <button class="btn btn-sm btn-secondary" onclick="tdCalToday()">Today</button>
+          <button class="btn btn-sm btn-secondary" onclick="tdCalNext()">›</button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:${col};border-bottom:1px solid var(--border)">
+        <div style="padding:7px 6px"></div>${header}
+      </div>
+
+      <div style="display:grid;grid-template-columns:${col};border-bottom:1px solid var(--border);background:var(--bg2,#fafafa)">
+        <div style="padding:4px 6px;font-size:9.5px;color:var(--text3);text-align:right;line-height:1.2">No<br>time</div>
+        ${allDayRow}
+      </div>
+
+      <div style="max-height:62vh;overflow:auto">
+        <div style="display:grid;grid-template-columns:${col}">
+          <div style="padding-top:0">${gutter}</div>
+          ${dayCols}
+        </div>
+      </div>
+
+      ${untimedCount?`<div style="padding:8px 16px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text3)">
+        Sessions in the <strong>No time</strong> row have a date but no start time — External, Ad-hoc and Self-led sessions never capture one, and sessions set up before the December ILT flow do not have one either. They are shown as a single line rather than blocking out the day, because the time simply is not known.
+      </div>`:''}
+    </div>`;
+}
+
 function _tdRenderHoursCalendar(rows){
   const wrap=document.getElementById('td-cal-wrap');
   const year=tdCalCursor.getFullYear(), month=tdCalCursor.getMonth();
