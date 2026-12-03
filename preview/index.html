@@ -1263,16 +1263,32 @@
     /* ── L&D PERFORMANCE — EXECUTIVE OVERVIEW (2026-09-25) ── */
     /* ── LEARNING PROGRAMS (2026-09-25) ── */
     .modal-err.show,#kt-error:not(.hidden),#kstg-error:not(.hidden){display:block}
+    .lp-library-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+    .lp-library-summary .td-kpi-summary-card{background:var(--lp-summary-bg,var(--white))}
+    .lp-library-summary .td-kpi-summary-icon{background:var(--lp-summary-icon-bg,var(--bg));color:var(--lp-summary-color,var(--text2));border-radius:8px}
+    .lp-library-summary .lp-summary-total{--lp-summary-bg:var(--pri-lt);--lp-summary-icon-bg:var(--white);--lp-summary-color:var(--pri)}
+    .lp-library-summary .lp-summary-published{--lp-summary-bg:var(--green-lt);--lp-summary-icon-bg:var(--white);--lp-summary-color:var(--green)}
+    .lp-library-summary .lp-summary-draft{--lp-summary-bg:var(--amber-lt);--lp-summary-icon-bg:var(--white);--lp-summary-color:var(--amber)}
+    .lp-library-summary .td-kpi-summary-value{margin:0 0 4px;font-variant-numeric:tabular-nums}
+    .lp-library-tabs{margin-bottom:12px}
+    .lp-library-tabs .eval-tab{color:var(--text2)}
+    .lp-library-tabs .eval-tab.active{color:var(--pri)}
+    .lp-library-tab-count{border-radius:4px;padding:1px 6px;background:var(--pri-lt);color:var(--pri);font-size:11px;font-weight:700}
+    .lp-library-tabs .eval-tab:focus-visible{outline:2px solid var(--pri);outline-offset:-3px}
+    @media(max-width:960px){.lp-library-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:480px){.lp-library-summary .td-kpi-summary-card{padding:12px;gap:8px;min-height:72px}.lp-library-summary .td-kpi-summary-icon{width:32px;height:32px}}
     .lp-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;margin-bottom:12px}
     .lp-toolbar select{padding:8px 10px;border:1.5px solid var(--border);background:var(--white);font-size:12.5px;font-family:var(--font);color:var(--text2);min-width:120px}
     .lp-search{flex:0 1 260px;min-width:180px;display:flex;align-items:center;gap:8px;border:1.5px solid var(--border);border-radius:10px;padding:0 10px;color:var(--text3);background:var(--white)}
-    .lp-search input{border:none!important;outline:none;flex:1;padding:8px 0;font-size:13px;font-family:var(--font);background:transparent}
+    .lp-search input{border:none!important;outline:none;flex:1;min-width:0;padding:8px 0;font-size:13px;font-family:var(--font);background:transparent}
+    .lp-search:focus-within{border-color:var(--pri)}
     .lp-toolbar-right{margin-left:auto;display:flex;gap:8px;align-items:center}
     .lp-toolbar .ov-filter select{min-width:0;border:none}
     .lp-listhdr{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
     .lp-count{font-size:12.5px;color:var(--text3);font-weight:500}
     .lp-tblcard{padding:0;overflow:visible}
     .lp-tbl td{padding:12px 10px}
+    .lp-tbl .lp-updated{white-space:nowrap}
     .lp-tile{width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
     .lp-code{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--pri);white-space:nowrap}
     .lp-tbl td.lp-code{font-family:var(--font);font-size:13.5px}
@@ -5868,7 +5884,7 @@ const LearningProgramDB={
   all(){ return (Cache.data[Store.LEARNING_PROGRAMS]||[]).slice(); },
   byId(id){ return id==='__draft__'?_lpDraft:(this.all().find(p=>p.id===id)||null); }
 };
-let lpF={q:'',cat:'all',type:'all',status:'all',sort:'updated',view:'list'};
+let lpF={tab:'current',q:'',cat:'all',type:'all',status:'all',sort:'updated',view:'list'};
 let _lpDetailId=null, _lpTab='overview', _lpEditMode=false;
 let _lpDraft=null, _lpWorking=null, _lpDraftError='';
 let _lpMapQuery='', _lpMapSelected=new Set();
@@ -5882,7 +5898,7 @@ const LP_IC={
   status:'<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.3l2.3 2.3 4.7-5"/>', dots:'<circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/>',
   back:'<path d="M15 5l-7 7 7 7"/>', edit:'<path d="M12 20.5h9"/><path d="M16.5 3.9a2.1 2.1 0 0 1 3 3L7.9 18.5l-4 1 1-4L16.5 3.9Z"/>',
   list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>', grid:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.2"/>',
-  search:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  search:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>', plus:'<path d="M12 5v14M5 12h14"/>',
   total:'<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>', done:'<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.3l2.3 2.3 4.7-5"/>',
   clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', users:'<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5v-.8a4.2 4.2 0 0 1 4.2-4.2h2.6a4.2 4.2 0 0 1 4.2 4.2v.8"/><circle cx="16.8" cy="9.3" r="2.5"/><path d="M17.5 14.6a3.6 3.6 0 0 1 3 3.5v.9"/>'
 };
@@ -7449,20 +7465,31 @@ function _l1TargetsTableHtml(fid,canEdit){
 }
 
 /* ── list page ── */
-function _lpFiltered(){
-  const q=lpF.q.trim().toLowerCase();
+function _lpCatalogRows(){
   // One catalog row per Program ID. Older versions remain accessible in Audit Log.
   const latest=new Map();
+  const versionNumber=p=>Number(String(p.version||'v1').match(/^v(\d+)$/i)?.[1]||0);
   LearningProgramDB.all().forEach(p=>{
     const key=p.programFamilyId||p.id;
     const prior=latest.get(key);
-    const n=x=>Number(String(x.version||'v1').match(/^v(\d+)$/i)?.[1]||0);
-    if(!prior||n(p)>n(prior)||(n(p)===n(prior)&&(p.createdAt||'')>(prior.createdAt||''))) latest.set(key,p);
+    const version=versionNumber(p);
+    if(!prior||version>versionNumber(prior)||(version===versionNumber(prior)&&(p.createdAt||'')>(prior.createdAt||''))) latest.set(key,p);
   });
-  let rows=[...latest.values()].filter(p=>{
-    if(p.status==='inactive'&&p.retirementReason!=='discontinued') return false;
-    if(lpF.status==='review'){ if(!(p.status==='draft'&&p.reviewStatus==='pending')) return false; } // v5.20b
-    else if(lpF.status!=='all'&&(p.status||'active')!==lpF.status) return false;
+  return [...latest.values()].filter(p=>p.status!=='inactive'||p.retirementReason==='discontinued');
+}
+function _lpFiltered(catalog=_lpCatalogRows()){
+  const q=lpF.q.trim().toLowerCase();
+  const today=_lpToday();
+  const recentFrom=lpF.tab==='recent'?_lpAddDays(today,-29):'';
+  const rows=catalog.filter(p=>{
+    if((lpF.tab==='archived')!==(p.status==='inactive')) return false;
+    if(lpF.tab==='review'&&!_lpInReview(p)) return false;
+    if(lpF.tab==='mine'&&!(p.contributors||[]).some(c=>c.profileId===Auth.user?.id&&_lpContribActiveOn(c,today))) return false;
+    if(recentFrom){
+      const updated=_mnlDateOf(p.updatedAt||p.createdAt);
+      if(updated<recentFrom||updated>today) return false;
+    }
+    if(lpF.status!=='all'&&(p.status||'active')!==lpF.status) return false;
     if(lpF.cat!=='all'&&p.categoryId!==lpF.cat) return false;
     if(lpF.type!=='all'&&_lpProgramTypeValue(p.deliveryType)!==lpF.type) return false;
     if(q){
@@ -7474,6 +7501,44 @@ function _lpFiltered(){
   if(lpF.sort==='title') rows.sort((a,b)=>(a.title||'').localeCompare(b.title||''));
   else rows.sort((a,b)=>(b.updatedAt||b.createdAt||'').localeCompare(a.updatedAt||a.createdAt||''));
   return rows;
+}
+function _lpSetLibraryTab(tab){
+  lpF.tab=tab;
+  lpF.status='all';
+  renderLearningPrograms();
+  document.getElementById('lp-library-tab-'+tab)?.focus({preventScroll:true});
+}
+function _lpLibrarySummary(catalog){
+  const totals={published:0,draft:0,archived:0};
+  catalog.forEach(p=>{
+    if(p.status==='inactive') totals.archived++;
+    else if(p.status==='draft') totals.draft++;
+    else totals.published++;
+  });
+  const cards=[
+    ['total','Total Learning Programs',catalog.length,_lpIc(LP_IC.layers)],
+    ['published','Published',totals.published,_lpIc(LP_IC.status)],
+    ['draft','Drafts',totals.draft,_lpIc(LP_IC.edit)],
+    ['archived','Archived',totals.archived,window._ico('archive')]
+  ];
+  return `<section class="lp-library-summary" aria-label="Learning Library totals">${cards.map(([id,label,total,icon])=>`
+    <div class="td-kpi-summary-card lp-summary-${id}"><span class="td-kpi-summary-icon" aria-hidden="true">${icon}</span>
+      <div><div class="td-kpi-summary-value">${total.toLocaleString()}</div><div class="td-kpi-summary-label">${label}</div></div>
+    </div>`).join('')}</section>`;
+}
+function _lpLibraryTabs(catalog){
+  const tabs=[
+    ['current','Current Programs',_lpIc(LP_IC.grid)],
+    ['mine','My Contributions',_lpIc(LP_IC.user)],
+    ...(_lpRevOn()?[['review','For Review',window._ico('clipboard')]]:[]),
+    ['recent','Recently Updated',_lpIc(LP_IC.clock)],
+    ['archived','Archived',window._ico('archive')]
+  ];
+  const pending=_lpCanApprove()?catalog.filter(_lpInReview).length:0;
+  return `<div class="dmain-tabs lp-library-tabs" role="group" aria-label="Learning Library views">${tabs.map(([id,label,icon])=>`
+    <button type="button" id="lp-library-tab-${id}" class="eval-tab${lpF.tab===id?' active':''}" aria-pressed="${lpF.tab===id}" aria-controls="lp-results" onclick="_lpSetLibraryTab('${id}')">
+      <span aria-hidden="true">${icon}</span>${label}${id==='review'&&pending?`<span class="lp-library-tab-count" aria-label="${pending} awaiting review">${pending}</span>`:''}
+    </button>`).join('')}</div>`;
 }
 function _lpContribCell(p){
   const cs=(p.contributors||[]).filter(c=>_lpContribCurrent(c)).sort((a,b)=>(b.primary?1:0)-(a.primary?1:0));
@@ -7516,27 +7581,32 @@ function _lpAttendeeCount(s){
 }
 function _lpImplCell(p){ const n=_lpMappedSessions(p.id).length; return `<span title="Sessions linked to this version">${n}</span>`; }
 function _lpListHtml(){
-  const rows=_lpFiltered();
+  const catalog=_lpCatalogRows();
+  const rows=_lpFiltered(catalog);
   const cats=Sel.active(Store.CATEGORIES);
   const opt=(v,l,cur)=>`<option value="${v}"${v===cur?' selected':''}>${Utils.esc(l)}</option>`;
+  const showStatus=!['archived','review'].includes(lpF.tab);
   const toolbar=`<div class="card lp-toolbar">
-      <div class="lp-search">${_lpIc(LP_IC.search)}<input type="text" id="lp-q" placeholder="Search program ID, title, category, or owner..." value="${Utils.esc(lpF.q)}" oninput="lpF.q=this.value;_lpRenderResults()"></div>
-      <select onchange="lpF.cat=this.value;_lpRenderResults()">${opt('all','All Categories',lpF.cat)}${cats.map(c=>opt(c.id,c.name,lpF.cat)).join('')}</select>
-      <select onchange="lpF.type=this.value;_lpRenderResults()">${opt('all','All Types',lpF.type)}${_lpTypes(true).map(t=>opt(t,_lpProgramTypeLabel(t),lpF.type)).join('')}</select>
-      <select aria-label="Program status" onchange="lpF.status=this.value;_lpRenderResults()">${opt('all','Current Programs',lpF.status)}${opt('active','Active',lpF.status)}${opt('draft','Drafts',lpF.status)}${_lpRevOn()?opt('review','In Review',lpF.status):''}${opt('inactive','Archived',lpF.status)}</select>
+      <div class="lp-search">${_lpIc(LP_IC.search)}<input type="search" id="lp-q" aria-label="Search Learning Programs" placeholder="Search ID, title, category, or contributor" value="${Utils.esc(lpF.q)}" oninput="lpF.q=this.value;_lpRenderResults()"></div>
+      <select aria-label="Delivery Type" onchange="lpF.type=this.value;_lpRenderResults()">${opt('all','All Types',lpF.type)}${_lpTypes(true).map(t=>opt(t,_lpProgramTypeLabel(t),lpF.type)).join('')}</select>
+      <select aria-label="Category" onchange="lpF.cat=this.value;_lpRenderResults()">${opt('all','All Categories',lpF.cat)}${cats.map(c=>opt(c.id,c.name,lpF.cat)).join('')}</select>
+      ${showStatus?`<select aria-label="Program status" onchange="lpF.status=this.value;_lpRenderResults()">${opt('all','All Statuses',lpF.status)}${opt('active','Published',lpF.status)}${opt('draft','Drafts',lpF.status)}</select>`:''}
       <button class="btn btn-secondary btn-sm" onclick="lpReset()">Reset</button>
       <div class="lp-toolbar-right">
         <label class="ov-filter"><span class="ov-filter-l">Sort by</span><select onchange="lpF.sort=this.value;_lpRenderResults()"><option value="updated"${lpF.sort==='updated'?' selected':''}>Recently Updated</option><option value="title"${lpF.sort==='title'?' selected':''}>Title A–Z</option></select></label>
         <div class="ov-seg"><button type="button" class="${lpF.view==='list'?'on':''}" title="List view" onclick="lpF.view='list';renderLearningPrograms()">${_lpIc(LP_IC.list)}</button><button type="button" class="${lpF.view==='grid'?'on':''}" title="Grid view" onclick="lpF.view='grid';renderLearningPrograms()">${_lpIc(LP_IC.grid)}</button></div>
       </div>
     </div>`;
-  return toolbar+_lpReviewQueueNote()+`<div id="lp-results">${_lpResultsHtml(rows)}</div>`;
+  return _lpLibrarySummary(catalog)+_lpLibraryTabs(catalog)+toolbar+`<div id="lp-results">${_lpResultsHtml(rows)}</div>`;
 }
 function _lpResultsHtml(rows){
-  const hdr=`<div class="lp-listhdr"><span class="lp-count">${rows.length} program${rows.length!==1?'s':''} · latest version shown</span></div>`;
+  const hdr=`<div class="lp-listhdr"><span class="lp-count" role="status">${rows.length} program${rows.length!==1?'s':''} · latest version shown${lpF.tab==='recent'?' · last 30 days':''}</span></div>`;
   if(!rows.length){
     const none=!LearningProgramDB.all().length;
-    return hdr+`<div class="card"><div class="empty-state"><div style="color:var(--text3);margin-bottom:10px">${_lpIc(LP_IC.layers)}</div><div class="empty-title">${none?'No programs yet':'No programs match these filters'}</div><div style="font-size:13px;color:var(--text3);margin-top:4px">${none?(lpCanEdit()?'Click "+ Add Training Program" to create the first one.':'Programs will appear here once they are added.'):'Try adjusting the search or filters.'}</div></div></div>`;
+    const filtered=lpF.q.trim()||lpF.cat!=='all'||lpF.type!=='all'||lpF.status!=='all';
+    const emptyTitles={current:'No current programs',mine:'No programs with your current contributions',review:'No programs awaiting review',recent:'No programs updated in the last 30 days',archived:'No archived programs'};
+    const hint=none&&lpCanEdit()?'Use Add Training to create the first Learning Program.':filtered?'Try adjusting the search or filters.':'';
+    return hdr+`<div class="card"><div class="empty-state"><div style="color:var(--text3);margin-bottom:10px">${_lpIc(LP_IC.layers)}</div><div class="empty-title">${none?'No programs yet':filtered?'No programs match these filters':emptyTitles[lpF.tab]}</div>${hint?`<div class="lp-muted" style="font-size:13px;margin-top:4px">${hint}</div>`:''}</div></div>`;
   }
   if(lpF.view==='grid'){
     return hdr+`<div class="lp-grid">${rows.map(p=>`<div class="card lp-gcard" onclick="lpOpen('${p.id}')">
@@ -7548,15 +7618,16 @@ function _lpResultsHtml(rows){
         <div style="display:flex;justify-content:space-between;align-items:center">${_lpStatusBadge(p)}<span class="lp-muted" style="font-size:11.5px">Implementations: ${_lpMappedSessions(p.id).length}</span></div>
       </div>`).join('')}</div>`;
   }
-  return hdr+`<div class="card lp-tblcard"><table class="dash-tbl lp-tbl"><thead><tr><th>Program ID</th><th>Program Title</th><th>Category</th><th>Type</th><th>Version</th><th>Owners / Contributors</th><th>Status</th><th>Implementations</th><th></th></tr></thead><tbody>${rows.map(p=>`<tr onclick="lpOpen('${p.id}')">
+  return hdr+`<div class="card lp-tblcard"><table class="dash-tbl lp-tbl"><thead><tr><th>Program ID</th><th>Training Title</th><th>Delivery Type</th><th>Category</th><th>Version</th><th>Contributors</th><th>Status</th><th>Implementations</th><th>Last Updated</th><th></th></tr></thead><tbody>${rows.map(p=>`<tr onclick="lpOpen('${p.id}')">
       <td class="lp-code">${Utils.esc(p.code||'—')}</td>
       <td><div style="display:flex;align-items:center;gap:10px">${_lpTile(p)}<span class="lp-ptitle">${Utils.esc(p.title)}</span></div></td>
-      <td>${Utils.esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||'—')}</td>
       <td>${_lpTypeBadge(p.deliveryType)}</td>
+      <td>${Utils.esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||'—')}</td>
       <td>${Utils.esc(_lpVerLabel(p))}</td>
       <td>${_lpContribCell(p)}</td>
       <td>${_lpStatusBadge(p)}</td>
       <td>${_lpImplCell(p)}</td>
+      <td class="lp-updated">${p.updatedAt?Utils.esc(Utils.formatDate(_mnlDateOf(p.updatedAt))):'—'}</td>
       <td style="text-align:right">${_lpRowMenu(p)}</td>
     </tr>`).join('')}</tbody></table></div>`;
 }
@@ -8066,11 +8137,6 @@ function _lpReviewBanner(p){
   if(p.reviewStatus==='pending') return `<div class="lp-rev-banner is-pending" role="status"><b>In review</b> · submitted by ${esc(_lpName(p.reviewSubmittedBy))} on ${when(p.reviewSubmittedAt)}. Editing is locked until a program approver publishes it or returns it.${_lpCanApprove()?' <b>You can approve it:</b> open Review &amp; Publish.':''}</div>`;
   if(p.reviewStatus==='returned') return `<div class="lp-rev-banner is-returned" role="status"><b>Returned</b> by ${esc(_lpName(p.reviewDecidedBy))} on ${when(p.reviewDecidedAt)}: “${esc(p.reviewNote||'')}”. Make the changes, then submit for review again.</div>`;
   return '';
-}
-function _lpReviewQueueNote(){
-  if(!_lpRevOn()||!_lpCanApprove()) return '';
-  const n=LearningProgramDB.all().filter(p=>p.status==='draft'&&p.reviewStatus==='pending').length;
-  return n?`<div class="lp-rev-banner is-pending" style="display:flex;align-items:center;gap:10px"><span><b>${n} program${n===1?'':'s'}</b> waiting for your review.</span><button type="button" class="btn btn-secondary btn-sm" onclick="lpF.status='review';renderLearningPrograms()">Show</button></div>`:'';
 }
 async function _lpRevCall(fn,args,okMsg,audit){
   const {data,error}=await sb.rpc(fn,args);
@@ -9076,7 +9142,7 @@ function renderLearningPrograms(){
   root.innerHTML=p?_lpDetailHtml(p):_lpListHtml();
   if(!document.getElementById('view-learning-programs')?.classList.contains('hidden')) document.getElementById('topbar-acts').innerHTML=_lpTopbarHtml();
 }
-function _lpTopbarHtml(){ return lpCanEdit()&&!_lpDetailId?`<button class="btn btn-primary" onclick="lpStartDraft()">+ Add Learning Program</button>`:''; }
+function _lpTopbarHtml(){ return lpCanEdit()&&!_lpDetailId?`<button type="button" class="btn btn-primary" onclick="lpStartDraft()"><span aria-hidden="true" style="display:inline-flex">${_lpIc(LP_IC.plus)}</span>Add Training</button>`:''; }
 
 function onDashRangeChange(){
   const v=document.getElementById('dash-range')?.value;

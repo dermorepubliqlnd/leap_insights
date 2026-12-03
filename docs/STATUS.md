@@ -49,6 +49,7 @@ Recent:
 | v5.20g | Training Calendar weekly sub-view with real times; sub-views renamed Monthly / Weekly / Training Hours; untimed sessions in an all-day strip | 3 Dec 2026 |
 | v5.20h | SVG icons restored on the Session Progress stepper | 3 Dec 2026 |
 | Navigation | Learning Library under Learning Management, followed by Training Operations, Quality Assurance, Administration, and Resources. Existing Learning Program routes and workflows retained | 3 Dec 2026 |
+| Library overview | Summary counts use the latest catalog version per program. Tabs surface current programs, current contributions, pending reviews, the last 30 days of updates, and discontinued programs. Add Training opens the existing Learning Program setup | 3 Dec 2026 |
 
 **Recommended release approach:** three separate releases — Learning Programs redesign, then Compliance (after one real cycle is run on Preview), then the December work. Releasing 184 KB at once makes it impossible to attribute a failure to a change.
 
