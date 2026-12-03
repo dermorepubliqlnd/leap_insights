@@ -1,0 +1,134 @@
+# Development Status — LEAP Insights
+
+**Last updated: 2026-12-03.** Update this file whenever something moves between sections.
+
+Four categories, and the distinction matters:
+
+- **Implemented and live** — built, released, in daily use
+- **Built, awaiting release** — working in Preview, not yet on Live
+- **Approved, not built** — the owner has decided; implementation is pending
+- **Proposed / undecided** — under discussion, not approved, do not build
+
+---
+
+## 1. Implemented and live
+
+Core platform, in daily use:
+
+- Learning Programs with family-based versioning, review and publication
+- Training Calendar and Training Sessions (ILT, VILT, Self-led, External, Ad-hoc)
+- Session checklists with timestamped completion and history
+- Training Reports with SLA tracking, reopen requests and recording exemptions
+- SME Observations
+- Trainer Evaluation, Instructional Design QA, Content Development QA, with frozen criteria versions
+- QA Calibration
+- Performance: My Performance, Team Performance, L&D Performance
+- Supervisor KPIs with monthly snapshots and targets
+- PDP and Scorecard, with hierarchy-scoped access enforced in the database
+- User Management, Settings, Audit Log
+- Knowledge Base
+- Preview channel with database-level gating
+
+Recent:
+
+- **2026-12-02 — Facilitation cost removed entirely.** All cost features, fields, screens and database columns removed from application and database. Historical rate and cost data archived to the owner's project folder before removal. Released to Live.
+- **2026-12-03 — Profile guard repaired.** A trigger function still referenced two columns dropped by the cost removal, which had been failing every non-admin profile write since 2026-12-02 (symptom: non-admins re-prompted to change their password at every sign-in). Repaired and verified. Migration `20261203020000_repair_profile_guard_after_cost_drop.sql`.
+
+---
+
+## 2. Built, awaiting release
+
+**Roughly 184 KB of built work sits in Preview and has not been released.** Release is paused at the owner's request, pending the outcome of the Learning Management framework assessment, which may supersede parts of it.
+
+| Versions | What | Built |
+| --- | --- | --- |
+| v5.19r – v5.19v | Learning Programs redesign — editing via a header Edit button, new create form with readiness strip, minor-revision logging folded into Edit, readiness card and collapsible sections, self-led programs listing modules with estimated time | 16 Nov 2026 |
+| v5.19w – v5.19z | **Compliance module** — compliance rule per program family, compliance cycles, reporting by department / cluster / supervisor with CSV import, ILT attendance feeding compliance. **Entirely absent from Live** | 18 Nov 2026 |
+| v5.20a – v5.20b | Compliance rule follows the audience; Learning Programs review and publish workflow, with programs locked while in review | Nov 2026 |
+| v5.20f | SME observation ownership (co-facilitator as owner), single authoritative session closure rule, report SLA alignment | 2 Dec 2026 |
+| v5.20g | Training Calendar weekly sub-view with real times; sub-views renamed Monthly / Weekly / Training Hours; untimed sessions in an all-day strip | 3 Dec 2026 |
+| v5.20h | SVG icons restored on the Session Progress stepper | 3 Dec 2026 |
+
+**Recommended release approach:** three separate releases — Learning Programs redesign, then Compliance (after one real cycle is run on Preview), then the December work. Releasing 184 KB at once makes it impossible to attribute a failure to a change.
+
+---
+
+## 3. Approved, not built
+
+Decisions the owner has made. Implementation pending.
+
+### Permissions and organizational scalability
+
+Nine decisions taken on 2026-12-03:
+
+| # | Decision |
+| --- | --- |
+| 1 | A second LEAP administrator will be appointed. **Paused** — not yet assigned |
+| 2 | Training reports and participant records readable by: those assigned on the record, the subject, anyone above them in the reporting chain, Reports Viewers, administrators |
+| 3 | Evaluation stays open rather than bounded by hierarchy, but each evaluation records the evaluator's basis: supervisor of record, skip-level, or delegated |
+| 4 | The accountable leader still owes their evaluation; a skip-level evaluation is additional and does not discharge it |
+| 5 | A reassessment after revision becomes the score of record; the original is retained and shown as a visible review chain |
+| 6 | Developmental evaluations are added as a purpose, visible but excluded from KPI scoring. Scope: observations of craft tied to a session or deliverable. Broader behavioural coaching stays in the separate coaching tool |
+| 7 | Approving a Learning Program and publishing it are **one act**, a single capability |
+| 8 | Self-approval blocked server-side for everyone including administrators, with an administrator override requiring a written reason, shown on the program record and in the audit log |
+| 9 | Senior Lead teams are modelled as **formal reporting lines**, not a separate grouping concept |
+
+Approved direction: capability stays driven by assignment plus a small set of flags (expect twelve to fifteen across the application, not sixty). Permission templates are a **setup convenience only** — a button that sets a known group of flags — never a stored role consulted at runtime. Job titles must not appear in logic.
+
+### Other approved items
+
+- **Stable IDs on Learning Program agenda items** — recommended and accepted in principle; do before anything references a module
+- **Align `is_in_my_downline` with dated `reporting_lines`** — do before adding hierarchy layers
+- **Scheduled database export** to the owner's OneDrive `Back Up` folder, daily at 02:00 Asia/Manila, 30 days retained. Not yet set up
+- **Learning Management navigation restructure** — Learning Management as a section heading with Program Catalog beneath it; Quality Assurance moved below Training Operations; Manage renamed Administration. To be applied on top of the unreleased Learning Programs redesign, not to Live
+
+---
+
+## 4. Proposed / undecided
+
+**Do not build these.** They are under discussion.
+
+- **Curricula & Learning Pathways** — approved as a direction, explicitly outside immediate scope. An open recommendation is to first test whether a curriculum is largely an ordered, partly-optional compliance rule rather than a new module
+- **Learning Resources as its own module** — to be assessed after the Program Catalog is complete; `learning_resources` and the program folder may already cover it
+- **Ownership field** — recommendation is to keep `owner_department_id` and retire the binary `ownership` flag. Not decided. Note that `ownership` is currently display-only: no KPI, report, compliance or filtering logic reads it
+- **Whether a curriculum may pin a specific program version** rather than a family — affects the reference shape, so decide before building
+- **Role-based "My Workspace" landing page** — recommended to validate against observed usage first
+- **IT recovery contact** for Supabase and GitHub — paused
+
+---
+
+## 5. Known issues and limitations
+
+### Operational
+
+- **No automated database backups.** Supabase is on the free plan. Treat destructive operations as unrecoverable until the scheduled export exists
+- **Single administrator.** One person holds LEAP admin, Supabase project access and GitHub access. A second administrator and an IT recovery contact are approved but not yet in place
+- **No separate test database.** Live and Preview share one Supabase project
+- **No automated tests.** All verification is manual; see `AGENTS.md` section 10
+
+### Technical
+
+- **Agenda items have no stable identity.** `{topic, duration, part}` in a positional array. Nothing can safely reference a module of a program
+- **Two definitions of the reporting hierarchy.** The application resolves scope from dated `reporting_lines`; the database function `is_in_my_downline` resolves from `supervisor_id` only. Latent today, will diverge as layers and transfers increase
+- **Job titles are read in logic in about 22 places** — KPI eligibility, scorecard role mapping, trainer and designer rosters, supervisor eligibility, default workload. Adding a new position requires code changes. This, rather than the permission model, is what blocks organizational expansion
+- **No interface for deleting a training session.** Removal requires a database operation
+- **Session workflows differ by date.** Program-linked sessions from 1 Dec 2026 use the newer ILT flow; older sessions keep the previous one. Both must keep working
+- **Some older programs have a null ownership value** — the field became mandatory from v5.02 onward
+
+### Housekeeping
+
+- A few stale sessions exist from earlier testing
+- The owner's project folder previously drifted out of sync with this repository. **This repository is the source of truth for application code**
+
+---
+
+## 6. Change log convention
+
+Add an entry here when something is released, decided, or discovered. Newest first, dated, one line each. Keep it short — detail belongs in the relevant document, not in this list.
+
+| Date | Change |
+| --- | --- |
+| 2026-12-03 | Agent documentation added: `AGENTS.md` and `docs/` |
+| 2026-12-03 | Profile guard repaired after cost-column drop; redundant trigger removed |
+| 2026-12-03 | Nine permissions decisions taken; Learning Management framework assessed |
+| 2026-12-02 | Facilitation cost removed from application and database; released to Live |

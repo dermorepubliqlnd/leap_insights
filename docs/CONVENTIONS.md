@@ -1,0 +1,86 @@
+# Conventions — LEAP Insights
+
+Read `AGENTS.md` first.
+
+---
+
+## 1. Code conventions
+
+**Match the surrounding code.** This file has grown over many months in a consistent style; a change written in a different idiom is harder to review than one that is slightly less elegant but consistent.
+
+- **Prefixes namespace everything.** `_td` training delivery, `_lp` learning programs, `_idqa`, `_cqa`, `_sme`, `_sc` scorecard, `_kpi`, `_ckl` checklists. Use the right prefix for new functions.
+- **Rendering** is template literals assigned to `innerHTML`, wired to global handlers. Do not introduce a virtual DOM, a template engine or a component abstraction.
+- **Escape user content** with `Utils.esc()` wherever it reaches `innerHTML`.
+- **Reads are synchronous** against the cache. **Writes are async**, Supabase first, cache second. Do not invert this.
+- **One source of truth per rule.** If a business rule is already implemented in a function, call that function. Do not reimplement it locally, however small. Duplicate implementations drift silently — session closure had two, and the one that omitted a check was the one nobody noticed.
+- **Comment the why.** The codebase documents decisions inline, with dates and the reason. Keep that up; it is the only record of intent in the file.
+- **Dead code is removed, not commented out.** If it had no callers, delete it.
+
+---
+
+## 2. Editing a very large file safely
+
+- Search for an anchor rather than relying on line numbers; they move.
+- Make anchored, verified replacements. Confirm each one applied.
+- After editing, verify: every inline script block passes `node --check`; `<div>` open and close counts are unchanged where they should be; no duplicate element ids; no reference remains to anything removed.
+- When removing a feature, grep for **every** identifier it touched — functions, element ids, CSS classes, field names, and SQL function bodies — not just the obvious ones.
+
+---
+
+## 3. UI/UX standards
+
+The owner maintains a formal UI/UX standard. What follows is the part that binds code. Where this summary and the owner's standard disagree, hers wins — ask.
+
+### Action hierarchy
+
+- Every page answers: where am I, what matters here, what do I do next.
+- **One prominent primary action**, chosen by role and record state.
+- Secondary actions only where they support the current step.
+- **Administrative and rare actions go in a three-dot menu** — edit details, close early, archive, delete, reopen, corrections. Never permanent header buttons.
+- Hide actions that do not apply to the current role or state. Ordinary users never see admin controls.
+- Never let an admin action outrank the user's own task.
+
+### Visual language
+
+- **Buttons are rectangular**, roughly 6px corners. Never pills.
+- **No emojis anywhere in the interface.** Line SVG icons, `currentColor`, ~1.8 stroke, the same icon for the same meaning throughout.
+- **Icon carries identity, colour carries state.** On a progress stepper the icon says which step; the colour says whether it is done, current, upcoming or blocked.
+- **Six-tone status palette:** green done, amber waiting, red blocked, blue in progress, purple specialized, gray not started. Small rounded rectangles, light tint, darker text. No saturated fills, no pills.
+- **Colour is never the only indicator.** Pair it with an icon or a word.
+- **Use the existing CSS custom properties** (`--pri`, `--border`, `--text3`, `--blue-lt`, and the rest). Do not introduce parallel colour or spacing values; measure the tokens that exist rather than inventing new ones.
+- **8-point spacing:** 8 within a group, 16 within a component, 24 between sections, 32 between major regions.
+
+### Forms and data
+
+- **Dates display as `MMM DD, YYYY`, store as `YYYY-MM-DD`.** Deadlines are end of day, Asia/Manila, implied rather than printed.
+- **Searchable dropdowns**, not native selects, for lists over about seven options or any list of people or records. Store the ID, never the display text.
+- Required markers visible, validation specific and placed above the action.
+- Placeholders show examples, not instructions.
+- Numbers right-aligned in tables; tabular figures where numbers are compared.
+
+### Behavioural principles
+
+These matter as much as the visual rules:
+
+- **Never re-ask for what the application already holds or can derive.** Creation dates, actors, timestamps, durations from the program, on-time calculations — all automatic. Every field removed is governance that stops feeling like paperwork.
+- **Show blockers before the action, not after.** List unmet requirements on the record, each linking to where it is resolved. Explain the dependency in plain language. A disabled control always carries its reason.
+- **Design for interruption.** Save Draft, an unsaved-changes warning, a visible last-saved time, persistent filters. Do **not** autosave records that others depend on.
+- **Progress names the next step**, not a percentage. "4 of 5 requirements" plus the next action beats "80% complete".
+- **Prioritize by permission and assignment, never by job title.**
+- **Reserve confirmation for consequential actions** — publication, deletion, reopening, releasing results. Confirming routine saves trains people to click through the ones that matter.
+
+---
+
+## 4. Writing for the product owner
+
+- Plain language, outcome first. She is not a developer.
+- Lead with the result or the recommendation, then the detail.
+- Flag conflicts with existing rules rather than silently resolving them.
+- Say what you did not do, and why, rather than leaving it implied.
+- Never claim something was verified unless it actually was.
+
+---
+
+## 5. Documentation upkeep
+
+See `AGENTS.md` section 11. In short: update the relevant document in the same commit as the change, record decisions rather than intentions, link rather than duplicate, and delete what is no longer true.
