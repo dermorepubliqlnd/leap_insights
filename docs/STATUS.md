@@ -51,7 +51,7 @@ Recent:
 | Navigation | Learning Library under Learning Management, followed by Training Operations, Quality Assurance, Administration, and Resources. Existing Learning Program routes and workflows retained | 3 Dec 2026 |
 | Library overview | White summary cards use the latest catalog version per program. Tabs surface current programs, current contributions, pending reviews, and discontinued programs. Recently Updated is a sort option. Add Training opens the existing Learning Program setup | 3 Dec 2026 |
 | Shared layout | Sticky global tools and record breadcrumbs, with a separate workspace header for module identity and primary actions. See [Conventions](CONVENTIONS.md#action-hierarchy) | 3 Dec 2026 |
-| Create Training | Responsive first step with top progress navigation and optional contextual help organized by field, with SVG icons. Draft creation requires a title, delivery type and category. Program Ownership is assigned later in setup under Contributors & Facilitators and remains a publishing requirement | 3 Dec 2026 |
+| Create Training | Centered first step with compact rows, searchable audience multi-selects, an overlay Help drawer and sticky draft actions. Draft creation requires a title, delivery type and category. Program Ownership is assigned later in setup under Contributors & Facilitators and remains a publishing requirement | 3 Dec 2026 |
 
 **Recommended release approach:** three separate releases — Learning Programs redesign, then Compliance (after one real cycle is run on Preview), then the December work. Releasing 184 KB at once makes it impossible to attribute a failure to a change.
 
