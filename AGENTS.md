@@ -92,15 +92,15 @@ Branch: `main` only. GitHub Pages serves from it.
 
 ## 6. Module map and integrations
 
-Modules are views within the single page, identified by a `view-*` id.
+Modules are views within the single page, identified by a `view-*` id. The table shows the Preview navigation.
 
 | Section | Modules |
 | --- | --- |
-| Performance | L&D Performance, My Performance, Team Performance |
-| Learning Management | Learning Programs (being renamed Program Catalog — see `docs/STATUS.md`) |
+| Performance | My Performance, Team Performance, Department Performance |
+| Learning Management | Learning Library |
 | Training Operations | Training Dashboard, Training Calendar, Compliance, Trainer Checklist |
-| Quality Assurance | Instructional Design QA, Content Development QA, Trainer Evaluation, QA Calibration, QA Reports |
-| Administration | User Management, Settings (including Audit Log) |
+| Quality Assurance | Instructional Design, Content Development, Trainer Evaluation, QA Calibration, QA Reports |
+| Administration | User Management, Reports, Settings (including Audit Log) |
 | Resources | Knowledge Base |
 
 **How they connect — change one and you affect the others:**

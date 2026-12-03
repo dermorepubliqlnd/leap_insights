@@ -48,6 +48,7 @@ Recent:
 | v5.20f | SME observation ownership (co-facilitator as owner), single authoritative session closure rule, report SLA alignment | 2 Dec 2026 |
 | v5.20g | Training Calendar weekly sub-view with real times; sub-views renamed Monthly / Weekly / Training Hours; untimed sessions in an all-day strip | 3 Dec 2026 |
 | v5.20h | SVG icons restored on the Session Progress stepper | 3 Dec 2026 |
+| Navigation | Learning Library under Learning Management, followed by Training Operations, Quality Assurance, Administration, and Resources. Existing Learning Program routes and workflows retained | 3 Dec 2026 |
 
 **Recommended release approach:** three separate releases — Learning Programs redesign, then Compliance (after one real cycle is run on Preview), then the December work. Releasing 184 KB at once makes it impossible to attribute a failure to a change.
 
@@ -80,7 +81,7 @@ Approved direction: capability stays driven by assignment plus a small set of fl
 - **Stable IDs on Learning Program agenda items** — recommended and accepted in principle; do before anything references a module
 - **Align `is_in_my_downline` with dated `reporting_lines`** — do before adding hierarchy layers
 - **Scheduled database export** to the owner's OneDrive `Back Up` folder, daily at 02:00 Asia/Manila, 30 days retained. Not yet set up
-- **Learning Management navigation restructure** — Learning Management as a section heading with Program Catalog beneath it; Quality Assurance moved below Training Operations; Manage renamed Administration. To be applied on top of the unreleased Learning Programs redesign, not to Live
+- **Learning Pathways** — approved direction for departmental curricula, onboarding journeys, and structured learning sequences. Implementation and navigation are deferred. See [Architecture](ARCHITECTURE.md#learning-management).
 
 ---
 
@@ -88,8 +89,7 @@ Approved direction: capability stays driven by assignment plus a small set of fl
 
 **Do not build these.** They are under discussion.
 
-- **Curricula & Learning Pathways** — approved as a direction, explicitly outside immediate scope. An open recommendation is to first test whether a curriculum is largely an ordered, partly-optional compliance rule rather than a new module
-- **Learning Resources as its own module** — to be assessed after the Program Catalog is complete; `learning_resources` and the program folder may already cover it
+- **Learning Pathways implementation model** — assess whether existing compliance rules can support ordered sequences with optional steps.
 - **Ownership field** — recommendation is to keep `owner_department_id` and retire the binary `ownership` flag. Not decided. Note that `ownership` is currently display-only: no KPI, report, compliance or filtering logic reads it
 - **Whether a curriculum may pin a specific program version** rather than a family — affects the reference shape, so decide before building
 - **Role-based "My Workspace" landing page** — recommended to validate against observed usage first
@@ -128,6 +128,7 @@ Add an entry here when something is released, decided, or discovered. Newest fir
 
 | Date | Change |
 | --- | --- |
+| 2026-12-03 | Learning Library navigation implemented for Preview. Learning Pathways deferred and separate Learning Resources module dropped from scope |
 | 2026-12-03 | Agent documentation added: `AGENTS.md` and `docs/` |
 | 2026-12-03 | Profile guard repaired after cost-column drop; redundant trigger removed |
 | 2026-12-03 | Nine permissions decisions taken; Learning Management framework assessed |

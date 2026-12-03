@@ -49,6 +49,14 @@ Authoritative list and rules: `supabase/README.md`. Baseline schema: `supabase/s
 
 ## 3. Core data model
 
+### Learning Management
+
+**Learning Library** is the Preview module for standardized, reusable Learning Programs. Individual records remain **Learning Programs**. The existing `#learning-programs` route, record deep links, and `learning_programs` table continue to identify them. Published Learning Programs remain the source for program-linked training sessions.
+
+**Learning Pathways** is planned for departmental curricula, onboarding journeys, and structured learning sequences. A pathway will reference existing Learning Programs and standalone activities. Program records remain shared, and session creation stays in the existing scheduling workflow. The navigation will gain Learning Pathways when the functionality is available.
+
+Learning resources stay with their Learning Program through its Program Folder and existing resource links. No separate Learning Resources module is planned.
+
 ### Learning Programs — a family of versions
 
 The single most important modelling decision in LEAP.
