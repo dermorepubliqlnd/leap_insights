@@ -1416,6 +1416,13 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
 .lp-create .lp-info-edit>label{font-size:13px;font-weight:600;color:var(--text)}
 .lp-create .lp-detail-label{color:var(--text);font-size:13px;font-weight:600}
 .lp-create .lp-detail-value{color:var(--text2);font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}
+.lp-create-res,.lp-create-implementation{margin-top:12px;padding-top:12px;border-top:1px solid var(--border-lt)}
+.lp-create-res>summary{cursor:pointer;color:var(--text);font-size:13px;font-weight:600}
+.lp-create-res[open]>summary,.lp-create-implementation>h3{margin-bottom:8px}
+.lp-create-res .lp-pi-label{display:none}
+.lp-create-res .lp-res-row,.lp-create-res .lp-res-erow{flex-wrap:wrap}
+.lp-create-res .lp-res-erow .lp-tin{max-width:100%}
+.lp-create-implementation .lp-info-edit:last-child{margin-bottom:0}
 .lp-create .form-control{width:100%;min-width:0;height:36px;padding:6px 10px}
 .lp-create .lp-info-edit textarea{height:66px;min-height:64px;resize:vertical}
 .lp-create-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
@@ -6389,10 +6396,14 @@ function _lpAcc(key,title,ic,body,id=''){
   const open=_lpAccForce||(_lpEditMode&&_lpOverviewEditing())||!!_lpAccOpen[key];
   return `<details class="card lp-card lp-acc"${id?` id="${id}"`:''}${open?' open':''} ontoggle="_lpAccOpen['${key}']=this.open"><summary class="lp-acc-hd"><span class="lp-acc-ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${LP_ACC_IC[ic]||''}</svg></span><span class="lp-card-t">${title}</span><span class="lp-acc-chev" aria-hidden="true"></span></summary><div class="lp-acc-body">${body}</div></details>`;
 }
-function _lpResSection(p,resEditHtml){
-  const esc=Utils.esc, res=(p.learningResources||[]).filter(x=>(x.title||'').trim());
+function _lpResourceListHtml(res,resEditHtml){
+  const esc=Utils.esc;
   const body=resEditHtml||(res.length?res.map(x=>`<div class="lp-res-row">${_lpResIcon(x)}<span class="lp-res-t">${esc(x.title)}<span class="lp-res-f">${esc(_lpResFmtLabel(x))}</span></span><span class="lp-res-d">${x.updatedAt?'Updated '+esc(Utils.formatDate(String(x.updatedAt).slice(0,10))):''}</span></div>`).join(''):'<div class="lp-muted" style="font-size:12.5px">No learning resources yet.</div>');
-  return _lpAcc('res',`Learning Resources${res.length?` <span class="lp-count-chip">${res.length}</span>`:''}`,'book',body+'<div class="lp-muted" style="font-size:11px;margin-top:8px">Titles only; files stay in the Program Folder. No version change.</div>');
+  return body+'<div class="lp-muted" style="font-size:11px;margin-top:8px">Resource titles are listed here. Files stay in the Training Folder.</div>';
+}
+function _lpResSection(p,resEditHtml){
+  const res=(p.learningResources||[]).filter(x=>(x.title||'').trim());
+  return _lpAcc('res',`Learning Resources${res.length?` <span class="lp-count-chip">${res.length}</span>`:''}`,'book',_lpResourceListHtml(res,resEditHtml));
 }
 /* v5.19w (2026-11-18, per Sandra; Assessment 05 Phase 1): Compliance Requirement on the program page (Preview only).
    One rule per program family (lp_requirements), so it carries across program versions. The rule lives in LEAP;
@@ -8305,7 +8316,7 @@ function _lpDetailHtml(p){
   if(wiz){ // v5.20b (2026-11-19, per Sandra): guided setup, one step at a time, free navigation
     const step=_lpWiz.step; let main;
     _lpAccForce=true;
-    if(step==='details') main=_lpTrainingDetailsCards(p,{editing:ed,edRev,edFull,edDetails})+(_lpV504Ready()&&(ed||(p.learningResources||[]).some(x=>x.title?.trim()))?_lpResSection(p,resEditHtml):'');
+    if(step==='details') main=_lpTrainingDetailsCards(p,{editing:ed,edRev,edFull,edDetails,resEditHtml});
     else if(step==='team') main=_lpTeamHtml(p,setupContrib());
     else if(step==='curr') main=agenda;
     else if(step==='evals') main=assessments;
@@ -8597,7 +8608,7 @@ function _lpCreateCard(id,title,description,icon,body){
     <div class="lp-create-head"><span class="lp-create-card-icon" aria-hidden="true">${icon}</span><div><h2 id="${id}" class="lp-wz-t" tabindex="-1">${title}</h2><p>${description}</p></div></div>
     ${body}</section>`;
 }
-function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetails=true}={}){
+function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetails=true,resEditHtml=''}={}){
   const esc=Utils.esc, isNew=p.id==='__draft__', d=_lpTeamDraft||p;
   const err=k=>isNew&&_lpCreateErrs[k]?`<div class="lp-field-err" role="alert">${esc(_lpCreateErrs[k])}</div>`:'';
   const disabled=allowed=>allowed?'':' disabled';
@@ -8624,9 +8635,13 @@ function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetail
         ${editing?`<div class="lp-pick"><input type="search" class="form-control" id="lp-pick-prereq" placeholder="Search existing programs or prerequisites" autocomplete="off" oninput="lpPickInput('prereq',this.value)"${isNew?'':` onkeydown="if(event.key==='Enter'){event.preventDefault();lpTeamPrereqAddTyped()}"`}><div class="lp-pick-res" id="lp-pick-res-prereq"></div></div>`:''}</div>`:''}
     `):'';
   const checklist=ilt?field('Default Training Checklist','lp-d-checklist',`<select id="lp-d-checklist" class="form-control" aria-describedby="lp-training-checklist-hint"${disabled(edDetails)}><option value="">Select a checklist</option>${checklists.map(t=>`<option value="${esc(t.id)}"${t.id===p.checklistTemplateId?' selected':''}>${esc(t.title)}${t.isActive?'':' (inactive)'}</option>`).join('')}</select>`,esc(checklists.find(t=>t.id===p.checklistTemplateId)?.title||''),{hint:'<small id="lp-training-checklist-hint" class="lp-muted">Applied to sessions created from this training.</small>'}):'';
+  const resources=(p.learningResources||[]).filter(x=>(x.title||'').trim());
+  const resourcesOpen=_lpAccOpen.res||_lpErrorTargetSelector(_lpDraftError)==='#lp-res-edit';
+  const resourceSection=!isNew&&_lpV504Ready()?`<details class="lp-create-res" ${resourcesOpen?'open':''} ontoggle="_lpAccOpen.res=this.open"><summary>Learning Resources${resources.length?` (${resources.length})`:''}</summary>${_lpResourceListHtml(resources,resEditHtml)}</details>`:'';
   const folderUrl=_lpSafeResourceUrl(p.resourceUrl);
   const materials=_lpCreateCard('lp-training-materials','Training Materials','Link to the source files and training materials.',window._ico('folder'),`
-    ${field('Training Folder','lp-resource-url',`<input id="lp-resource-url" class="form-control" type="url" value="${esc(p.resourceUrl||'')}" placeholder="https://" aria-describedby="lp-training-folder-hint"${disabled(edDetails)}>${!isNew&&folderUrl?`<a class="lp-resource-link" href="${esc(folderUrl)}" target="_blank" rel="noopener noreferrer">Open training folder ↗</a>`:''}`,folderUrl?`<a class="lp-resource-link" href="${esc(folderUrl)}" target="_blank" rel="noopener noreferrer">Open training folder ↗</a>`:'',{hint:'<small id="lp-training-folder-hint" class="lp-muted">Shared folder containing guides, slide decks, worksheets, and other training materials.</small>'})}${checklist}`);
+    ${field('Training Folder','lp-resource-url',`<input id="lp-resource-url" class="form-control" type="url" value="${esc(p.resourceUrl||'')}" placeholder="https://" aria-describedby="lp-training-folder-hint"${disabled(edDetails)}>${!isNew&&folderUrl?`<a class="lp-resource-link" href="${esc(folderUrl)}" target="_blank" rel="noopener noreferrer">Open training folder ↗</a>`:''}`,folderUrl?`<a class="lp-resource-link" href="${esc(folderUrl)}" target="_blank" rel="noopener noreferrer">Open training folder ↗</a>`:'',{hint:'<small id="lp-training-folder-hint" class="lp-muted">Shared folder containing guides, slide decks, worksheets, and other training materials.</small>'})}
+    ${resourceSection}${checklist?`<section class="lp-create-implementation" aria-labelledby="lp-training-implementation"><h3 id="lp-training-implementation" class="lp-detail-label">Implementation Settings</h3>${checklist}</section>`:''}`);
   return `<div class="lp-create">${_lpErrorBannerHtml()}${details}${audience}${materials}${isNew?'<div class="lp-muted lp-create-required">* Required to save a draft. The remaining details can be completed before publishing.</div>':''}</div>`;
 }
 function _lpCreateHtml(p){

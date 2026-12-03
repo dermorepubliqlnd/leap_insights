@@ -61,6 +61,13 @@ The owner maintains a formal UI/UX standard. What follows is the part that binds
 - Placeholders show examples, not instructions.
 - Numbers right-aligned in tables; tabular figures where numbers are compared.
 
+### View and edit modes
+
+- **Same layout, same components, different interaction states.** For the same record or workflow step, reuse the card structure, column proportions, responsive breakpoints, icons, field labels and order, grouping, and design tokens across modes. Keep workflow navigation and contextual help in the same places.
+- View mode presents saved values, links, statuses, and explicit empty states as readable content. Show editing actions when the user's permissions and the record state allow them.
+- Edit mode puts inputs in the same field positions and shows required markers, validation, conditional fields, and the appropriate save and cancel actions.
+- Reuse the existing rendering helpers and styles for both modes. Apply the standard as each module is created or refined.
+
 ### Behavioural principles
 
 These matter as much as the visual rules:
