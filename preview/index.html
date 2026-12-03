@@ -7600,13 +7600,13 @@ function _lpTrainingPersonDialog(fid,role){
   const facilitator=role==='facilitator', prefix=facilitator?'lp-fac':'lp-sme', label=facilitator?'Facilitator':'SME';
   const esc=Utils.esc, linked=LpPeopleDB.forFamily(fid,role);
   const option=(kind,id,name,detail)=>`<option value="${kind}:${esc(id)}">${esc(name)}${facilitator?' · '+esc(detail):''}</option>`;
-  const roster=DB.all().filter(u=>u.isActive&&!linked.some(r=>r.profileId===u.id)).map(u=>option('profile',u.id,_lpName(u.id),Sel.nameOf(Store.POS,u.positionId)||'Employee roster'));
+  const roster=facilitator?DB.all().filter(u=>u.isActive&&!linked.some(r=>r.profileId===u.id)).map(u=>option('profile',u.id,_lpName(u.id),Sel.nameOf(Store.POS,u.positionId)||'Employee roster')):[];
   const contacts=LndContactDB.all().filter(c=>c.isActive&&!linked.some(r=>r.contactId===c.id)).map(c=>option('contact',c.id,c.fullName,c.organization||_lpContactTypeLabel(c.contactType)));
   return `<dialog id="lp-${role}-dialog" class="lp-team-add-dialog lp-fac-dialog" aria-labelledby="${prefix}-title" oncancel="if(this.querySelector('[type=submit]').disabled)event.preventDefault()"><form data-role="${role}" onsubmit="event.preventDefault();lpAddTrainingPerson(this)">
     <h4 class="lp-card-t" id="${prefix}-title">Add ${label}</h4>
     <div class="lp-fac-mode"><label><input type="radio" name="source" value="existing" checked onchange="lpTrainingPersonSource(this.form)"> Select existing</label><label><input type="radio" name="source" value="new" onchange="lpTrainingPersonSource(this.form)"> Add new ${facilitator?'facilitator':'SME'}</label></div>
     <fieldset data-fac-source="existing"><legend>Existing ${facilitator?'facilitator':'SME'}</legend>
-      <div><label class="form-label" for="${prefix}-person">${label}</label><select id="${prefix}-person" name="person" class="form-control" required autofocus><option value="">Select a person</option><optgroup label="Employee roster">${roster.join('')}</optgroup><optgroup label="Contact directory">${contacts.join('')}</optgroup></select></div>
+      <div><label class="form-label" for="${prefix}-person">${label}</label><select id="${prefix}-person" name="person" class="form-control" required autofocus><option value="">${facilitator?'Select a person':'Select a directory contact'}</option>${facilitator?`<optgroup label="Employee roster">${roster.join('')}</optgroup>`:''}<optgroup label="Contact directory">${contacts.join('')}</optgroup></select></div>
     </fieldset>
     <fieldset data-fac-source="new" class="hidden" disabled><legend>Contact information</legend>
       <div class="lp-fac-fields">
@@ -7650,7 +7650,7 @@ async function lpAddTrainingPerson(form){
   if(accreditedOn&&expiresOn&&expiresOn<accreditedOn) return fail('Expiry date cannot be before the accreditation date.');
   const accreditation=facilitator?{accreditationStatus,accreditedOn,expiresOn,notes:newContact?field('notes')||null:null}:undefined;
   let [kind,id]=newContact?['contact',dialog.dataset.savedContact]:field('person').split(':');
-  if(!newContact&&(!id||!['profile','contact'].includes(kind))) return fail('Select an existing person.');
+  if(!newContact&&(!id||(kind!=='contact'&&!(facilitator&&kind==='profile')))) return fail(facilitator?'Select an existing person.':'Select a directory contact.');
   alert.classList.add('hidden'); submit.disabled=true; cancel.disabled=true;
   try{
     if(newContact&&!id){
@@ -8735,7 +8735,7 @@ const LP_TEAM_GUIDE=[
   ['users','Training Contributors','Add roster members and select Design, Develop, or SME. A person can have several contributions.'],
   ['users','Training Owner','Use the checkbox to select one roster contributor on this version. You can select a current or scheduled assignment.'],
   ['checks','Main contributor','LEAP sets a Main contributor for each role. Publishing checks this designation. The Training Owner checkbox is separate.'],
-  ['checks','Add SME','Tag an existing contributor as SME, or use Add Contributor → Add SME to select from the roster or contact directory or create a new contact. Directory links save when added.'],
+  ['checks','Add SME','For a roster member, add them as a contributor and select the SME contribution. Use Add Contributor → Add SME to select or create a directory contact. Directory links save when added.'],
   ['clock','Effective Dates','Use End for handovers to preserve past credit. The start and end dates determine when an assignment is active.'],
   ['done','Accredited Facilitators','For an existing person, choose their accreditation start date. For a new contact, enter their details and choose an accreditation status. Use Edit Accreditation to update status or validity dates.'],
 ];
