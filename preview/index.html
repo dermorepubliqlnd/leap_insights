@@ -377,12 +377,12 @@
     .topbar-right:empty{display:none}
     .topbar-utils{flex:0 0 auto}
     .topbar-kb,.topbar-search-btn{height:36px;display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:6px;background:var(--white);color:var(--text2);padding:0 10px;cursor:pointer;font:inherit;font-size:12.5px}
-    .topbar-kb{color:var(--text);font-weight:600}
+    .topbar-kb{width:36px;justify-content:center;padding:0;color:var(--text)}
     .topbar-kb:hover,.topbar-search-btn:hover{color:var(--pri);border-color:var(--pri);background:var(--pri-lt)}
     .topbar-search-btn{width:clamp(185px,25vw,340px);text-align:left}
     .topbar-search-btn .kbd{margin-left:auto;border:1px solid var(--border);background:var(--white);border-radius:4px;padding:1px 6px;font-size:10px;white-space:nowrap}
-    @media(max-width:950px){.topbar,.workspace-header{padding-left:20px;padding-right:20px}.topbar-kb-label{display:none}}
-    @media(max-width:760px){.topbar,.workspace-header{padding-left:12px;padding-right:12px}.topbar{gap:8px}.topbar-crumbs ol,.topbar-crumbs li{gap:5px}.topbar-crumbs .crumb-section,.topbar-search-btn .kbd,.topbar-search-label{display:none}.topbar-search-btn,.topbar-kb{width:36px;justify-content:center;padding:0}}
+    @media(max-width:950px){.topbar,.workspace-header{padding-left:20px;padding-right:20px}}
+    @media(max-width:760px){.topbar,.workspace-header{padding-left:12px;padding-right:12px}.topbar{gap:8px}.topbar-crumbs ol,.topbar-crumbs li{gap:5px}.topbar-crumbs .crumb-section,.topbar-search-btn .kbd,.topbar-search-label{display:none}.topbar-search-btn{width:36px;justify-content:center;padding:0}}
     .gsearch-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.42);z-index:1600;display:flex;align-items:flex-start;justify-content:center;padding-top:74px}
     .gsearch-backdrop.hidden{display:none}
     .gsearch-panel{width:min(820px,calc(100vw - 40px));max-height:78vh;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 22px 60px rgba(15,23,42,.25);overflow:hidden;display:flex;flex-direction:column}
@@ -1947,7 +1947,7 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
             <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
             <span class="topbar-search-label">Search LEAP Insights…</span><kbd class="kbd" aria-hidden="true">Ctrl + K</kbd>
           </button>
-          <button type="button" class="topbar-kb" data-tip="Knowledge Base" aria-label="Knowledge Base" onclick="openKnowledgeBase()"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8M12 17h.01"/></svg><span class="topbar-kb-label">Knowledge Base</span></button>
+          <button type="button" class="topbar-kb" data-tip="Knowledge Base" aria-label="Knowledge Base" onclick="openKnowledgeBase()"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8M12 17h.01"/></svg></button>
         </div>
       </header>
       <section class="workspace-header" aria-labelledby="page-title">
@@ -5019,7 +5019,7 @@ const PAGE_SUBTITLES={
   'users':'Manage LEAP accounts and access',
   'settings':'Manage application settings, lists and templates',
   'training-dashboard':'Rolled-up view of training delivery health across the organization',
-  'learning-programs':'Reusable Learning Programs and their implementation history',
+  'learning-programs':'Central repository of learning programs, content, evaluation standards and implementation history.',
   'training-delivery':'Centralized list and calendar view of all training delivery — ILT, VILT, self-led, and external — reading the same sessions as Training Sessions with no duplicate data entry',
   'ld-reports':'Exportable L&D reports — weekly training delivery and outlook (PowerPoint)',
   compliance:'Required and compliance training tracked by cycle — completion counts by department',
@@ -7734,7 +7734,7 @@ function _lpResultsHtml(rows){
         <div style="display:flex;justify-content:space-between;align-items:center">${_lpStatusBadge(p)}<span class="lp-muted" style="font-size:11.5px">Implementations: ${_lpMappedSessions(p.id).length}</span></div>
       </div>`).join('')}</div>`;
   }
-  return `<div class="card lp-tblcard"><table class="dash-tbl lp-tbl"><thead><tr><th>Program ID</th><th>Training Title</th><th>Delivery Type</th><th>Category</th><th>Version</th><th>Contributors</th><th>Status</th><th>Implementations</th><th>Last Updated</th><th></th></tr></thead><tbody>${rows.map(p=>`<tr onclick="lpOpen('${p.id}')">
+  return `<div class="card lp-tblcard"><table class="dash-tbl lp-tbl"><thead><tr><th>Training ID</th><th>Training Title</th><th>Delivery Type</th><th>Category</th><th>Version</th><th>Contributors</th><th>Status</th><th>Implementations</th><th>Last Updated</th><th></th></tr></thead><tbody>${rows.map(p=>`<tr onclick="lpOpen('${p.id}')">
       <td class="lp-code">${Utils.esc(p.code||'—')}</td>
       <td><div style="display:flex;align-items:center;gap:10px">${_lpTile(p)}<span class="lp-ptitle">${Utils.esc(p.title)}</span></div></td>
       <td>${_lpTypeBadge(p.deliveryType)}</td>
