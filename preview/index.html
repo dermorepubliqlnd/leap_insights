@@ -1393,8 +1393,7 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
 .lp-contrib-owner{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .lp-team-row-actions>summary{display:inline-flex;list-style:none;cursor:pointer}
 .lp-team-row-actions .btn{display:flex;justify-content:flex-start;width:100%}
-.lp-team-card-heading{display:flex;align-items:center;gap:12px}
-.lp-team-card-heading p{font-size:12px;color:var(--text2)}
+.lp-wz-team-card .lp-create-head{margin-bottom:0}
 .lp-wz-main>.lp-wz-foot .btn-sm{padding:8px 16px;font-size:13.5px}
 .lp-wz-team-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .lp-wz-team-card .lp-card-hd,.lp-wz-team-card .lp-team-h-row{flex-wrap:wrap;gap:8px}
@@ -6149,6 +6148,7 @@ const LP_IC={
   status:'<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.3l2.3 2.3 4.7-5"/>', dots:'<circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
   checks:'<path d="m3.5 6.5 1.5 1.5 3-3M11 7h9m-16.5 5.5L5 14l3-3m3 2h9m-16.5 5.5L5 20l3-3m3 2h9"/>',
+  accreditation:'<circle cx="12" cy="9" r="5.5"/><path d="m10 9 1.3 1.3L14 7.6M8.6 13.4 6.8 21l5.2-2.5 5.2 2.5-1.8-7.6"/>',
   back:'<path d="M15 5l-7 7 7 7"/>', next:'<path d="m9 5 7 7-7 7"/>', help:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8M12 17h.01"/>', edit:'<path d="M12 20.5h9"/><path d="M16.5 3.9a2.1 2.1 0 0 1 3 3L7.9 18.5l-4 1 1-4L16.5 3.9Z"/>',
   list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>', grid:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.2"/>',
   search:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>', plus:'<path d="M12 5v14M5 12h14"/>',
@@ -7336,7 +7336,7 @@ function _lpOwnershipFields(d,editing){
     </div>`;
 }
 function _lpTeamCardHeading(title,description,icon,action=''){
-  return `<div class="lp-card-hd"><div class="lp-team-card-heading"><span class="lp-create-card-icon" aria-hidden="true">${_lpIc(icon,22)}</span><div><h4 class="lp-card-t">${title}</h4><p>${description}</p></div></div>${action}</div>`;
+  return `<div class="lp-card-hd">${_lpTrainingCardHeading(title,description,_lpIc(icon,22))}${action}</div>`;
 }
 function _lpTeamRowActions(name,items){
   const actions=items.filter(Boolean);
@@ -7384,7 +7384,7 @@ function _lpTeamHtml(p,setupContributors){
         return `<tr><td><div class="lp-prow">${_lpPersonAva(pp.name,pp.ext)}<strong>${name(pp)}</strong></div></td><td>${esc(type)}</td><td>${esc(org||'—')}</td><td>${date(r.accreditedOn)}</td><td>${date(r.expiresOn)}</td><td>${status}</td><td>${esc(r.notes||'—')}</td><td>${actions}</td></tr>`;
       }).join('');
       const add=can?'<button type="button" class="btn btn-secondary" onclick="document.getElementById(\'lp-facilitator-dialog\').showModal()">+ Add Facilitator</button>':'';
-      return `${_lpTeamCardHeading('Accredited Facilitators','Manage who is qualified to deliver this training.',LP_IC.checks,add)}
+      return `${_lpTeamCardHeading('Accredited Facilitators','People qualified to deliver this training.',LP_IC.accreditation,add)}
         ${tableRows?`<div class="lp-wz-team-table"><table class="dash-tbl"><thead><tr>${['Name','Facilitator Type','Organization / Department','Accreditation Date','Expiry Date','Status','Notes','Actions'].map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table></div>`:'<p class="lp-muted">No facilitators yet.</p>'}
         ${can?_lpFacilitatorDialog(fid):''}`;
     }
@@ -8364,7 +8364,7 @@ function _lpDetailHtml(p){
       return `<tr><td><div class="lp-prow">${_lpPersonAva(person.name,person.ext)}<strong>${esc(person.name)}</strong></div></td><td>${esc(title||'Subject Matter Expert')}</td><td>${esc(department||'—')}</td><td><div class="lp-contrib-tags"><span class="badge">SME</span></div></td><td>—</td><td>—</td><td><span class="badge is-${person.inactive?'inactive':'active'}">${person.inactive?'Inactive':'Active'}</span></td><td>${actions}</td></tr>`;
     }).join('');
     const add=manage?'<button type="button" class="btn btn-secondary" onclick="document.getElementById(\'lp-contributor-dialog\').showModal()">+ Add Contributor</button>':'';
-    return `<section class="card lp-card lp-wz-team-card">${_lpTeamCardHeading('Training Contributors','Record each contribution and choose a Training Owner.',LP_IC.users,add)}
+    return `<section class="card lp-card lp-wz-team-card">${_lpTeamCardHeading('Training Contributors','People who design, develop, or provide subject expertise for this training.',LP_IC.users,add)}
       ${manageSmes&&_lpPickOpen.sme?`<div class="lp-pick"><label class="form-label" for="lp-pick-sme">Find or add SME</label><input type="search" class="form-control" id="lp-pick-sme" placeholder="Search the roster or SME contacts" autocomplete="off" oninput="lpPickInput('sme',this.value)" onkeydown="if(event.key==='Escape')lpPickToggle('sme',false)"><div class="lp-pick-res" id="lp-pick-res-sme"></div><button type="button" class="lp-link-btn" onclick="lpPickToggle('sme',false)">Cancel SME search</button></div>`:''}
       ${rows.length||smeRows?`<div class="lp-wz-team-table"><table class="dash-tbl"><thead><tr>${['Name','Role / Designation','Department','Contributions','Training Owner','Effective From','Status','Actions'].map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows.map(c=>cRow(c,_lpContribCurrent(c),true)).join('')}${smeRows}</tbody></table></div>`:'<p class="lp-muted">No current contributors.</p>'}
       ${csPast.length?`<button type="button" class="lp-link-btn" onclick="_lpShowPastContrib=!_lpShowPastContrib;renderLearningPrograms()">${_lpShowPastContrib?'Hide':'Show'} past contributors (${csPast.length})</button>`:''}
@@ -8808,9 +8808,13 @@ function _lpWizReviewHtml(p,summary){
 }
 /* New training can be saved with its title, delivery type and category. */
 let _lpCreateErrs={};
+function _lpTrainingCardHeading(title,description,icon,id=''){
+  const heading=id?`<h2 id="${id}" class="lp-wz-t" tabindex="-1">${title}</h2>`:`<h4 class="lp-wz-t">${title}</h4>`;
+  return `<div class="lp-create-head"><span class="lp-create-card-icon" aria-hidden="true">${icon}</span><div>${heading}<p>${description}</p></div></div>`;
+}
 function _lpCreateCard(id,title,description,icon,body){
   return `<section class="card lp-card lp-create-card" aria-labelledby="${id}">
-    <div class="lp-create-head"><span class="lp-create-card-icon" aria-hidden="true">${icon}</span><div><h2 id="${id}" class="lp-wz-t" tabindex="-1">${title}</h2><p>${description}</p></div></div>
+    ${_lpTrainingCardHeading(title,description,icon,id)}
     ${body}</section>`;
 }
 function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetails=true,resEditHtml=''}={}){
