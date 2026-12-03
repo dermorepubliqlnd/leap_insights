@@ -113,7 +113,7 @@
       --sb:#0d1b2e;--sb-h:rgba(255,255,255,.055);--sb-a:rgba(59,130,246,.18);--sb-acc:#3b82f6;
       --sb-t:rgba(255,255,255,.60);--sb-ta:#fff;--sb-sec:rgba(255,255,255,.26);--sbw:238px;--sbw-collapsed:68px;
       --pri:#2563eb;--pri-h:#1d4ed8;--pri-lt:#eff6ff;
-      --topbar-bg:#203B60;
+      --topbar-bg:#203B60;--topbar-height:54px;
       --teal:#0891b2;--green:#16a34a;--green-lt:#f0fdf4;
       --orange:#ea580c;--orange-lt:#fff7ed;--purple:#7c3aed;--purple-lt:#f5f3ff;
       --red:#dc2626;--red-lt:#fef2f2;--amber:#d97706;--amber-lt:#fffbeb;--sky:#0284c7;--sky-lt:#f0f9ff;
@@ -354,7 +354,7 @@
     /* ── MAIN ── */
     .main-wrap{margin-left:var(--sbw);flex:1;min-width:0;min-height:100vh;display:flex;flex-direction:column;transition:margin-left .18s ease}
     .app-layout.nav-collapsed .main-wrap{margin-left:var(--sbw-collapsed)}
-    .topbar{position:sticky;top:0;z-index:100;background:var(--topbar-bg);border-bottom:1px solid var(--topbar-bg);padding:8px 28px;min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:16px;box-shadow:var(--sh-xs)}
+    .topbar{position:sticky;top:0;z-index:100;background:var(--topbar-bg);border-bottom:1px solid var(--topbar-bg);padding:8px 28px;min-height:var(--topbar-height);display:flex;align-items:center;justify-content:space-between;gap:16px;box-shadow:var(--sh-xs)}
     .topbar-crumbs{min-width:0;flex:1}
     .topbar-crumbs ol{display:flex;align-items:center;gap:8px;margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--pri-lt)}
     .topbar-crumbs li{display:flex;align-items:center;gap:8px;min-width:0}
@@ -1357,9 +1357,9 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
 .lp-wz{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
 .lp-wz-main{min-width:0;display:flex;flex-direction:column;gap:12px}
 .lp-wz-t{margin:0;font-family:var(--font-heading);font-size:18px}
-.lp-wz-help{position:fixed;inset:0 0 0 auto;margin:0;width:min(360px,100%);max-width:none;height:100dvh;max-height:100dvh;border:0;border-left:1px solid var(--border);border-radius:0;padding:16px;overflow:auto;overscroll-behavior:contain;background:var(--white);color:var(--text);box-shadow:var(--sh-lg)}
+.lp-wz-help{position:fixed;inset:calc(var(--topbar-height) + 8px) 8px 8px auto;margin:0;width:min(360px,calc(100% - 16px));max-width:none;height:calc(100dvh - var(--topbar-height) - 16px);max-height:none;border:1px solid var(--border);border-radius:var(--r-lg);padding:12px;overflow:auto;overscroll-behavior:contain;background:var(--white);color:var(--text);box-shadow:var(--sh-lg)}
 .lp-wz-help[open]{animation:lp-help-slide-in .18s ease-out}
-.lp-wz-help::backdrop{background:rgba(15,23,42,.28)}
+.lp-wz-help::backdrop{background:linear-gradient(to bottom,transparent var(--topbar-height),rgba(15,23,42,.28) var(--topbar-height))}
 @keyframes lp-help-slide-in{from{transform:translateX(100%)}to{transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){.lp-wz-help[open]{animation:none}}
 .lp-wz-help-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:var(--pri-lt);border-radius:var(--r);color:var(--text)}
@@ -1384,19 +1384,24 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
 .view-body:has(.lp-create-flow),#view-learning-programs:has(.lp-create-flow),#lp-root:has(.lp-create-flow){display:flex;flex:1;flex-direction:column;min-width:0}
 .view-body:has(.lp-create-flow){padding-top:12px;padding-bottom:0}
 .lp-create-flow{width:100%;max-width:1200px;margin-inline:auto;display:flex;flex:1;flex-direction:column}
-.lp-create{padding:20px}
-.lp-create-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-.lp-create-head .lp-wz-n{flex-shrink:0}
+.lp-create{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.lp-create-card{min-width:0;padding:20px}
+.lp-create-card-wide,.lp-create>.lp-save-error-banner,.lp-create>.lp-create-required{grid-column:1/-1}
+.lp-create-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px}
+.lp-create-head .lp-wz-t{font-size:16px}
+.lp-create-head p{font-size:12px;color:var(--text2);margin-top:2px}
+.lp-create-card-icon{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:var(--r-md);background:var(--pri-lt);color:var(--pri)}
+.lp-create-card-icon svg{width:22px;height:22px}
 .lp-create .lp-info-edit{margin-bottom:12px;padding:0;gap:4px}
+.lp-create-card>.lp-info-edit:last-child,.lp-create-card .lp-create-audience>.lp-team-block{margin-bottom:0}
 .lp-create .lp-info-edit>label{font-size:13px;font-weight:600;color:var(--text)}
 .lp-create .form-control{width:100%;min-width:0;height:36px;padding:6px 10px}
 .lp-create .lp-info-edit textarea{height:66px;min-height:64px;resize:vertical}
-.lp-create-row,.lp-create-audience>.lp-team-block{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
-.lp-create-audience{padding-top:8px;border-top:1px solid var(--border)}
-.lp-create-audience>.lp-team-block>.lp-team-h,.lp-create-audience>.lp-team-block>.lp-team-sub{grid-column:1/-1}
-.lp-create-audience .lp-aud-f{min-width:0;margin:4px 0 8px}
-.lp-create-audience .lp-req-opt{gap:6px;line-height:1.4}
-.lp-create .lp-create-checklist{width:calc((100% - 16px) / 2)}
+.lp-create-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+.lp-create-audience>.lp-team-block{border:0;background:none;padding:0}
+.lp-create-audience .lp-aud-f{display:flex;flex-wrap:wrap;column-gap:16px;row-gap:4px;min-width:0;margin:0 0 12px}
+.lp-create-audience .lp-aud-f>.lp-team-sub,.lp-create-audience .lp-aud-picker{width:100%;margin:0}
+.lp-create-audience .lp-req-opt{gap:6px;line-height:1.4;padding:0}
 .lp-create #lp-prereq-chips:not(:has(.lp-chip)){display:none}
 .lp-aud-picker{display:flex;align-items:center;gap:6px;position:relative;border:1px solid var(--border);border-radius:var(--r);background:var(--white);min-height:36px;margin-top:5px;padding:3px 8px}
 .lp-aud-picker:focus-within{border-color:var(--pri)}
@@ -1419,7 +1424,8 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
 .lp-create-acts{position:sticky;bottom:0;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:auto;padding:12px 0;background:var(--bg);border-top:1px solid var(--border)}
 .lp-create-flow>.lp-wz{padding-bottom:16px}
 .lp-create-acts .btn-primary{margin-left:auto}
-@container(max-width:560px){.lp-create-row,.lp-create-audience>.lp-team-block{grid-template-columns:minmax(0,1fr)}.lp-create .lp-create-checklist{width:100%}.lp-create-acts .btn-primary{margin-left:0}}
+@container(max-width:760px){.lp-create{grid-template-columns:minmax(0,1fr)}}
+@container(max-width:420px){.lp-create-row{grid-template-columns:minmax(0,1fr)}.lp-create-acts .btn-primary{margin-left:0}}
 .lp-ready{border:1px solid var(--border);border-radius:10px;background:#fff;padding:10px 12px;margin:10px 0 4px}.lp-ready-hd{font-size:13px;margin-bottom:8px}
 .lp-ready-items{display:flex;flex-wrap:wrap;gap:6px}.lp-ready-it{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-lt);background:#f8fafc;border-radius:6px;padding:5px 9px;font-size:12px;cursor:pointer;color:#0f172a}
 .lp-ready-it:focus-visible{outline:2px solid #2563eb;outline-offset:1px}.lp-ready-ic{font-weight:700}.lp-ready-st{color:#64748b}
@@ -6473,7 +6479,7 @@ function _lpAudBlockHtml(d,editing,required=true){
       <label class="lp-req-opt"><input type="radio" name="lp-aud-${dim}" ${all===true?'checked':''} onchange="lpAudPick('${dim}','all')"> ${allLbl}</label>
       <label class="lp-req-opt"><input type="radio" name="lp-aud-${dim}" ${all===false?'checked':''} onchange="lpAudPick('${dim}','some')"> ${someLbl}</label>
       ${all===false?(required?`<div class="lp-checklist lp-req-checks">${list.map(x=>`<label><input type="checkbox" ${ids.includes(x.id)?'checked':''} onchange="lpAudToggle('${dim}','${esc(x.id)}',this.checked)"> ${esc(x.name)}</label>`).join('')}</div>`:_lpAudCompactPicker(dim,ids,list)):''}</div>`;
-  return `<div class="lp-team-block"><div class="lp-team-h">Target Audience</div><div class="lp-team-sub">Who this program is for. A compliance requirement applies to this audience.</div>
+  return `<div class="lp-team-block">${required?'<div class="lp-team-h">Target Audience</div><div class="lp-team-sub">Who this program is for. A compliance requirement applies to this audience.</div>':''}
     ${grp('l','Job Levels',d.audienceAllLevels,d.audienceLevelIds||[],lv,'All levels','Specific levels')}
     ${grp('d','Departments',d.audienceAllDepartments,d.audienceDepartmentIds||[],depts,'All departments','Specific departments')}${old}</div>`;
 }
@@ -8416,11 +8422,13 @@ const LP_WIZ=[['details','Training Details','Basic information and audience',['i
   ['comp','Learning Requirements','Required training rule',['comp'],'overview'],
   ['review','Review & Publish','Check, then submit or publish',[],'overview']];
 const LP_DETAILS_GUIDE=[
+  ['title','Training Title','Enter the official training name, such as Coaching Fundamentals.'],
   ['screen','Delivery Type','Choose Instructor-led or Self-led. The default checklist applies to Instructor-led training.'],
   ['layers','Category','Classify the training by its primary purpose, such as Onboarding, Leadership, or Professional Development.'],
   ['users','Target Audience','Choose the job levels and departments the training is designed for. Any compliance requirement applies to this audience.'],
   ['checks','Prerequisites','Link any existing training or listed prerequisite that learners should complete first.'],
   ['folder','Training Folder','Link to the shared folder containing the source files and training materials, such as guides, slides, and activities.'],
+  ['clipboard','Default Training Checklist','For Instructor-led training, select the checklist that should apply to sessions created from this program.'],
 ];
 const LP_WIZ_GUIDE={
   team:['Ownership = who implements or rolls out the program (L&D or another department), not who designed it.','Contributors (IDs, CDs) are credited on their scorecards for Design or Development. Mark one as Main.','SMEs and accredited facilitators are saved as you add them.'],
@@ -8460,7 +8468,7 @@ function _lpWizHelp(step,content){
   const esc=Utils.esc;
   const caption=LP_WIZ.find(([id])=>id===step)[1];
   const tips=isDetails?LP_DETAILS_GUIDE.map(([icon,title,text])=>`
-    <li><span class="lp-guide-icon" aria-hidden="true">${icon==='folder'?window._ico('folder'):_lpIc(LP_IC[icon],22)}</span>
+    <li><span class="lp-guide-icon" aria-hidden="true">${LP_IC[icon]?_lpIc(LP_IC[icon],22):window._ico(icon)}</span>
       <div><h4>${esc(title)}</h4><p>${esc(text)}</p></div></li>`).join('')
     :(LP_WIZ_GUIDE[step]||[]).map(t=>`<li>${esc(t)}</li>`).join('');
   return `<div class="lp-wz"><div class="lp-wz-main">${content}</div>
@@ -8521,30 +8529,35 @@ function _lpWizReviewHtml(p,summary){
 }
 /* New training can be saved with its title, delivery type and category. */
 let _lpCreateErrs={};
+function _lpCreateCard(id,title,description,icon,body,wide=false){
+  return `<section class="card lp-card lp-create-card${wide?' lp-create-card-wide':''}" aria-labelledby="${id}">
+    <div class="lp-create-head"><span class="lp-create-card-icon" aria-hidden="true">${icon}</span><div><h2 id="${id}" class="lp-wz-t">${title}</h2><p>${description}</p></div></div>
+    ${body}</section>`;
+}
 function _lpCreateHtml(p){
   const esc=Utils.esc, e=_lpCreateErrs, err=k=>e[k]?`<div class="lp-field-err" role="alert">${esc(e[k])}</div>`:'';
   const cats=Sel.active(Store.CATEGORIES), d=_lpTeamDraft||p;
   const ilt=p.deliveryType&&_lpProgramTypeValue(p.deliveryType)==='ILT';
   const checklists=ilt?ChecklistTemplateDB.all().filter(t=>t.isActive).sort((a,b)=>(a.title||'').localeCompare(b.title||'')):[];
-  const details=`<section class="card lp-card lp-create" aria-labelledby="lp-training-details">
-    <div class="lp-create-head"><span class="lp-wz-n on" aria-hidden="true">1</span><h2 id="lp-training-details" class="lp-wz-t">Training Details</h2></div>
-    ${_lpErrorBannerHtml()}
+  const details=_lpCreateCard('lp-training-details','Training Details','Define the essential information about this training.',window._ico('clipboard'),`
     <div class="lp-info-edit"><label for="lp-d-title">Training Title <span class="req">*</span></label><input id="lp-d-title" class="form-control" type="text" maxlength="200" value="${esc(p.title||'')}" placeholder="e.g. Coaching Fundamentals" aria-required="true">${err('title')}</div>
     <div class="lp-create-row">
       <div class="lp-info-edit"><label for="lp-d-type">Delivery Type <span class="req">*</span></label><select id="lp-d-type" class="form-control" aria-required="true" onchange="renderLearningPrograms();document.getElementById('lp-d-type')?.focus({preventScroll:true})"><option value="">Select delivery type</option>${_lpTypes().map(t=>`<option value="${t}"${p.deliveryType&&_lpProgramTypeValue(p.deliveryType)===t?' selected':''}>${_lpProgramTypeLabel(t)}</option>`).join('')}</select>${err('type')}</div>
       <div class="lp-info-edit"><label for="lp-d-cat">Category <span class="req">*</span></label><select id="lp-d-cat" class="form-control" aria-required="true"><option value="">Select category</option>${cats.map(c=>`<option value="${esc(c.id)}"${c.id===p.categoryId?' selected':''}>${esc(c.name)}</option>`).join('')}</select>${err('cat')}</div>
     </div>
-    <div class="lp-info-edit"><label for="lp-desc">Training Description</label><textarea id="lp-desc" class="form-control" rows="3" placeholder="Describe the purpose and expected outcomes.">${esc(p.description||'')}</textarea></div>
-    ${_lpAudOn()?`<div class="lp-create-audience">${_lpAudBlockHtml(d,true,false)}</div>`:''}
-    <div class="lp-create-row">
-      ${_lpMetaReady()?`<div class="lp-info-edit"><label for="lp-pick-prereq">Prerequisites</label><div id="lp-prereq-chips">${_lpPrereqChips(d,true)}</div>
+    <div class="lp-info-edit"><label for="lp-desc">Training Description</label><textarea id="lp-desc" class="form-control" rows="3" placeholder="Describe the purpose and expected outcomes.">${esc(p.description||'')}</textarea></div>`);
+  const audience=_lpAudOn()||_lpMetaReady()?_lpCreateCard('lp-training-audience','Target Audience','Define who this training is for and any eligibility requirements.',_lpIc(LP_IC.users,22),`
+      ${_lpAudOn()?`<div class="lp-create-audience">${_lpAudBlockHtml(d,true,false)}</div>`:''}
+      ${_lpMetaReady()?`<div class="lp-info-edit"><label for="lp-pick-prereq">Prerequisites <span class="lp-muted">(optional)</span></label><div id="lp-prereq-chips">${_lpPrereqChips(d,true)}</div>
         <div class="lp-pick"><input type="search" class="form-control" id="lp-pick-prereq" placeholder="Search existing programs or prerequisites" autocomplete="off" oninput="lpPickInput('prereq',this.value)"><div class="lp-pick-res" id="lp-pick-res-prereq"></div></div></div>`:''}
-      <div class="lp-info-edit"><label for="lp-resource-url">Training Folder</label><input id="lp-resource-url" class="form-control" type="url" value="${esc(p.resourceUrl||'')}" placeholder="https://" aria-describedby="lp-training-folder-hint"><small id="lp-training-folder-hint" class="lp-muted">Link to the shared folder containing the source files and training materials.</small></div>
-    </div>
-    ${ilt?`<div class="lp-info-edit lp-create-checklist"><label for="lp-d-checklist">Default Training Checklist</label><select id="lp-d-checklist" class="form-control"><option value="">Select a checklist</option>${checklists.map(t=>`<option value="${esc(t.id)}"${t.id===p.checklistTemplateId?' selected':''}>${esc(t.title)}</option>`).join('')}</select></div>`:''}
-    <div class="lp-muted lp-create-required">* Required to save a draft. The remaining details can be completed before publishing.</div>
-  </section>`;
-  return `<div class="lp-setup-flow lp-create-flow">${_lpWizProgress('details')}${_lpWizHelp('details',details)}
+    `):'';
+  const materials=_lpCreateCard('lp-training-materials','Training Materials','Link to the source files and training materials.',window._ico('folder'),`
+    <div class="lp-info-edit"><label for="lp-resource-url">Training Folder</label><input id="lp-resource-url" class="form-control" type="url" value="${esc(p.resourceUrl||'')}" placeholder="https://" aria-describedby="lp-training-folder-hint"><small id="lp-training-folder-hint" class="lp-muted">Shared folder containing guides, slide decks, worksheets, and other training materials.</small></div>`,!ilt);
+  const implementation=ilt?_lpCreateCard('lp-training-implementation','Implementation Settings','Set defaults for sessions created from this training.',_lpIc(LP_IC.checks,22),`
+    <div class="lp-info-edit"><label for="lp-d-checklist">Default Training Checklist</label><select id="lp-d-checklist" class="form-control"><option value="">Select a checklist</option>${checklists.map(t=>`<option value="${esc(t.id)}"${t.id===p.checklistTemplateId?' selected':''}>${esc(t.title)}</option>`).join('')}</select></div>`):'';
+  const cards=`<div class="lp-create">${_lpErrorBannerHtml()}${details}${audience}${materials}${implementation}
+    <div class="lp-muted lp-create-required">* Required to save a draft. The remaining details can be completed before publishing.</div></div>`;
+  return `<div class="lp-setup-flow lp-create-flow">${_lpWizProgress('details')}${_lpWizHelp('details',cards)}
     <div class="lp-create-acts"><button type="button" class="btn btn-secondary" onclick="lpBack()">Cancel</button><button type="button" class="btn btn-secondary" id="lp-create-exit" onclick="lpCreateDraft('exit')">Save as Draft</button><button type="button" class="btn btn-primary" id="lp-create" onclick="lpCreateDraft('team')">Next: Contributors &amp; Facilitators ${window._ico('arrowr')}</button></div>
   </div>`;
 }
