@@ -1414,6 +1414,8 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
 .lp-create .lp-info-edit{margin-bottom:12px;padding:0;gap:4px}
 .lp-create-card>.lp-info-edit:last-child,.lp-create-card .lp-create-audience>.lp-team-block{margin-bottom:0}
 .lp-create .lp-info-edit>label{font-size:13px;font-weight:600;color:var(--text)}
+.lp-create .lp-detail-label{color:var(--text);font-size:13px;font-weight:600}
+.lp-create .lp-detail-value{color:var(--text2);font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}
 .lp-create .form-control{width:100%;min-width:0;height:36px;padding:6px 10px}
 .lp-create .lp-info-edit textarea{height:66px;min-height:64px;resize:vertical}
 .lp-create-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
@@ -1421,7 +1423,7 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
 .lp-create-audience .lp-aud-f{display:flex;flex-wrap:wrap;column-gap:16px;row-gap:4px;min-width:0;margin:0 0 12px}
 .lp-create-audience .lp-aud-f>.lp-team-sub,.lp-create-audience .lp-aud-picker{width:100%;margin:0}
 .lp-create-audience .lp-req-opt{gap:6px;line-height:1.4;padding:0}
-.lp-create #lp-prereq-chips:not(:has(.lp-chip)){display:none}
+.lp-create #lp-prereq-chips:has(+.lp-pick):not(:has(.lp-chip)){display:none}
 .lp-aud-picker{display:flex;align-items:center;gap:6px;position:relative;border:1px solid var(--border);border-radius:var(--r);background:var(--white);min-height:36px;margin-top:5px;padding:3px 8px}
 .lp-aud-picker:focus-within{border-color:var(--pri)}
 .lp-aud-chips{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}
@@ -6382,7 +6384,7 @@ function _lpPrereqChips(d,editing){
 /* v5.19u (2026-11-16, per Sandra's mockup): collapsible Overview sections (open while editing). */
 let _lpAccOpen={};
 const LP_ACC_IC={shield:'<path d="M12 3 5 6v5.5c0 4.3 2.9 8.2 7 9.5 4.1-1.3 7-5.2 7-9.5V6Z"/><path d="m9 12 2 2 4-4"/>',users:'<path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19"/><circle cx="10" cy="8" r="3.2"/><path d="M20 19v-1.4a3 3 0 0 0-2.2-2.9M15.5 4.9a3.2 3.2 0 0 1 0 6.2"/>',target:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',book:'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5Z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5"/>'};
-let _lpAccForce=false, _lpTeamPart=''; // v5.20b: guided setup shows sections open and one part of the team block per step
+let _lpAccForce=false; // v5.20b: guided setup shows sections open
 function _lpAcc(key,title,ic,body,id=''){
   const open=_lpAccForce||(_lpEditMode&&_lpOverviewEditing())||!!_lpAccOpen[key];
   return `<details class="card lp-card lp-acc"${id?` id="${id}"`:''}${open?' open':''} ontoggle="_lpAccOpen['${key}']=this.open"><summary class="lp-acc-hd"><span class="lp-acc-ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${LP_ACC_IC[ic]||''}</svg></span><span class="lp-card-t">${title}</span><span class="lp-acc-chev" aria-hidden="true"></span></summary><div class="lp-acc-body">${body}</div></details>`;
@@ -6492,6 +6494,9 @@ document.addEventListener('click',event=>{
 function _lpAudBlockHtml(d,editing,required=true){
   const esc=Utils.esc, lv=_lpReqLevels(), depts=Sel.active(Store.DEPARTMENTS), a=_lpAudParts(d);
   const old=(d.audienceIds||[]).length?`<div class="lp-muted" style="font-size:11.5px;margin-top:6px">Previously (old list): ${esc(d.audienceIds.map(id=>Sel.nameOf(Store.AUDIENCES,id)||'—').join(', '))}</div>`:'';
+  if(!editing&&!required) return `<div class="lp-team-block">
+      <div class="lp-info-edit"><div class="lp-detail-label">Job Levels</div><div class="lp-detail-value">${esc(a.lv||'Not set')}</div></div>
+      <div class="lp-info-edit"><div class="lp-detail-label">Departments</div><div class="lp-detail-value">${esc(a.dp||'Not set')}</div></div>${old}</div>`;
   if(!editing) return `<div class="lp-team-block"><div class="lp-team-h">Target Audience</div>
       <div class="lp-aud-v"><span class="lp-aud-k">Levels</span><span>${a.lv?esc(a.lv):'<span class="lp-muted">Not set</span>'}</span></div>
       <div class="lp-aud-v"><span class="lp-aud-k">Departments</span><span>${a.dp?esc(a.dp):'<span class="lp-muted">Not set</span>'}</span></div>${old}</div>`;
@@ -7290,7 +7295,7 @@ function _lpTeamHtml(p,setupContributors){
   const note=can?'<div class="lp-muted" style="font-size:11px;margin-top:8px">SMEs and facilitators are saved instantly and apply to all versions. Ownership is saved with the page.</div>':'';
   const own=_lpAcc('team','Ownership &amp; Delivery Team','users',`<div class="lp-team-grid${showFac?'':' lp-team-grid-2'}"><div class="lp-team-col">${_lpOwnershipFields(d,editing)}</div>${isDraft?draftPeople:peopleCol('sme')+(showFac?peopleCol('facilitator'):'')}</div>${note}`,'lp-team-card');
   const aud=_lpAcc('aud','Target Audience &amp; Prerequisites','target',`<div class="lp-aud-grid">${audBlock}</div>`);
-  return _lpTeamPart==='own'?own:_lpTeamPart==='aud'?aud:own+aud;
+  return own+aud;
 }
 function _lpBindTeamDraft(w){
   if(!w){ _lpTeamDraft=null; return; }
@@ -8300,14 +8305,14 @@ function _lpDetailHtml(p){
   if(wiz){ // v5.20b (2026-11-19, per Sandra): guided setup, one step at a time, free navigation
     const step=_lpWiz.step; let main;
     _lpAccForce=true;
-    if(step==='details'){ _lpTeamPart='aud'; main=info+_lpTeamHtml(p)+(_lpV504Ready()?_lpResSection(p,resEditHtml):''); }
+    if(step==='details') main=_lpTrainingDetailsCards(p,{editing:ed,edRev,edFull,edDetails})+(_lpV504Ready()&&(ed||(p.learningResources||[]).some(x=>x.title?.trim()))?_lpResSection(p,resEditHtml):'');
     else if(step==='team') main=_lpTeamHtml(p,setupContrib());
     else if(step==='curr') main=agenda;
     else if(step==='evals') main=assessments;
     else if(step==='comp') main=_lpReqSection(p);
     else main=_lpWizReviewHtml(p,_lpSummaryHtml(p,{minutes:totalAgendaMinutes,topics:totalTopicCount,parts:partCount,impl:0}));
-    _lpAccForce=false; _lpTeamPart='';
-    const actions=can&&!ed?`${step==='comp'?'':_lpHeaderEditBtn(p,editBtn)}${_lpRowMenu(p,true)}`:'';
+    _lpAccForce=false;
+    const actions=can&&!ed&&step!=='comp'?_lpHeaderEditBtn(p,editBtn):'';
     return head+_lpWizLayout(p,step,main,actions);
   }
   return head+body;
@@ -8566,7 +8571,8 @@ function _lpWizLayout(p,step,main,actions){
   const next=i<LP_WIZ.length-1?LP_WIZ[i+1]:null, prev=i>0?LP_WIZ[i-1]:null, ed=_lpEditMode;
   const foot=`<div class="lp-wz-foot">${prev?`<button type="button" class="btn btn-secondary btn-sm" onclick="lpWizGo('${prev[0]}')">← ${esc(prev[1])}</button>`:''}${ed?'<button type="button" class="btn btn-secondary btn-sm" onclick="lpCancelDraft()">Discard</button><button type="button" class="btn btn-secondary btn-sm" id="lp-create" onclick="lpSaveDraft()">Save as Draft</button>':actions}<span style="flex:1"></span>${next?`<button type="button" class="btn btn-primary btn-sm" onclick="lpWizGo('${next[0]}','next')">${ed?'Save &amp; Next':'Next'}: ${esc(next[1])} →</button>`:''}</div>`;
   const miss=step!=='team'&&st[step]?.state==='missing'?`<div class="lp-wz-miss"><b>Missing on this step:</b> ${st[step].msgs.map(esc).join(' · ')}</div>`:'';
-  return `<div class="lp-setup-flow lp-create-flow">${_lpWizProgress(step,st)}${_lpWizHelp(step,`<div><h3 class="lp-wz-t" tabindex="-1">${esc(cur[1])}</h3>${step==='team'?'<p class="lp-muted">Identify the people who developed this training and who is accredited to deliver it.</p>':''}</div>${miss}${step==='details'?'':_lpErrorBannerHtml()}${main}${foot}`)}</div>`;
+  const title=step==='details'?'':`<div><h3 class="lp-wz-t" tabindex="-1">${esc(cur[1])}</h3>${step==='team'?'<p class="lp-muted">Identify the people who developed this training and who is accredited to deliver it.</p>':''}</div>`;
+  return `<div class="lp-setup-flow lp-create-flow">${_lpWizProgress(step,st)}${_lpWizHelp(step,`${title}${miss}${step==='details'?'':_lpErrorBannerHtml()}${main}${foot}`)}</div>`;
 }
 function _lpWizReviewHtml(p,summary){
   const st=_lpWizStatus(p), esc=Utils.esc, ed=_lpEditMode;
@@ -8588,33 +8594,43 @@ function _lpWizReviewHtml(p,summary){
 let _lpCreateErrs={};
 function _lpCreateCard(id,title,description,icon,body){
   return `<section class="card lp-card lp-create-card" aria-labelledby="${id}">
-    <div class="lp-create-head"><span class="lp-create-card-icon" aria-hidden="true">${icon}</span><div><h2 id="${id}" class="lp-wz-t">${title}</h2><p>${description}</p></div></div>
+    <div class="lp-create-head"><span class="lp-create-card-icon" aria-hidden="true">${icon}</span><div><h2 id="${id}" class="lp-wz-t" tabindex="-1">${title}</h2><p>${description}</p></div></div>
     ${body}</section>`;
 }
-function _lpCreateHtml(p){
-  const esc=Utils.esc, e=_lpCreateErrs, err=k=>e[k]?`<div class="lp-field-err" role="alert">${esc(e[k])}</div>`:'';
-  const cats=Sel.active(Store.CATEGORIES), d=_lpTeamDraft||p;
+function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetails=true}={}){
+  const esc=Utils.esc, isNew=p.id==='__draft__', d=_lpTeamDraft||p;
+  const err=k=>isNew&&_lpCreateErrs[k]?`<div class="lp-field-err" role="alert">${esc(_lpCreateErrs[k])}</div>`:'';
+  const disabled=allowed=>allowed?'':' disabled';
+  const cats=Sel.active(Store.CATEGORIES);
+  const currentCategory=p.categoryId&&!cats.some(c=>c.id===p.categoryId)?Sel.byId(Store.CATEGORIES,p.categoryId):null;
   const ilt=p.deliveryType&&_lpProgramTypeValue(p.deliveryType)==='ILT';
-  const checklists=ilt?ChecklistTemplateDB.all().filter(t=>t.isActive).sort((a,b)=>(a.title||'').localeCompare(b.title||'')):[];
+  const checklists=ilt?ChecklistTemplateDB.all().filter(t=>t.isActive||t.id===p.checklistTemplateId).sort((a,b)=>(a.title||'').localeCompare(b.title||'')):[];
+  const field=(label,id,input,value,{required=false,error='',hint=''}={})=>`<div class="lp-info-edit">${editing
+    ?`<label for="${id}">${label}${required?' <span class="req">*</span>':''}</label>${input}${error}`
+    :`<div class="lp-detail-label">${label}</div><div class="lp-detail-value">${value||'Not set'}</div>`}${hint}</div>`;
+  const typeChange=isNew?`renderLearningPrograms();document.getElementById('lp-d-type')?.focus({preventScroll:true})`:'lpProgramTypeChanged(this.value)';
   const details=_lpCreateCard('lp-training-details','Training Details','Define the essential information about this training.',window._ico('clipboard'),`
-    <div class="lp-info-edit"><label for="lp-d-title">Training Title <span class="req">*</span></label><input id="lp-d-title" class="form-control" type="text" maxlength="200" value="${esc(p.title||'')}" placeholder="e.g. Coaching Fundamentals" aria-required="true">${err('title')}</div>
+    ${field('Training Title','lp-d-title',`<input id="lp-d-title" class="form-control" type="text" ${isNew?'maxlength="200" ':''}value="${esc(p.title||'')}" placeholder="e.g. Coaching Fundamentals" aria-required="true"${disabled(edRev)}>`,esc(p.title||''),{required:true,error:err('title')})}
     <div class="lp-create-row">
-      <div class="lp-info-edit"><label for="lp-d-type">Delivery Type <span class="req">*</span></label><select id="lp-d-type" class="form-control" aria-required="true" onchange="renderLearningPrograms();document.getElementById('lp-d-type')?.focus({preventScroll:true})"><option value="">Select delivery type</option>${_lpTypes().map(t=>`<option value="${t}"${p.deliveryType&&_lpProgramTypeValue(p.deliveryType)===t?' selected':''}>${_lpProgramTypeLabel(t)}</option>`).join('')}</select>${err('type')}</div>
-      <div class="lp-info-edit"><label for="lp-d-cat">Category <span class="req">*</span></label><select id="lp-d-cat" class="form-control" aria-required="true"><option value="">Select category</option>${cats.map(c=>`<option value="${esc(c.id)}"${c.id===p.categoryId?' selected':''}>${esc(c.name)}</option>`).join('')}</select>${err('cat')}</div>
+      ${field('Delivery Type','lp-d-type',`<select id="lp-d-type" class="form-control"${isNew?' aria-required="true"':''} onchange="${typeChange}"${disabled(edFull)}><option value="">Select delivery type</option>${_lpTypes().map(t=>`<option value="${t}"${p.deliveryType&&_lpProgramTypeValue(p.deliveryType)===t?' selected':''}>${_lpProgramTypeLabel(t)}</option>`).join('')}</select>`,p.deliveryType?esc(_lpProgramTypeLabel(p.deliveryType)):'',{required:isNew,error:err('type')})}
+      ${field('Category','lp-d-cat',`<select id="lp-d-cat" class="form-control"${isNew?' aria-required="true"':''}${disabled(edDetails)}><option value="">Select category</option>${[...cats,...(currentCategory?[currentCategory]:[])].map(c=>`<option value="${esc(c.id)}"${c.id===p.categoryId?' selected':''}>${esc(c.name)}</option>`).join('')}</select>`,esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||''),{required:isNew,error:err('cat')})}
     </div>
-    <div class="lp-info-edit"><label for="lp-desc">Training Description</label><textarea id="lp-desc" class="form-control" rows="3" placeholder="Describe the purpose and expected outcomes.">${esc(p.description||'')}</textarea></div>`);
+    ${field('Training Description','lp-desc',`<textarea id="lp-desc" class="form-control" rows="3" placeholder="Describe the purpose and expected outcomes."${disabled(edDetails)}>${esc(p.description||'')}</textarea>`,esc(p.description||''))}`);
+  const legacyIds=d.audienceIds||[];
+  const legacyAudience=editing?`<div class="lp-checklist">${Sel.active(Store.AUDIENCES).map(a=>`<label><input type="checkbox" ${legacyIds.includes(a.id)?'checked':''} onchange="lpTeamToggleAudience('${esc(a.id)}',this.checked)"> ${esc(a.name)}</label>`).join('')}</div>`:`<div class="lp-detail-value">${esc(legacyIds.map(id=>Sel.nameOf(Store.AUDIENCES,id)||'—').join(', ')||'Not set')}</div>`;
   const audience=_lpAudOn()||_lpMetaReady()?_lpCreateCard('lp-training-audience','Target Audience','Define who this training is for and any eligibility requirements.',_lpIc(LP_IC.users,22),`
-      ${_lpAudOn()?`<div class="lp-create-audience">${_lpAudBlockHtml(d,true,false)}</div>`:''}
-      ${_lpMetaReady()?`<div class="lp-info-edit"><label for="lp-pick-prereq">Prerequisites <span class="lp-muted">(optional)</span></label><div id="lp-prereq-chips">${_lpPrereqChips(d,true)}</div>
-        <div class="lp-pick"><input type="search" class="form-control" id="lp-pick-prereq" placeholder="Search existing programs or prerequisites" autocomplete="off" oninput="lpPickInput('prereq',this.value)"><div class="lp-pick-res" id="lp-pick-res-prereq"></div></div></div>`:''}
+      ${_lpAudOn()?`<div class="lp-create-audience">${_lpAudBlockHtml(d,editing,false)}</div>`:isNew?'':legacyAudience}
+      ${_lpMetaReady()?`<div class="lp-info-edit">${editing?'<label for="lp-pick-prereq">Prerequisites <span class="lp-muted">(optional)</span></label>':'<div class="lp-detail-label">Prerequisites</div>'}<div id="lp-prereq-chips">${_lpPrereqChips(d,editing)}</div>
+        ${editing?`<div class="lp-pick"><input type="search" class="form-control" id="lp-pick-prereq" placeholder="Search existing programs or prerequisites" autocomplete="off" oninput="lpPickInput('prereq',this.value)"${isNew?'':` onkeydown="if(event.key==='Enter'){event.preventDefault();lpTeamPrereqAddTyped()}"`}><div class="lp-pick-res" id="lp-pick-res-prereq"></div></div>`:''}</div>`:''}
     `):'';
-  const checklist=ilt?`
-    <div class="lp-info-edit"><label for="lp-d-checklist">Default Training Checklist</label><select id="lp-d-checklist" class="form-control" aria-describedby="lp-training-checklist-hint"><option value="">Select a checklist</option>${checklists.map(t=>`<option value="${esc(t.id)}"${t.id===p.checklistTemplateId?' selected':''}>${esc(t.title)}</option>`).join('')}</select><small id="lp-training-checklist-hint" class="lp-muted">Applied to sessions created from this training.</small></div>`:'';
+  const checklist=ilt?field('Default Training Checklist','lp-d-checklist',`<select id="lp-d-checklist" class="form-control" aria-describedby="lp-training-checklist-hint"${disabled(edDetails)}><option value="">Select a checklist</option>${checklists.map(t=>`<option value="${esc(t.id)}"${t.id===p.checklistTemplateId?' selected':''}>${esc(t.title)}${t.isActive?'':' (inactive)'}</option>`).join('')}</select>`,esc(checklists.find(t=>t.id===p.checklistTemplateId)?.title||''),{hint:'<small id="lp-training-checklist-hint" class="lp-muted">Applied to sessions created from this training.</small>'}):'';
+  const folderUrl=_lpSafeResourceUrl(p.resourceUrl);
   const materials=_lpCreateCard('lp-training-materials','Training Materials','Link to the source files and training materials.',window._ico('folder'),`
-    <div class="lp-info-edit"><label for="lp-resource-url">Training Folder</label><input id="lp-resource-url" class="form-control" type="url" value="${esc(p.resourceUrl||'')}" placeholder="https://" aria-describedby="lp-training-folder-hint"><small id="lp-training-folder-hint" class="lp-muted">Shared folder containing guides, slide decks, worksheets, and other training materials.</small></div>${checklist}`);
-  const cards=`<div class="lp-create">${_lpErrorBannerHtml()}${details}${audience}${materials}
-    <div class="lp-muted lp-create-required">* Required to save a draft. The remaining details can be completed before publishing.</div></div>`;
-  return `<div class="lp-setup-flow lp-create-flow">${_lpWizProgress('details')}${_lpWizHelp('details',cards)}
+    ${field('Training Folder','lp-resource-url',`<input id="lp-resource-url" class="form-control" type="url" value="${esc(p.resourceUrl||'')}" placeholder="https://" aria-describedby="lp-training-folder-hint"${disabled(edDetails)}>${!isNew&&folderUrl?`<a class="lp-resource-link" href="${esc(folderUrl)}" target="_blank" rel="noopener noreferrer">Open training folder ↗</a>`:''}`,folderUrl?`<a class="lp-resource-link" href="${esc(folderUrl)}" target="_blank" rel="noopener noreferrer">Open training folder ↗</a>`:'',{hint:'<small id="lp-training-folder-hint" class="lp-muted">Shared folder containing guides, slide decks, worksheets, and other training materials.</small>'})}${checklist}`);
+  return `<div class="lp-create">${_lpErrorBannerHtml()}${details}${audience}${materials}${isNew?'<div class="lp-muted lp-create-required">* Required to save a draft. The remaining details can be completed before publishing.</div>':''}</div>`;
+}
+function _lpCreateHtml(p){
+  return `<div class="lp-setup-flow lp-create-flow">${_lpWizProgress('details')}${_lpWizHelp('details',_lpTrainingDetailsCards(p))}
     <div class="lp-create-acts"><button type="button" class="btn btn-secondary" onclick="lpBack()">Cancel</button><button type="button" class="btn btn-secondary" id="lp-create-exit" onclick="lpCreateDraft('exit')">Save as Draft</button><button type="button" class="btn btn-primary" id="lp-create" onclick="lpCreateDraft('team')">Next: Contributors &amp; Facilitators ${window._ico('arrowr')}</button></div>
   </div>`;
 }
