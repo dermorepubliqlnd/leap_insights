@@ -56,6 +56,7 @@ The owner maintains a formal UI/UX standard. What follows is the part that binds
 ### Forms and data
 
 - **Dates display as `MMM DD, YYYY`, store as `YYYY-MM-DD`.** Deadlines are end of day, Asia/Manila, implied rather than printed.
+- Keep the calendar picker icon at the far right of the date field, centered vertically beside the date in both focus states.
 - **Searchable dropdowns**, not native selects, for lists over about seven options or any list of people or records. Store the ID, never the display text.
 - Required markers visible, validation specific and placed above the action.
 - Placeholders show examples, not instructions.

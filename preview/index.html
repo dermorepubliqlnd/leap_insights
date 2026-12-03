@@ -11,7 +11,13 @@
   <!-- v5.17a (2026-11-10, per Sandra): date fields always show "MMM DD, YYYY" (e.g. Oct 30, 2026) whatever the browser/computer region.
        Display only — stored values stay YYYY-MM-DD. While a field is focused the browser's own editor shows so typing still works.
        Chrome/Edge; other browsers fall back to their native look. -->
-  <style>input[type=date][data-date]:not(:focus)::-webkit-datetime-edit{display:none}input[type=date][data-date]:not(:focus)::before{content:attr(data-date);flex:1;white-space:nowrap}</style>
+  <style>
+    input[type=date]{position:relative}
+    input[type=date].form-control,input[type=date][data-date]{padding-inline-end:32px}
+    input[type=date]::-webkit-calendar-picker-indicator{position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);margin:0;padding:0;cursor:pointer}
+    input[type=date][data-date]:not(:focus)::-webkit-datetime-edit{display:none}
+    input[type=date][data-date]:not(:focus)::before{content:attr(data-date);white-space:nowrap}
+  </style>
   <script>(function(){try{var M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     function sync(el){try{var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(el.value||'');if(m)el.setAttribute('data-date',M[+m[2]-1]+' '+m[3]+', '+m[1]);else el.removeAttribute('data-date');}catch(e){}}
     window._dateFmtSync=sync;
@@ -1383,16 +1389,12 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
 .lp-wz-team-table .badge.is-active{background:#dcfce7;color:#15803d}
 .lp-wz-team-table .badge.is-inactive{background:#f1f5f9;color:#475569}
 .lp-wz-team-table .badge.is-scheduled{background:#eff6ff;color:#1d4ed8}
-.lp-contrib-picker{min-width:112px}
-.lp-contrib-picker>summary{cursor:pointer;display:inline-flex;list-style:none;border:1px solid var(--border);border-radius:var(--r);padding:3px 8px;color:var(--pri-h);font-weight:600}
-.lp-contrib-picker>summary::-webkit-details-marker,.lp-team-row-actions>summary::-webkit-details-marker{display:none}
-.lp-contrib-picker .msdd-panel{display:block;position:static;width:auto;min-width:0;margin-top:4px}
-.lp-contrib-picker:not([open])>.msdd-panel{display:none}
 .lp-contrib-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .lp-contrib-tags .badge{background:var(--pri-lt);color:var(--text2)}
 .lp-contrib-owner{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.lp-team-row-actions>summary{display:inline-flex;list-style:none;cursor:pointer}
-.lp-team-row-actions .btn{display:flex;justify-content:flex-start;width:100%}
+.lp-team-menu[popover]{position:fixed;inset:auto;margin:0;min-width:156px;max-height:calc(100dvh - 16px);overflow:auto;padding:4px;background:var(--white);color:var(--text);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--sh-lg)}
+.lp-team-menu .btn{display:flex;justify-content:flex-start;width:100%}
+.lp-team-menu .btn:hover,.lp-team-menu .btn:focus-visible{background:var(--pri-lt)}
 .lp-wz-team-card .lp-create-head{margin-bottom:0}
 .lp-wz-main>.lp-wz-foot .btn-sm{padding:8px 16px;font-size:13.5px}
 .lp-wz-team-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
@@ -6306,6 +6308,7 @@ function _lpNewAssignment(u,startDate,primary){
 // Several people can share a work type; each gets the full rating.
 const LP_WORK=[['design','ID work'],['development','Development']];
 const LP_CONTRIBUTIONS=[['design','Design'],['development','Develop'],['sme','SME']];
+const LP_ROSTER_DEPARTMENT='Learning & Development';
 function _lpContribWork(c){ if(c&&Array.isArray(c.work)) return c.work; const r=(c&&c.role)||''; return r==='Instructional Designer'?['design']:(r==='Content Developer'?['development']:[]); }
 function _lpContributionTypes(c,linkedSme){
   const work=_lpContribWork(c);
@@ -6314,16 +6317,16 @@ function _lpContributionTypes(c,linkedSme){
 function _lpContributionChips(c,linkedSme){
   return _lpContributionTypes(c,linkedSme).map(([,label])=>`<span class="badge">${label}</span>`).join('');
 }
-function _lpContributionPicker(c,editable,linkedSme){
-  const esc=Utils.esc, chips=_lpContributionChips(c,linkedSme);
-  if(!editable) return `<div class="lp-contrib-tags">${chips||'—'}</div>`;
-  const selected=new Set(_lpContributionTypes(c,linkedSme).map(([key])=>key));
-  return `<div class="lp-contrib-tags" data-lp-contrib-tags>${chips}</div><details class="lp-contrib-picker" ontoggle="if(this.open)this.querySelector('input[type=search]').focus({preventScroll:true})" onkeydown="if(event.key==='Escape'&&this.open){event.preventDefault();this.open=false;this.querySelector('summary').focus()}">
-    <summary aria-label="Edit contributions for ${esc(_lpName(c.profileId))}">+ Add</summary>
-    <div class="msdd-panel"><input type="search" class="form-control msdd-search" aria-label="Search contributions" placeholder="Search contributions" oninput="lpContribFilter(this)">
-      ${LP_CONTRIBUTIONS.map(([key,label])=>`<label class="msdd-opt" data-name="${label.toLowerCase()}"><input type="checkbox"${selected.has(key)?' checked':''}${key==='sme'&&linkedSme?' disabled':''} onchange="lpContribSetType('${esc(c.id)}','${key}',this)"> ${label}</label>`).join('')}
+function _lpContributorEditDialog(){
+  return `<dialog id="lp-contributor-edit" class="lp-team-add-dialog" aria-labelledby="lp-edit-contrib-title"><form onsubmit="event.preventDefault();lpContribSaveEdit(this)">
+    <h4 class="lp-card-t" id="lp-edit-contrib-title">Edit Contributor</h4><p class="lp-muted" data-person></p>
+    <fieldset class="lp-contrib-add-types"><legend>Contributions</legend><div style="width:100%"><input type="search" class="form-control" aria-label="Search contributions" placeholder="Search contributions" oninput="lpContribFilter(this)" autofocus>
+      ${LP_CONTRIBUTIONS.map(([key,label])=>`<label class="msdd-opt" data-name="${label.toLowerCase()}"><input type="checkbox" name="contribution" value="${key}"> ${label}</label>`).join('')}
       <div class="msdd-empty hidden" role="status">No matching contributions.</div>
-    </div></details>`;
+    </div></fieldset>
+    <p class="lp-muted hidden" data-linked-sme>This SME is linked from the roster or contact directory. Use Unlink SME to remove that link.</p>
+    <div class="lp-wz-foot"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button><button type="submit" class="btn btn-primary">Save Contributor</button></div>
+  </form></dialog>`;
 }
 function lpContribFilter(input){
   const panel=input.parentElement, query=input.value.trim().toLowerCase();
@@ -6335,19 +6338,41 @@ function lpContribFilter(input){
   });
   panel.querySelector('.msdd-empty').classList.toggle('hidden',matches>0);
 }
-async function lpContribSetType(id,key,input){
-  const p=_lpCur(); if(!_lpWizOn(p)||_lpInReview(p)||!_lpEditMode||!_lpCanManageContrib(p)||!LP_CONTRIBUTIONS.some(([k])=>k===key)) return;
+function _lpEditableContribution(id){
+  const p=_lpCur(); if(!_lpWizOn(p)||_lpInReview(p)||!_lpEditMode||!_lpCanManageContrib(p)) return null;
   const list=_lpContribList(p), row=list.find(c=>c.id===id);
-  if(!row||!_lpContribCurrent(row)) return;
-  if(key==='sme') row.subjectMatterExpert=input.checked;
-  else {
-    const tags=new Set(_lpContribWork(row));
-    if(input.checked) tags.add(key); else tags.delete(key);
-    row.work=[...tags];
-  }
-  if(!await _lpPersist(p.id,{contributors:list})) { input.checked=!input.checked; return; }
+  if(!row||!_lpContribCurrent(row)) return null;
   const linkedSme=_lpMetaReady()&&LpPeopleDB.forFamily(_lpFamilyId(p),'sme').some(r=>r.profileId===row.profileId);
-  input.closest('details').previousElementSibling.innerHTML=_lpContributionChips(row,linkedSme);
+  return {p,list,row,linkedSme};
+}
+function lpContribOpenEdit(id){
+  const assignment=_lpEditableContribution(id), dialog=document.getElementById('lp-contributor-edit');
+  if(!assignment||!dialog) return;
+  const {row,linkedSme}=assignment, form=dialog.querySelector('form'), search=form.querySelector('input[type=search]');
+  const selected=new Set(_lpContributionTypes(row,linkedSme).map(([key])=>key));
+  form.reset(); dialog.dataset.assignmentId=id;
+  form.querySelector('[data-person]').textContent=_lpName(row.profileId);
+  form.querySelector('[data-linked-sme]').classList.toggle('hidden',!linkedSme);
+  for(const input of form.querySelectorAll('[name=contribution]')){
+    input.checked=selected.has(input.value);
+    input.disabled=input.value==='sme'&&linkedSme;
+  }
+  lpContribFilter(search); dialog.showModal();
+}
+async function lpContribSaveEdit(form){
+  const dialog=form.closest('dialog'), assignment=_lpEditableContribution(dialog.dataset.assignmentId);
+  const submit=form.querySelector('[type=submit]');
+  if(!assignment||submit.disabled) return;
+  const {p,list,row,linkedSme}=assignment;
+  const selected=new Set([...form.querySelectorAll('[name=contribution]:checked')].map(input=>input.value));
+  const work=LP_WORK.map(([key])=>key).filter(key=>selected.has(key));
+  const previous=_lpContribWork(row);
+  if(work.length!==previous.length||work.some(key=>!previous.includes(key))) row.work=work;
+  if(!linkedSme&&selected.has('sme')!==!!row.subjectMatterExpert) row.subjectMatterExpert=selected.has('sme');
+  submit.disabled=true;
+  try{
+    if(await _lpPersist(p.id,{contributors:list})){ dialog.close(); renderLearningPrograms(); }
+  }finally{ submit.disabled=false; }
 }
 async function lpContribSetOwner(id,checked){
   const p=_lpCur(); if(!_lpWizOn(p)||_lpInReview(p)||!_lpEditMode||!_lpCanManageContrib(p)) return;
@@ -6570,12 +6595,6 @@ function _lpAudCompactPicker(dim,ids,list){
 document.addEventListener('click',event=>{
   document.querySelectorAll('[data-lp-aud-dropdown][open]').forEach(menu=>{
     if(!menu.closest('.lp-aud-picker').contains(event.target)) menu.open=false;
-  });
-  document.querySelectorAll('.lp-contrib-picker[open]').forEach(menu=>{
-    if(!menu.contains(event.target)) menu.open=false;
-  });
-  document.querySelectorAll('.lp-team-row-actions[open]').forEach(menu=>{
-    if(!menu.contains(event.target)) menu.open=false;
   });
 });
 function _lpAudBlockHtml(d,editing,required=true){
@@ -7338,13 +7357,25 @@ function _lpOwnershipFields(d,editing){
 function _lpTeamCardHeading(title,description,icon,action=''){
   return `<div class="lp-card-hd">${_lpTrainingCardHeading(title,description,_lpIc(icon,22))}${action}</div>`;
 }
-function _lpTeamRowActions(name,items){
+function _lpTeamRowActions(id,name,items){
   const actions=items.filter(Boolean);
   if(!actions.length) return '';
-  return `<details class="lp-team-row-actions" onkeydown="if(event.key==='Escape'&&this.open){event.preventDefault();this.open=false;this.querySelector('summary').focus()}">
-    <summary class="lp-icon-btn" aria-label="Actions for ${Utils.esc(name)}">${_lpIc(LP_IC.dots)}</summary>
-    ${actions.map(([label,action])=>`<button type="button" class="btn btn-ghost btn-xs" onclick="this.closest('details').open=false;${action}">${label}</button>`).join('')}</details>`;
+  return `<button type="button" class="lp-icon-btn" aria-label="Actions for ${Utils.esc(name)}" popovertarget="${id}" onclick="lpPositionTeamMenu(this)">${_lpIc(LP_IC.dots)}</button>
+    <div id="${id}" class="lp-team-menu" popover>${actions.map(([label,action])=>`<button type="button" class="btn btn-ghost btn-xs" onclick="this.closest('[popover]').hidePopover();${action}">${label}</button>`).join('')}</div>`;
 }
+function lpPositionTeamMenu(button){
+  const menu=document.getElementById(button.getAttribute('popovertarget'));
+  requestAnimationFrame(()=>{
+    if(!menu?.matches(':popover-open')) return;
+    const anchor=button.getBoundingClientRect(), {width,height}=menu.getBoundingClientRect();
+    menu.style.left=`${Math.max(8,Math.min(anchor.right,innerWidth-8)-width)}px`;
+    menu.style.top=`${anchor.bottom+height+12<=innerHeight?anchor.bottom+4:Math.max(8,anchor.top-height-4)}px`;
+  });
+}
+document.addEventListener('scroll',event=>{
+  const menu=document.querySelector('.lp-team-menu:popover-open');
+  if(menu&&!menu.contains(event.target)) menu.hidePopover();
+},true);
 function _lpTeamHtml(p,setupContributors){
   const esc=Utils.esc;
   const shell=body=>`<div class="card lp-card lp-team-card" id="lp-team-card"><div class="lp-card-hd"><div><span class="lp-card-t">Program Ownership &amp; Delivery Team</span><div class="lp-muted" style="font-size:11.5px;margin-top:2px">Who owns the program, its subject matter experts, and who is accredited to facilitate it. Changes here never create a new version.</div></div></div>${body}</div>`;
@@ -7374,13 +7405,13 @@ function _lpTeamHtml(p,setupContributors){
     const name=pp=>`${esc(pp.name)}${pp.inactive?' <span class="lp-muted">(inactive)</span>':''}`;
     if(setupContributors&&fac){
       const tableRows=rows.map(({r,pp})=>{
-        const id=esc(r.id), profile=r.profileId?DB.byId(r.profileId):null, contact=r.contactId?LndContactDB.byId(r.contactId):null;
+        const id=esc(r.id), contact=r.contactId?LndContactDB.byId(r.contactId):null;
         const internalSme=r.profileId&&(LpPeopleDB.forFamily(fid,'sme').some(link=>link.profileId===r.profileId)||(p.contributors||[]).some(c=>c.profileId===r.profileId&&c.subjectMatterExpert&&_lpContribCurrent(c)));
         const type=contact?_lpContactTypeLabel(contact.contactType):internalSme?'Internal SME':'Roster facilitator';
-        const org=contact?.organization||(profile&&Sel.nameOf(Store.DEPARTMENTS,profile.departmentId));
+        const org=r.profileId?LP_ROSTER_DEPARTMENT:contact?.organization;
         const date=value=>value?esc(Utils.formatDate(value)):'<span class="lp-muted">Not recorded</span>';
         const status=_lpAccredState(r)==='expired'?'<span class="badge" style="background:#fee2e2;color:#b91c1c">Expired</span>':_lpAccredBadge(r);
-        const actions=_lpTeamRowActions(pp.name,[['View details',`lpPeopleView('${id}')`],can&&['Edit accreditation',`lpPeopleDetails('${id}')`],can&&['Remove from training',`lpPeopleRemove('${id}')`]]);
+        const actions=_lpTeamRowActions(`lp-fac-actions-${id}`,pp.name,[['View details',`lpPeopleView('${id}')`],can&&['Edit accreditation',`lpPeopleDetails('${id}')`],can&&['Remove from training',`lpPeopleRemove('${id}')`]]);
         return `<tr><td><div class="lp-prow">${_lpPersonAva(pp.name,pp.ext)}<strong>${name(pp)}</strong></div></td><td>${esc(type)}</td><td>${esc(org||'—')}</td><td>${date(r.accreditedOn)}</td><td>${date(r.expiresOn)}</td><td>${status}</td><td>${esc(r.notes||'—')}</td><td>${actions}</td></tr>`;
       }).join('');
       const add=can?'<button type="button" class="btn btn-secondary" onclick="document.getElementById(\'lp-facilitator-dialog\').showModal()">+ Add Facilitator</button>':'';
@@ -7572,8 +7603,7 @@ function _lpFacilitatorDialog(fid){
     <h4 class="lp-card-t" id="lp-fac-title">Add Facilitator</h4>
     <div class="lp-fac-mode"><label><input type="radio" name="source" value="existing" checked onchange="lpFacilitatorSource(this.form)"> Select existing</label><label><input type="radio" name="source" value="new" onchange="lpFacilitatorSource(this.form)"> Add new facilitator</label></div>
     <fieldset data-fac-source="existing"><legend>Existing facilitator</legend>
-      <div><label class="form-label" for="lp-fac-search">Search roster or contacts</label><input type="search" class="form-control" id="lp-fac-search" autocomplete="off" oninput="lpFacilitatorFilter(this)" autofocus></div>
-      <div><label class="form-label" for="lp-fac-person">Facilitator</label><select id="lp-fac-person" name="person" class="form-control" required><option value="">Select a person</option><optgroup label="Employee roster">${roster.join('')}</optgroup><optgroup label="Contact directory">${contacts.join('')}</optgroup></select></div>
+      <div><label class="form-label" for="lp-fac-person">Facilitator</label><select id="lp-fac-person" name="person" class="form-control" required autofocus><option value="">Select a person</option><optgroup label="Employee roster">${roster.join('')}</optgroup><optgroup label="Contact directory">${contacts.join('')}</optgroup></select></div>
     </fieldset>
     <fieldset data-fac-source="new" class="hidden" disabled><legend>Contact information</legend>
       <div class="lp-fac-fields">
@@ -7584,9 +7614,10 @@ function _lpFacilitatorDialog(fid){
         <div><label class="form-label" for="lp-fac-email">Email</label><input type="email" class="form-control" id="lp-fac-email" name="email" maxlength="254"></div>
       </div>
     </fieldset>
-    <fieldset><legend>Training Accreditation</legend>
+    <div><label class="form-label" for="lp-fac-on">Accreditation date</label><input type="date" class="form-control" name="accreditedOn" id="lp-fac-on" required></div>
+    <fieldset data-fac-source="new" class="hidden" disabled><legend>Training Accreditation</legend>
       <div><label class="form-label" for="lp-fac-status">Accreditation status</label><select class="form-control" id="lp-fac-status" name="status" required><option value="">Choose status</option>${LP_ACCRED.map(([key,label])=>`<option value="${key}">${key==='expired'?'Expired':label}</option>`).join('')}</select></div>
-      <div class="lp-fac-fields"><div><label class="form-label" for="lp-fac-on">Accreditation date</label><input type="date" class="form-control" name="accreditedOn" id="lp-fac-on"></div><div><label class="form-label" for="lp-fac-expiry">Expiry date</label><input type="date" class="form-control" name="expiresOn" id="lp-fac-expiry"></div></div>
+      <div><label class="form-label" for="lp-fac-expiry">Expiry date</label><input type="date" class="form-control" name="expiresOn" id="lp-fac-expiry"></div>
       <div><label class="form-label" for="lp-fac-notes">Accreditation notes</label><textarea class="form-control" id="lp-fac-notes" name="notes" rows="2" maxlength="500"></textarea></div>
     </fieldset>
     <p class="lp-field-err hidden" role="alert"></p>
@@ -7595,19 +7626,11 @@ function _lpFacilitatorDialog(fid){
 }
 function lpFacilitatorSource(form){
   const source=form.elements.source.value;
+  form.elements.accreditedOn.required=source==='existing';
   form.querySelectorAll('[data-fac-source]').forEach(group=>{
     group.disabled=group.dataset.facSource!==source;
     group.classList.toggle('hidden',group.disabled);
   });
-}
-function lpFacilitatorFilter(input){
-  const query=input.value.trim().toLowerCase(), person=input.form.elements.person;
-  for(const option of person.options){
-    if(!option.value) continue;
-    option.hidden=!option.textContent.toLowerCase().includes(query);
-    option.disabled=option.hidden;
-    if(option.selected&&option.hidden) person.value='';
-  }
 }
 async function lpAddTrainingFacilitator(form){
   const p=_lpCur(), dialog=form.closest('dialog'), submit=form.querySelector('[type=submit]'), cancel=form.querySelector('.lp-wz-foot [type=button]');
@@ -7615,11 +7638,13 @@ async function lpAddTrainingFacilitator(form){
   const field=name=>(form.elements.namedItem(name)?.value||'').trim();
   const alert=form.querySelector('[role=alert]');
   const fail=message=>{ alert.textContent=message; alert.classList.remove('hidden'); };
-  const accreditationStatus=field('status'), accreditedOn=field('accreditedOn')||null, expiresOn=field('expiresOn')||null;
+  const newContact=field('source')==='new';
+  const accreditationStatus=newContact?field('status'):'accredited';
+  const accreditedOn=field('accreditedOn')||null, expiresOn=newContact?field('expiresOn')||null:null;
+  if(!newContact&&!accreditedOn) return fail('Choose the accreditation date.');
   if(!LP_ACCRED.some(([key])=>key===accreditationStatus)) return fail('Choose an accreditation status.');
   if(accreditedOn&&expiresOn&&expiresOn<accreditedOn) return fail('Expiry date cannot be before the accreditation date.');
-  const accreditation={accreditationStatus,accreditedOn,expiresOn,notes:field('notes')||null};
-  const newContact=field('source')==='new';
+  const accreditation={accreditationStatus,accreditedOn,expiresOn,notes:newContact?field('notes')||null:null};
   let [kind,id]=newContact?['contact',dialog.dataset.savedContact]:field('person').split(':');
   if(!newContact&&(!id||!['profile','contact'].includes(kind))) return fail('Select an existing facilitator.');
   alert.classList.add('hidden'); submit.disabled=true; cancel.disabled=true;
@@ -8333,19 +8358,20 @@ function _lpDetailHtml(p){
     if(setup){
       const profile=DB.byId(c.profileId), today=_lpToday();
       const role=(profile&&Sel.nameOf(Store.POS,profile.positionId))||c.role||'—';
-      const department=profile&&Sel.nameOf(Store.DEPARTMENTS,profile.departmentId);
+      const department=c.profileId?LP_ROSTER_DEPARTMENT:'—';
       const active=_lpContribActiveOn(c,today), status=active?'Active':c.startDate>today?'Scheduled':'Inactive';
       const linkedSme=current&&linkedSmes.find(link=>link.profileId===c.profileId);
       const name=_lpName(c.profileId), id=esc(c.id);
       const owner=manage&&current?`<label class="lp-contrib-owner"><input type="checkbox" id="lp-contrib-owner-${id}" aria-label="Training Owner: ${esc(name)}"${c.trainingOwner?' checked':''} onchange="lpContribSetOwner('${id}',this.checked)"> ${c.trainingOwner?'Yes':'No'}</label>`:current&&c.trainingOwner?'Yes':'—';
-      const actions=manage?_lpTeamRowActions(name,[
+      const actions=manage?_lpTeamRowActions(`lp-contributor-actions-${id}`,name,[
+        current&&['Edit',`lpContribOpenEdit('${id}')`],
         current&&!c.primary&&['Make main for this role',`lpContribPrimary('${id}')`],
         current&&!canRemove&&(!c.endDate||Auth.isAdmin)&&['End assignment',`lpContribEnd('${id}')`],
         Auth.isAdmin&&used&&['Correct dates',`lpContribDates('${id}')`],
         canRemove&&['Remove contributor',`lpContribRemove('${id}')`],
         linkedSme&&manageSmes&&['Unlink SME',`lpPeopleRemove('${esc(linkedSme.id)}')`],
       ]):'';
-      return `<tr><td><div class="lp-prow">${_lpAva(c.profileId,c.role)}<strong>${esc(name)}</strong></div></td><td>${esc(role)}</td><td>${esc(department||'—')}</td><td>${_lpContributionPicker(c,manage&&current,linkedSme)}</td><td>${owner}</td><td${c.endDate?` title="Ends ${esc(Utils.formatDate(c.endDate))}"`:''}>${c.startDate?esc(Utils.formatDate(c.startDate)):'—'}</td><td><span class="badge is-${status.toLowerCase()}">${status}</span></td><td>${actions||'—'}</td></tr>`;
+      return `<tr><td><div class="lp-prow">${_lpAva(c.profileId,c.role)}<strong>${esc(name)}</strong></div></td><td>${esc(role)}</td><td>${esc(department)}</td><td><div class="lp-contrib-tags">${_lpContributionChips(c,linkedSme)||'—'}</div></td><td>${owner}</td><td${c.endDate?` title="Ends ${esc(Utils.formatDate(c.endDate))}"`:''}>${c.startDate?esc(Utils.formatDate(c.startDate)):'—'}</td><td><span class="badge is-${status.toLowerCase()}">${status}</span></td><td>${actions||'—'}</td></tr>`;
     }
     return `<div class="lp-crow"${current?'':' style="opacity:.75"'}>${_lpAva(c.profileId,c.role)}<div style="flex:1;min-width:0"><div class="lp-person-n" style="font-size:13px">${esc(_lpName(c.profileId))}</div><div class="lp-crole">${esc(c.role||'')}${_lpAssignmentDates(c)?' · '+esc(_lpAssignmentDates(c)):''}</div>${(()=>{const ch=_lpWorkChips(c,manage);return ch.trim()?`<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${ch}</div>`:'';})()}</div>
       ${current&&c.primary?'<span class="badge" style="background:#dcfce7;color:#15803d">Main</span>':''}${current?'':'<span class="badge" style="background:#f1f5f9;color:#64748b">Ended</span>'}<span style="display:flex;gap:4px;align-items:center">${acts}</span></div>`;
@@ -8359,8 +8385,8 @@ function _lpDetailHtml(p){
     const smeRows=linkedSmes.filter(link=>!link.profileId||!csCur.some(c=>c.profileId===link.profileId)).map(link=>{
       const person=_lpPerson(link), profile=link.profileId?DB.byId(link.profileId):null;
       const title=profile?person.sub:LndContactDB.byId(link.contactId)?.position;
-      const department=profile&&Sel.nameOf(Store.DEPARTMENTS,profile.departmentId);
-      const id=esc(link.id), actions=_lpTeamRowActions(person.name,[['View details',`lpPeopleView('${id}')`],manageSmes&&['Unlink SME',`lpPeopleRemove('${id}')`]]);
+      const department=link.profileId?LP_ROSTER_DEPARTMENT:'—';
+      const id=esc(link.id), actions=_lpTeamRowActions(`lp-sme-actions-${id}`,person.name,[['View details',`lpPeopleView('${id}')`],manageSmes&&['Unlink SME',`lpPeopleRemove('${id}')`]]);
       return `<tr><td><div class="lp-prow">${_lpPersonAva(person.name,person.ext)}<strong>${esc(person.name)}</strong></div></td><td>${esc(title||'Subject Matter Expert')}</td><td>${esc(department||'—')}</td><td><div class="lp-contrib-tags"><span class="badge">SME</span></div></td><td>—</td><td>—</td><td><span class="badge is-${person.inactive?'inactive':'active'}">${person.inactive?'Inactive':'Active'}</span></td><td>${actions}</td></tr>`;
     }).join('');
     const add=manage?'<button type="button" class="btn btn-secondary" onclick="document.getElementById(\'lp-contributor-dialog\').showModal()">+ Add Contributor</button>':'';
@@ -8375,7 +8401,7 @@ function _lpDetailHtml(p){
         <fieldset class="lp-contrib-add-types"><legend>Contributions</legend>${LP_CONTRIBUTIONS.map(([key,label])=>`<label class="lp-contrib-owner"><input type="checkbox" name="lp-add-contrib-type" value="${key}"> ${label}</label>`).join('')}</fieldset>
         <label class="lp-contrib-owner"><input type="checkbox" id="lp-add-contrib-owner"> Training Owner</label>
         <div class="lp-wz-foot"><button type="button" class="btn btn-secondary btn-sm" onclick="this.closest('dialog').close()">Cancel</button>${manageSmes?`<button type="button" class="btn btn-secondary btn-sm" onclick="this.closest('dialog').close();lpPickToggle('sme',true)">Find or add SME</button>`:''}<button type="submit" class="btn btn-primary btn-sm">Add Contributor</button></div>
-      </form></dialog>`:''}</section>`;
+      </form></dialog>${_lpContributorEditDialog()}`:''}</section>`;
   };
   const contrib=`<div class="card lp-card lp-side-card"><div class="lp-card-hd"><span class="lp-card-t">Program Contributors ${helpTip('Tag what each person did on this program: ID work and/or Development (one person can have both; several people can share one). Learning Content Rating credits ID work; Learning Material Rating credits Development. Each person is credited for sessions delivered while their assignment is active. Use End for handovers so past credit is kept.')}</span></div>
     ${csCur.length?csCur.map(c=>cRow(c,true)).join(''):'<div class="lp-muted" style="padding:6px 0 10px;font-size:12.5px">No current contributors.</div>'}
@@ -8708,7 +8734,7 @@ const LP_TEAM_GUIDE=[
   ['checks','Main contributor','LEAP sets a Main contributor for each role. Publishing checks this designation. The Training Owner checkbox is separate.'],
   ['checks','Find or add SME','Tag an existing contributor as SME. For anyone else, open Add Contributor and choose Find or add SME to search the roster or contact directory. Directory links save when added.'],
   ['clock','Effective Dates','Use End for handovers to preserve past credit. The start and end dates determine when an assignment is active.'],
-  ['done','Accredited Facilitators','Select an existing person or enter a new contact, then choose an accreditation status for this training. Use Edit Accreditation to update the status or validity dates.'],
+  ['done','Accredited Facilitators','For an existing person, choose their accreditation start date. For a new contact, enter their details and choose an accreditation status. Use Edit Accreditation to update status or validity dates.'],
 ];
 const LP_WIZ_GUIDE={
   curr:['List the topics (modules for self-led) with minutes and learning methods. Total duration comes from here.','Use delivery parts when the program runs over more than one session.'],
