@@ -7365,12 +7365,15 @@ function _lpTeamRowActions(id,name,items){
 }
 function lpPositionTeamMenu(button){
   const menu=document.getElementById(button.getAttribute('popovertarget'));
-  requestAnimationFrame(()=>{
-    if(!menu?.matches(':popover-open')) return;
-    const anchor=button.getBoundingClientRect(), {width,height}=menu.getBoundingClientRect();
-    menu.style.left=`${Math.max(8,Math.min(anchor.right,innerWidth-8)-width)}px`;
-    menu.style.top=`${anchor.bottom+height+12<=innerHeight?anchor.bottom+4:Math.max(8,anchor.top-height-4)}px`;
-  });
+  if(!menu) return;
+  const anchor=button.getBoundingClientRect(), below=innerHeight-anchor.bottom-12, above=anchor.top-12;
+  const openAbove=below<144&&above>below;
+  const alignLeft=anchor.right<180;
+  menu.style.left=alignLeft?`${Math.max(8,anchor.left)}px`:'auto';
+  menu.style.right=alignLeft?'auto':`${Math.max(8,innerWidth-anchor.right)}px`;
+  menu.style.top=openAbove?'auto':`${anchor.bottom+4}px`;
+  menu.style.bottom=openAbove?`${innerHeight-anchor.top+4}px`:'auto';
+  menu.style.maxHeight=`${Math.max(32,openAbove?above:below)}px`;
 }
 document.addEventListener('scroll',event=>{
   const menu=document.querySelector('.lp-team-menu:popover-open');
@@ -7417,7 +7420,7 @@ function _lpTeamHtml(p,setupContributors){
       const add=can?'<button type="button" class="btn btn-secondary" onclick="document.getElementById(\'lp-facilitator-dialog\').showModal()">+ Add Facilitator</button>':'';
       return `${_lpTeamCardHeading('Accredited Facilitators','People qualified to deliver this training.',LP_IC.accreditation,add)}
         ${tableRows?`<div class="lp-wz-team-table"><table class="dash-tbl"><thead><tr>${['Name','Facilitator Type','Organization / Department','Accreditation Date','Expiry Date','Status','Notes','Actions'].map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table></div>`:'<p class="lp-muted">No facilitators yet.</p>'}
-        ${can?_lpFacilitatorDialog(fid):''}`;
+        ${can?_lpTrainingPersonDialog(fid,'facilitator'):''}`;
     }
     const list=rows.map(({r,pp})=>`<div class="lp-prow">${_lpPersonAva(pp.name,pp.ext)}<div class="lp-prow-main"><div class="lp-prow-n">${name(pp)}</div><div class="lp-prow-s">${esc(pp.sub)}${fac&&r.expiresOn?` · Expires ${esc(Utils.formatDate(r.expiresOn))}`:''}</div></div>${fac?_lpAccredBadge(r):''}${menu(r)}</div>`).join('');
     const open=can&&_lpPickOpen[role];
@@ -7545,8 +7548,7 @@ function _lpPickResults(role){
       +(exact||_lpDraft?'':`<div class="lp-pick-item lp-pick-new" onmousedown="event.preventDefault();lpTeamPrereqAddTyped()">+ Add “${esc(raw)}” as a new prerequisite</div>`);
   }
   const taken=LpPeopleDB.forFamily(fid,role);
-  const contributors=role==='sme'&&_lpWizOn(p)?(p.contributors||[]).filter(c=>_lpContribCurrent(c)):[];
-  const users=DB.all().filter(u=>u.isActive&&`${u.firstName} ${u.lastName}`.toLowerCase().includes(q)&&!taken.some(r=>r.profileId===u.id)&&!contributors.some(c=>c.profileId===u.id)).slice(0,8);
+  const users=DB.all().filter(u=>u.isActive&&`${u.firstName} ${u.lastName}`.toLowerCase().includes(q)&&!taken.some(r=>r.profileId===u.id)).slice(0,8);
   const contacts=LndContactDB.all().filter(c=>c.isActive&&[c.fullName,c.organization,c.email].some(v=>(v||'').toLowerCase().includes(q))&&!taken.some(r=>r.contactId===c.id)).slice(0,8);
   const exact=LndContactDB.all().some(c=>c.fullName.trim().toLowerCase()===q)||DB.all().some(u=>`${u.firstName} ${u.lastName}`.trim().toLowerCase()===q);
   return users.map(u=>`<div class="lp-pick-item" onmousedown="event.preventDefault();lpPeopleAdd('${role}','profile','${esc(u.id)}')"><span>${esc(u.firstName+' '+u.lastName)}</span><small>${esc(Sel.nameOf(Store.POS,u.positionId)||'Employee')}</small></div>`).join('')
@@ -7594,59 +7596,61 @@ async function lpPeopleAdd(role,kind,id){
   _lpPickQ[role]=''; _lpPickOpen[role]=false;
   renderLearningPrograms();
 }
-function _lpFacilitatorDialog(fid){
-  const esc=Utils.esc, linked=LpPeopleDB.forFamily(fid,'facilitator');
-  const option=(kind,id,name,detail)=>`<option value="${kind}:${esc(id)}">${esc(name)} · ${esc(detail)}</option>`;
+function _lpTrainingPersonDialog(fid,role){
+  const facilitator=role==='facilitator', prefix=facilitator?'lp-fac':'lp-sme', label=facilitator?'Facilitator':'SME';
+  const esc=Utils.esc, linked=LpPeopleDB.forFamily(fid,role);
+  const option=(kind,id,name,detail)=>`<option value="${kind}:${esc(id)}">${esc(name)}${facilitator?' · '+esc(detail):''}</option>`;
   const roster=DB.all().filter(u=>u.isActive&&!linked.some(r=>r.profileId===u.id)).map(u=>option('profile',u.id,_lpName(u.id),Sel.nameOf(Store.POS,u.positionId)||'Employee roster'));
   const contacts=LndContactDB.all().filter(c=>c.isActive&&!linked.some(r=>r.contactId===c.id)).map(c=>option('contact',c.id,c.fullName,c.organization||_lpContactTypeLabel(c.contactType)));
-  return `<dialog id="lp-facilitator-dialog" class="lp-team-add-dialog lp-fac-dialog" aria-labelledby="lp-fac-title" oncancel="if(this.querySelector('[type=submit]').disabled)event.preventDefault()"><form onsubmit="event.preventDefault();lpAddTrainingFacilitator(this)">
-    <h4 class="lp-card-t" id="lp-fac-title">Add Facilitator</h4>
-    <div class="lp-fac-mode"><label><input type="radio" name="source" value="existing" checked onchange="lpFacilitatorSource(this.form)"> Select existing</label><label><input type="radio" name="source" value="new" onchange="lpFacilitatorSource(this.form)"> Add new facilitator</label></div>
-    <fieldset data-fac-source="existing"><legend>Existing facilitator</legend>
-      <div><label class="form-label" for="lp-fac-person">Facilitator</label><select id="lp-fac-person" name="person" class="form-control" required autofocus><option value="">Select a person</option><optgroup label="Employee roster">${roster.join('')}</optgroup><optgroup label="Contact directory">${contacts.join('')}</optgroup></select></div>
+  return `<dialog id="lp-${role}-dialog" class="lp-team-add-dialog lp-fac-dialog" aria-labelledby="${prefix}-title" oncancel="if(this.querySelector('[type=submit]').disabled)event.preventDefault()"><form data-role="${role}" onsubmit="event.preventDefault();lpAddTrainingPerson(this)">
+    <h4 class="lp-card-t" id="${prefix}-title">Add ${label}</h4>
+    <div class="lp-fac-mode"><label><input type="radio" name="source" value="existing" checked onchange="lpTrainingPersonSource(this.form)"> Select existing</label><label><input type="radio" name="source" value="new" onchange="lpTrainingPersonSource(this.form)"> Add new ${facilitator?'facilitator':'SME'}</label></div>
+    <fieldset data-fac-source="existing"><legend>Existing ${facilitator?'facilitator':'SME'}</legend>
+      <div><label class="form-label" for="${prefix}-person">${label}</label><select id="${prefix}-person" name="person" class="form-control" required autofocus><option value="">Select a person</option><optgroup label="Employee roster">${roster.join('')}</optgroup><optgroup label="Contact directory">${contacts.join('')}</optgroup></select></div>
     </fieldset>
     <fieldset data-fac-source="new" class="hidden" disabled><legend>Contact information</legend>
       <div class="lp-fac-fields">
-        <div><label class="form-label" for="lp-fac-name">Full name</label><input class="form-control" id="lp-fac-name" name="fullName" required maxlength="200"></div>
-        <div><label class="form-label" for="lp-fac-type">Contact type</label><select class="form-control" id="lp-fac-type" name="contactType">${LP_CONTACT_TYPES.map(([key,label])=>`<option value="${key}"${key==='external_facilitator'?' selected':''}>${label}</option>`).join('')}</select></div>
-        <div><label class="form-label" for="lp-fac-org">Organization</label><input class="form-control" id="lp-fac-org" name="organization" maxlength="200"></div>
-        <div><label class="form-label" for="lp-fac-position">Position</label><input class="form-control" id="lp-fac-position" name="position" maxlength="200"></div>
-        <div><label class="form-label" for="lp-fac-email">Email</label><input type="email" class="form-control" id="lp-fac-email" name="email" maxlength="254"></div>
+        <div><label class="form-label" for="${prefix}-name">Full name</label><input class="form-control" id="${prefix}-name" name="fullName" required maxlength="200"></div>
+        <div><label class="form-label" for="${prefix}-type">Contact type</label><select class="form-control" id="${prefix}-type" name="contactType">${LP_CONTACT_TYPES.map(([key,text])=>`<option value="${key}"${key===(facilitator?'external_facilitator':'external_sme')?' selected':''}>${text}</option>`).join('')}</select></div>
+        <div><label class="form-label" for="${prefix}-org">Organization</label><input class="form-control" id="${prefix}-org" name="organization" maxlength="200"></div>
+        <div><label class="form-label" for="${prefix}-position">Position</label><input class="form-control" id="${prefix}-position" name="position" maxlength="200"></div>
+        <div><label class="form-label" for="${prefix}-email">Email</label><input type="email" class="form-control" id="${prefix}-email" name="email" maxlength="254"></div>
       </div>
     </fieldset>
-    <div><label class="form-label" for="lp-fac-on">Accreditation date</label><input type="date" class="form-control" name="accreditedOn" id="lp-fac-on" required></div>
+    ${facilitator?`<div><label class="form-label" for="lp-fac-on">Accreditation date</label><input type="date" class="form-control" name="accreditedOn" id="lp-fac-on" required></div>
     <fieldset data-fac-source="new" class="hidden" disabled><legend>Training Accreditation</legend>
       <div><label class="form-label" for="lp-fac-status">Accreditation status</label><select class="form-control" id="lp-fac-status" name="status" required><option value="">Choose status</option>${LP_ACCRED.map(([key,label])=>`<option value="${key}">${key==='expired'?'Expired':label}</option>`).join('')}</select></div>
       <div><label class="form-label" for="lp-fac-expiry">Expiry date</label><input type="date" class="form-control" name="expiresOn" id="lp-fac-expiry"></div>
       <div><label class="form-label" for="lp-fac-notes">Accreditation notes</label><textarea class="form-control" id="lp-fac-notes" name="notes" rows="2" maxlength="500"></textarea></div>
-    </fieldset>
+    </fieldset>`:''}
     <p class="lp-field-err hidden" role="alert"></p>
-    <div class="lp-wz-foot"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button><button type="submit" class="btn btn-primary">Add Facilitator</button></div>
+    <div class="lp-wz-foot"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button><button type="submit" class="btn btn-primary">Add ${label}</button></div>
   </form></dialog>`;
 }
-function lpFacilitatorSource(form){
+function lpTrainingPersonSource(form){
   const source=form.elements.source.value;
-  form.elements.accreditedOn.required=source==='existing';
+  if(form.elements.accreditedOn) form.elements.accreditedOn.required=source==='existing';
   form.querySelectorAll('[data-fac-source]').forEach(group=>{
     group.disabled=group.dataset.facSource!==source;
     group.classList.toggle('hidden',group.disabled);
   });
 }
-async function lpAddTrainingFacilitator(form){
+async function lpAddTrainingPerson(form){
   const p=_lpCur(), dialog=form.closest('dialog'), submit=form.querySelector('[type=submit]'), cancel=form.querySelector('.lp-wz-foot [type=button]');
-  if(!_lpWizOn(p)||_lpInReview(p)||!_lpCanEditTeam(p)||submit.disabled) return;
+  const role=form.dataset.role, facilitator=role==='facilitator';
+  if(!_lpWizOn(p)||_lpInReview(p)||!_lpCanEditTeam(p)||submit.disabled||!['facilitator','sme'].includes(role)) return;
   const field=name=>(form.elements.namedItem(name)?.value||'').trim();
   const alert=form.querySelector('[role=alert]');
   const fail=message=>{ alert.textContent=message; alert.classList.remove('hidden'); };
   const newContact=field('source')==='new';
-  const accreditationStatus=newContact?field('status'):'accredited';
+  const accreditationStatus=facilitator?(newContact?field('status'):'accredited'):null;
   const accreditedOn=field('accreditedOn')||null, expiresOn=newContact?field('expiresOn')||null:null;
-  if(!newContact&&!accreditedOn) return fail('Choose the accreditation date.');
-  if(!LP_ACCRED.some(([key])=>key===accreditationStatus)) return fail('Choose an accreditation status.');
+  if(facilitator&&!newContact&&!accreditedOn) return fail('Choose the accreditation date.');
+  if(facilitator&&!LP_ACCRED.some(([key])=>key===accreditationStatus)) return fail('Choose an accreditation status.');
   if(accreditedOn&&expiresOn&&expiresOn<accreditedOn) return fail('Expiry date cannot be before the accreditation date.');
-  const accreditation={accreditationStatus,accreditedOn,expiresOn,notes:newContact?field('notes')||null:null};
+  const accreditation=facilitator?{accreditationStatus,accreditedOn,expiresOn,notes:newContact?field('notes')||null:null}:undefined;
   let [kind,id]=newContact?['contact',dialog.dataset.savedContact]:field('person').split(':');
-  if(!newContact&&(!id||!['profile','contact'].includes(kind))) return fail('Select an existing facilitator.');
+  if(!newContact&&(!id||!['profile','contact'].includes(kind))) return fail('Select an existing person.');
   alert.classList.add('hidden'); submit.disabled=true; cancel.disabled=true;
   try{
     if(newContact&&!id){
@@ -7656,9 +7660,9 @@ async function lpAddTrainingFacilitator(form){
       form.querySelector('[data-fac-source=new]').disabled=true;
       for(const input of form.querySelectorAll('[name=source]')) input.disabled=true;
     }
-    const {error}=await _lpPeopleInsert(p,'facilitator',kind,id,accreditation);
-    if(error) return fail((dialog.dataset.savedContact?'The contact was saved. You can retry adding them to this training. ':'')+(error.message||'Unable to add facilitator.'));
-    dialog.close(); renderLearningPrograms(); toast('Facilitator added.','success');
+    const {error}=await _lpPeopleInsert(p,role,kind,id,accreditation);
+    if(error) return fail((dialog.dataset.savedContact?'The contact was saved. You can retry adding them to this training. ':'')+(error.message||'Unable to add this person.'));
+    dialog.close(); renderLearningPrograms(); toast(facilitator?'Facilitator added.':'SME added.','success');
   }finally{ submit.disabled=false; cancel.disabled=false; }
 }
 async function _lpPeopleUpdate(id,patch,summary){
@@ -8377,7 +8381,7 @@ function _lpDetailHtml(p){
       ${current&&c.primary?'<span class="badge" style="background:#dcfce7;color:#15803d">Main</span>':''}${current?'':'<span class="badge" style="background:#f1f5f9;color:#64748b">Ended</span>'}<span style="display:flex;gap:4px;align-items:center">${acts}</span></div>`;
   };
   const defStart=used?_lpToday():(p.effectiveFrom||_lpToday());
-  const contribOptions=cands.map(u=>`<option value="${u.id}">${esc(u.firstName+' '+u.lastName)} — ${esc(_lpRoleOf(u))}</option>`).join('');
+  const contribOptions=cands.map(u=>`<option value="${esc(u.id)}">${esc(_lpName(u.id))}</option>`).join('');
   const contribMin=used&&!Auth.isAdmin?`min="${_lpToday()}"`:'';
   const contribAdd=manage?`<div class="lp-addrow" style="flex-wrap:wrap"><select id="lp-add-person" aria-label="Contributor from roster"><option value="">Select from roster…</option>${contribOptions}</select><input id="lp-add-start" class="form-control" type="date" value="${esc(defStart)}" ${contribMin} title="Assignment start date" style="width:150px"><button class="btn btn-primary btn-sm" onclick="lpContribAdd()">+ Add Contributor</button></div>`:'';
   const setupContrib=()=>{
@@ -8391,7 +8395,6 @@ function _lpDetailHtml(p){
     }).join('');
     const add=manage?'<button type="button" class="btn btn-secondary" onclick="document.getElementById(\'lp-contributor-dialog\').showModal()">+ Add Contributor</button>':'';
     return `<section class="card lp-card lp-wz-team-card">${_lpTeamCardHeading('Training Contributors','People who design, develop, or provide subject expertise for this training.',LP_IC.users,add)}
-      ${manageSmes&&_lpPickOpen.sme?`<div class="lp-pick"><label class="form-label" for="lp-pick-sme">Find or add SME</label><input type="search" class="form-control" id="lp-pick-sme" placeholder="Search the roster or SME contacts" autocomplete="off" oninput="lpPickInput('sme',this.value)" onkeydown="if(event.key==='Escape')lpPickToggle('sme',false)"><div class="lp-pick-res" id="lp-pick-res-sme"></div><button type="button" class="lp-link-btn" onclick="lpPickToggle('sme',false)">Cancel SME search</button></div>`:''}
       ${rows.length||smeRows?`<div class="lp-wz-team-table"><table class="dash-tbl"><thead><tr>${['Name','Role / Designation','Department','Contributions','Training Owner','Effective From','Status','Actions'].map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows.map(c=>cRow(c,_lpContribCurrent(c),true)).join('')}${smeRows}</tbody></table></div>`:'<p class="lp-muted">No current contributors.</p>'}
       ${csPast.length?`<button type="button" class="lp-link-btn" onclick="_lpShowPastContrib=!_lpShowPastContrib;renderLearningPrograms()">${_lpShowPastContrib?'Hide':'Show'} past contributors (${csPast.length})</button>`:''}
       ${manage?`<dialog id="lp-contributor-dialog" class="lp-team-add-dialog" aria-labelledby="lp-contributor-dialog-title"><form onsubmit="event.preventDefault();lpContribAdd()">
@@ -8400,8 +8403,8 @@ function _lpDetailHtml(p){
         <div><label class="form-label" for="lp-add-start">Effective From</label><input id="lp-add-start" class="form-control" type="date" value="${esc(defStart)}" ${contribMin} required></div>
         <fieldset class="lp-contrib-add-types"><legend>Contributions</legend>${LP_CONTRIBUTIONS.map(([key,label])=>`<label class="lp-contrib-owner"><input type="checkbox" name="lp-add-contrib-type" value="${key}"> ${label}</label>`).join('')}</fieldset>
         <label class="lp-contrib-owner"><input type="checkbox" id="lp-add-contrib-owner"> Training Owner</label>
-        <div class="lp-wz-foot"><button type="button" class="btn btn-secondary btn-sm" onclick="this.closest('dialog').close()">Cancel</button>${manageSmes?`<button type="button" class="btn btn-secondary btn-sm" onclick="this.closest('dialog').close();lpPickToggle('sme',true)">Find or add SME</button>`:''}<button type="submit" class="btn btn-primary btn-sm">Add Contributor</button></div>
-      </form></dialog>${_lpContributorEditDialog()}`:''}</section>`;
+        <div class="lp-wz-foot"><button type="button" class="btn btn-secondary btn-sm" onclick="this.closest('dialog').close()">Cancel</button>${manageSmes?`<button type="button" class="btn btn-secondary btn-sm" onclick="this.closest('dialog').close();document.getElementById('lp-sme-dialog').showModal()">Add SME</button>`:''}<button type="submit" class="btn btn-primary btn-sm">Add Contributor</button></div>
+      </form></dialog>${_lpContributorEditDialog()}${manageSmes?_lpTrainingPersonDialog(_lpFamilyId(p),'sme'):''}`:''}</section>`;
   };
   const contrib=`<div class="card lp-card lp-side-card"><div class="lp-card-hd"><span class="lp-card-t">Program Contributors ${helpTip('Tag what each person did on this program: ID work and/or Development (one person can have both; several people can share one). Learning Content Rating credits ID work; Learning Material Rating credits Development. Each person is credited for sessions delivered while their assignment is active. Use End for handovers so past credit is kept.')}</span></div>
     ${csCur.length?csCur.map(c=>cRow(c,true)).join(''):'<div class="lp-muted" style="padding:6px 0 10px;font-size:12.5px">No current contributors.</div>'}
@@ -8732,7 +8735,7 @@ const LP_TEAM_GUIDE=[
   ['users','Training Contributors','Add roster members and select Design, Develop, or SME. A person can have several contributions.'],
   ['users','Training Owner','Use the checkbox to select one roster contributor on this version. You can select a current or scheduled assignment.'],
   ['checks','Main contributor','LEAP sets a Main contributor for each role. Publishing checks this designation. The Training Owner checkbox is separate.'],
-  ['checks','Find or add SME','Tag an existing contributor as SME. For anyone else, open Add Contributor and choose Find or add SME to search the roster or contact directory. Directory links save when added.'],
+  ['checks','Add SME','Tag an existing contributor as SME, or use Add Contributor → Add SME to select from the roster or contact directory or create a new contact. Directory links save when added.'],
   ['clock','Effective Dates','Use End for handovers to preserve past credit. The start and end dates determine when an assignment is active.'],
   ['done','Accredited Facilitators','For an existing person, choose their accreditation start date. For a new contact, enter their details and choose an accreditation status. Use Edit Accreditation to update status or validity dates.'],
 ];
