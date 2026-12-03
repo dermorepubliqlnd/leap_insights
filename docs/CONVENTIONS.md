@@ -33,6 +33,9 @@ The owner maintains a formal UI/UX standard. What follows is the part that binds
 
 ### Action hierarchy
 
+- **Global top bar:** Keep breadcrumbs, search and the Knowledge Base shortcut visible when scrolling. Breadcrumbs follow the current module and record. Global search keeps Ctrl + K. The Knowledge Base shortcut opens contextual help when available and otherwise opens the Knowledge Base home.
+- **Workspace header:** Use the module icon, title, short description and the primary actions for the current view or record. Keep filters, tabs, cards, tables, forms and workflow steps in the workspace content.
+- **Sidebar footer:** Keep the profile, account controls and sign-out at the bottom of the navigation.
 - Every page answers: where am I, what matters here, what do I do next.
 - **One prominent primary action**, chosen by role and record state.
 - Secondary actions only where they support the current step.

@@ -49,7 +49,8 @@ Recent:
 | v5.20g | Training Calendar weekly sub-view with real times; sub-views renamed Monthly / Weekly / Training Hours; untimed sessions in an all-day strip | 3 Dec 2026 |
 | v5.20h | SVG icons restored on the Session Progress stepper | 3 Dec 2026 |
 | Navigation | Learning Library under Learning Management, followed by Training Operations, Quality Assurance, Administration, and Resources. Existing Learning Program routes and workflows retained | 3 Dec 2026 |
-| Library overview | Summary counts use the latest catalog version per program. Tabs surface current programs, current contributions, pending reviews, the last 30 days of updates, and discontinued programs. Add Training opens the existing Learning Program setup | 3 Dec 2026 |
+| Library overview | White summary cards use the latest catalog version per program. Tabs surface current programs, current contributions, pending reviews, and discontinued programs. Recently Updated is a sort option. Add Training opens the existing Learning Program setup | 3 Dec 2026 |
+| Shared layout | Sticky global tools and record breadcrumbs, with a separate workspace header for module identity and primary actions. See [Conventions](CONVENTIONS.md#action-hierarchy) | 3 Dec 2026 |
 
 **Recommended release approach:** three separate releases — Learning Programs redesign, then Compliance (after one real cycle is run on Preview), then the December work. Releasing 184 KB at once makes it impossible to attribute a failure to a change.
 
@@ -90,6 +91,7 @@ Approved direction: capability stays driven by assignment plus a small set of fl
 
 **Do not build these.** They are under discussion.
 
+- **Global notifications** — assess notification sources, visibility and read state before introducing a bell.
 - **Learning Pathways implementation model** — assess whether existing compliance rules can support ordered sequences with optional steps.
 - **Ownership field** — recommendation is to keep `owner_department_id` and retire the binary `ownership` flag. Not decided. Note that `ownership` is currently display-only: no KPI, report, compliance or filtering logic reads it
 - **Whether a curriculum may pin a specific program version** rather than a family — affects the reference shape, so decide before building
