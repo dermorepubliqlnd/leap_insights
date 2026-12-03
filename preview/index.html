@@ -1359,10 +1359,17 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
 .lp-wz-t{margin:0;font-family:var(--font-heading);font-size:18px}
 .lp-wz-help{border-color:var(--border);padding:16px}
 .lp-wz-help-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:var(--pri-lt);border-radius:var(--r);color:var(--text)}
+.lp-wz-help-title{display:flex;align-items:center;gap:8px;min-width:0}
 .lp-wz-help-head h3{font-family:var(--font-heading);font-size:14px}
 .lp-wz-help ul{margin:8px 0 0;padding:0;list-style:none;font-size:13px;color:var(--text2)}
 .lp-wz-help li{padding:8px 0}
 .lp-wz-help li+li{border-top:1px solid var(--border)}
+.lp-wz-help .lp-guide-topics li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:12px;padding:12px 0}
+.lp-guide-icon{display:inline-flex;align-items:center;justify-content:center;color:var(--pri);flex:none}
+.lp-guide-topics .lp-guide-icon{align-self:start;margin-top:2px}
+.lp-guide-topics .lp-guide-icon svg{width:22px;height:22px}
+.lp-guide-topics h4{font-size:13px;line-height:1.4;color:var(--text)}
+.lp-guide-topics p{margin:2px 0 0;line-height:1.45}
 .lp-help-icon{display:inline-flex}
 @container(min-width:960px){.lp-wz-with-help{grid-template-columns:minmax(0,1fr) minmax(280px,28%)}}
 @container(max-width:760px){.lp-wz-steps ol{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -6057,13 +6064,15 @@ let _lpDetailId=null, _lpTab='overview', _lpEditMode=false;
 let _lpDraft=null, _lpWorking=null, _lpDraftError='';
 let _lpMapQuery='', _lpMapSelected=new Set();
 
-const _lpIc=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px">${d}</svg>`;
+const _lpIc=(d,size=18)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:${size}px;height:${size}px">${d}</svg>`;
 const LP_IC={
   layers:'<path d="M12 3 3 7.5l9 4.5 9-4.5L12 3Z"/><path d="M3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5"/>',
   title:'<path d="M4 6h16M4 12h10M4 18h7"/>', tag:'<path d="M3 12V4h8l9 9-8 8-9-9Z"/><circle cx="7.5" cy="8" r="1.2"/>',
   screen:'<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>', user:'<circle cx="12" cy="8.2" r="3.7"/><path d="M5.3 20.5v-1.1a4.6 4.6 0 0 1 4.6-4.6h4.2a4.6 4.6 0 0 1 4.6 4.6v1.1"/>',
   ver:'<path d="M6 3v12M18 9v12"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/>', cal:'<rect x="3.5" y="5" width="17" height="15.5" rx="1.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/>',
   status:'<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.3l2.3 2.3 4.7-5"/>', dots:'<circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
+  checks:'<path d="m3.5 6.5 1.5 1.5 3-3M11 7h9m-16.5 5.5L5 14l3-3m3 2h9m-16.5 5.5L5 20l3-3m3 2h9"/>',
   back:'<path d="M15 5l-7 7 7 7"/>', help:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8M12 17h.01"/>', edit:'<path d="M12 20.5h9"/><path d="M16.5 3.9a2.1 2.1 0 0 1 3 3L7.9 18.5l-4 1 1-4L16.5 3.9Z"/>',
   list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>', grid:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.2"/>',
   search:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>', plus:'<path d="M12 5v14M5 12h14"/>',
@@ -8332,8 +8341,14 @@ const LP_WIZ=[['details','Training Details','Basic information and audience',['i
   ['evals','Evaluations','L1–L4 evaluation setup',['evals'],'evals'],
   ['comp','Learning Requirements','Required training rule',['comp'],'overview'],
   ['review','Review & Publish','Check, then submit or publish',[],'overview']];
+const LP_DETAILS_GUIDE=[
+  ['screen','Delivery Type','Choose Instructor-led or Self-led. The default checklist applies to Instructor-led training.'],
+  ['layers','Category','Classify the training by its primary purpose, such as Onboarding, Leadership, or Professional Development.'],
+  ['users','Target Audience','Choose the job levels and departments the training is designed for. Any compliance requirement applies to this audience.'],
+  ['checks','Prerequisites','Link any existing training or listed prerequisite that learners should complete first.'],
+  ['folder','Training Folder','Link to the shared folder containing the source files and training materials, such as guides, slides, and activities.'],
+];
 const LP_WIZ_GUIDE={
-  details:['Delivery Type: choose Instructor-led or Self-led. The default checklist applies to Instructor-led training.','Category: choose the primary purpose of the training.','Target Audience: select the job levels and departments. Any compliance requirement applies to this audience.','Prerequisites: link existing programs or listed prerequisites, if applicable.','Training Folder: link the shared folder containing the source files and training materials.'],
   team:['Ownership = who implements or rolls out the program (L&D or another department), not who designed it.','Contributors (IDs, CDs) are credited on their scorecards for Design or Development. Mark one as Main.','SMEs and accredited facilitators are saved as you add them.'],
   curr:['List the topics (modules for self-led) with minutes and learning methods. Total duration comes from here.','Use delivery parts when the program runs over more than one session.'],
   evals:['L1 = post-training survey · L2 = tests with a passing % · L3 = on-the-job follow-through · L4 = business results.','Sessions created from the program copy these settings.'],
@@ -8365,12 +8380,17 @@ function lpWizToggleHelp(open){
   else button.focus({preventScroll:true});
 }
 function _lpWizHelp(step,content){
-  const tips=LP_WIZ_GUIDE[step]||[];
+  const isDetails=step==='details';
+  const esc=Utils.esc;
   const caption=LP_WIZ.find(([id])=>id===step)[1];
+  const tips=isDetails?LP_DETAILS_GUIDE.map(([icon,title,text])=>`
+    <li><span class="lp-guide-icon" aria-hidden="true">${icon==='folder'?window._ico('folder'):_lpIc(LP_IC[icon],22)}</span>
+      <div><h4>${esc(title)}</h4><p>${esc(text)}</p></div></li>`).join('')
+    :(LP_WIZ_GUIDE[step]||[]).map(t=>`<li>${esc(t)}</li>`).join('');
   return `<div class="lp-wz${_lpWizHelpOpen?' lp-wz-with-help':''}"><div class="lp-wz-main">${content}</div>
     <aside id="lp-wiz-help" class="card lp-wz-help${_lpWizHelpOpen?'':' hidden'}" aria-labelledby="lp-wiz-help-title">
-      <div class="lp-wz-help-head"><h3 id="lp-wiz-help-title" tabindex="-1">${Utils.esc(caption)} Help</h3><button type="button" class="btn btn-ghost btn-sm" onclick="lpWizToggleHelp(false)" aria-label="Close step help">${_lpIc(LP_IC.x)}</button></div>
-      <ul>${tips.map(t=>`<li>${Utils.esc(t)}</li>`).join('')}</ul>
+      <div class="lp-wz-help-head"><div class="lp-wz-help-title"><span class="lp-guide-icon" aria-hidden="true">${_lpIc(LP_IC.info)}</span><h3 id="lp-wiz-help-title" tabindex="-1">${esc(caption)} Help</h3></div><button type="button" class="btn btn-ghost btn-sm" onclick="lpWizToggleHelp(false)" aria-label="Close step help">${_lpIc(LP_IC.x)}</button></div>
+      <ul${isDetails?' class="lp-guide-topics"':''}>${tips}</ul>
     </aside></div>`;
 }
 async function lpWizGo(step,how){
