@@ -1405,6 +1405,7 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
 .lp-team-add-dialog form{display:grid;gap:12px}
 .lp-team-add-dialog .lp-wz-foot{margin-top:0}
 .lp-contrib-add-types{display:flex;flex-wrap:wrap;gap:12px;border:1px solid var(--border);border-radius:var(--r);padding:8px 12px}
+[data-roster-contribution]{display:grid;gap:12px;min-width:0;border:0;padding:0}
 .lp-fac-dialog{width:min(600px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto}
 .lp-fac-dialog fieldset{display:grid;gap:8px;border:1px solid var(--border);border-radius:var(--r);padding:12px;min-width:0}
 .lp-fac-dialog legend{font-weight:650;padding:0 5px}
@@ -6308,6 +6309,8 @@ function _lpNewAssignment(u,startDate,primary){
 // Several people can share a work type; each gets the full rating.
 const LP_WORK=[['design','ID work'],['development','Development']];
 const LP_CONTRIBUTIONS=[['design','Design'],['development','Develop'],['sme','SME']];
+const LP_DESIGN_CONTRIBUTIONS=LP_CONTRIBUTIONS.filter(([key])=>key!=='sme');
+const _lpIsDirectorySme=contact=>contact?.isActive&&['internal_sme','external_sme'].includes(contact.contactType);
 const LP_ROSTER_DEPARTMENT='Learning & Development';
 function _lpContribWork(c){ if(c&&Array.isArray(c.work)) return c.work; const r=(c&&c.role)||''; return r==='Instructional Designer'?['design']:(r==='Content Developer'?['development']:[]); }
 function _lpContributionTypes(c,linkedSme){
@@ -6321,7 +6324,7 @@ function _lpContributorEditDialog(){
   return `<dialog id="lp-contributor-edit" class="lp-team-add-dialog" aria-labelledby="lp-edit-contrib-title"><form onsubmit="event.preventDefault();lpContribSaveEdit(this)">
     <h4 class="lp-card-t" id="lp-edit-contrib-title">Edit Contributor</h4><p class="lp-muted" data-person></p>
     <fieldset class="lp-contrib-add-types"><legend>Contributions</legend><div style="width:100%"><input type="search" class="form-control" aria-label="Search contributions" placeholder="Search contributions" oninput="lpContribFilter(this)" autofocus>
-      ${LP_CONTRIBUTIONS.map(([key,label])=>`<label class="msdd-opt" data-name="${label.toLowerCase()}"><input type="checkbox" name="contribution" value="${key}"> ${label}</label>`).join('')}
+      ${LP_DESIGN_CONTRIBUTIONS.map(([key,label])=>`<label class="msdd-opt" data-name="${label.toLowerCase()}"><input type="checkbox" name="contribution" value="${key}"> ${label}</label>`).join('')}
       <div class="msdd-empty hidden" role="status">No matching contributions.</div>
     </div></fieldset>
     <p class="lp-muted hidden" data-linked-sme>This SME is linked from the roster or contact directory. Use Unlink SME to remove that link.</p>
@@ -6355,7 +6358,6 @@ function lpContribOpenEdit(id){
   form.querySelector('[data-linked-sme]').classList.toggle('hidden',!linkedSme);
   for(const input of form.querySelectorAll('[name=contribution]')){
     input.checked=selected.has(input.value);
-    input.disabled=input.value==='sme'&&linkedSme;
   }
   lpContribFilter(search); dialog.showModal();
 }
@@ -6363,12 +6365,11 @@ async function lpContribSaveEdit(form){
   const dialog=form.closest('dialog'), assignment=_lpEditableContribution(dialog.dataset.assignmentId);
   const submit=form.querySelector('[type=submit]');
   if(!assignment||submit.disabled) return;
-  const {p,list,row,linkedSme}=assignment;
+  const {p,list,row}=assignment;
   const selected=new Set([...form.querySelectorAll('[name=contribution]:checked')].map(input=>input.value));
   const work=LP_WORK.map(([key])=>key).filter(key=>selected.has(key));
   const previous=_lpContribWork(row);
   if(work.length!==previous.length||work.some(key=>!previous.includes(key))) row.work=work;
-  if(!linkedSme&&selected.has('sme')!==!!row.subjectMatterExpert) row.subjectMatterExpert=selected.has('sme');
   submit.disabled=true;
   try{
     if(await _lpPersist(p.id,{contributors:list})){ dialog.close(); renderLearningPrograms(); }
@@ -6377,7 +6378,7 @@ async function lpContribSaveEdit(form){
 async function lpContribSetOwner(id,checked){
   const p=_lpCur(); if(!_lpWizOn(p)||_lpInReview(p)||!_lpEditMode||!_lpCanManageContrib(p)) return;
   const list=_lpContribList(p), selected=list.find(c=>c.id===id);
-  if(!selected||!_lpContribCurrent(selected)) return;
+  if(!selected||!_lpContribCurrent(selected)||(checked&&!DB.byId(selected.profileId))) return;
   if(checked) _lpAssignTrainingOwner(list,selected);
   else delete selected.trainingOwner;
   if(await _lpPersist(p.id,{contributors:list})){ renderLearningPrograms(); document.getElementById('lp-contrib-owner-'+id)?.focus({preventScroll:true}); }
@@ -7601,17 +7602,17 @@ function _lpTrainingPersonDialog(fid,role){
   const esc=Utils.esc, linked=LpPeopleDB.forFamily(fid,role);
   const option=(kind,id,name,detail)=>`<option value="${kind}:${esc(id)}">${esc(name)}${facilitator?' · '+esc(detail):''}</option>`;
   const roster=facilitator?DB.all().filter(u=>u.isActive&&!linked.some(r=>r.profileId===u.id)).map(u=>option('profile',u.id,_lpName(u.id),Sel.nameOf(Store.POS,u.positionId)||'Employee roster')):[];
-  const contacts=LndContactDB.all().filter(c=>c.isActive&&!linked.some(r=>r.contactId===c.id)).map(c=>option('contact',c.id,c.fullName,c.organization||_lpContactTypeLabel(c.contactType)));
+  const contacts=facilitator?LndContactDB.all().filter(c=>c.isActive&&!linked.some(r=>r.contactId===c.id)).map(c=>option('contact',c.id,c.fullName,c.organization||_lpContactTypeLabel(c.contactType))):[];
   return `<dialog id="lp-${role}-dialog" class="lp-team-add-dialog lp-fac-dialog" aria-labelledby="${prefix}-title" oncancel="if(this.querySelector('[type=submit]').disabled)event.preventDefault()"><form data-role="${role}" onsubmit="event.preventDefault();lpAddTrainingPerson(this)">
     <h4 class="lp-card-t" id="${prefix}-title">Add ${label}</h4>
-    <div class="lp-fac-mode"><label><input type="radio" name="source" value="existing" checked onchange="lpTrainingPersonSource(this.form)"> Select existing</label><label><input type="radio" name="source" value="new" onchange="lpTrainingPersonSource(this.form)"> Add new ${facilitator?'facilitator':'SME'}</label></div>
+    ${facilitator?`<div class="lp-fac-mode"><label><input type="radio" name="source" value="existing" checked onchange="lpTrainingPersonSource(this.form)"> Select existing</label><label><input type="radio" name="source" value="new" onchange="lpTrainingPersonSource(this.form)"> Add new facilitator</label></div>
     <fieldset data-fac-source="existing"><legend>Existing ${facilitator?'facilitator':'SME'}</legend>
       <div><label class="form-label" for="${prefix}-person">${label}</label><select id="${prefix}-person" name="person" class="form-control" required autofocus><option value="">${facilitator?'Select a person':'Select a directory contact'}</option>${facilitator?`<optgroup label="Employee roster">${roster.join('')}</optgroup>`:''}<optgroup label="Contact directory">${contacts.join('')}</optgroup></select></div>
-    </fieldset>
-    <fieldset data-fac-source="new" class="hidden" disabled><legend>Contact information</legend>
+    </fieldset>`:'<input type="hidden" name="source" value="new">'}
+    <fieldset data-fac-source="new"${facilitator?' class="hidden" disabled':''}><legend>Contact information</legend>
       <div class="lp-fac-fields">
         <div><label class="form-label" for="${prefix}-name">Full name</label><input class="form-control" id="${prefix}-name" name="fullName" required maxlength="200"></div>
-        <div><label class="form-label" for="${prefix}-type">Contact type</label><select class="form-control" id="${prefix}-type" name="contactType">${LP_CONTACT_TYPES.map(([key,text])=>`<option value="${key}"${key===(facilitator?'external_facilitator':'external_sme')?' selected':''}>${text}</option>`).join('')}</select></div>
+        <div><label class="form-label" for="${prefix}-type">Contact type</label><select class="form-control" id="${prefix}-type" name="contactType">${LP_CONTACT_TYPES.filter(([key])=>facilitator||key.endsWith('_sme')).map(([key,text])=>`<option value="${key}"${key===(facilitator?'external_facilitator':'external_sme')?' selected':''}>${text}</option>`).join('')}</select></div>
         <div><label class="form-label" for="${prefix}-org">Organization</label><input class="form-control" id="${prefix}-org" name="organization" maxlength="200"></div>
         <div><label class="form-label" for="${prefix}-position">Position</label><input class="form-control" id="${prefix}-position" name="position" maxlength="200"></div>
         <div><label class="form-label" for="${prefix}-email">Email</label><input type="email" class="form-control" id="${prefix}-email" name="email" maxlength="254"></div>
@@ -8366,9 +8367,10 @@ function _lpDetailHtml(p){
       const active=_lpContribActiveOn(c,today), status=active?'Active':c.startDate>today?'Scheduled':'Inactive';
       const linkedSme=current&&linkedSmes.find(link=>link.profileId===c.profileId);
       const name=_lpName(c.profileId), id=esc(c.id);
-      const owner=manage&&current?`<label class="lp-contrib-owner"><input type="checkbox" id="lp-contrib-owner-${id}" aria-label="Training Owner: ${esc(name)}"${c.trainingOwner?' checked':''} onchange="lpContribSetOwner('${id}',this.checked)"> ${c.trainingOwner?'Yes':'No'}</label>`:current&&c.trainingOwner?'Yes':'—';
+      const owner=manage&&current&&profile?`<label class="lp-contrib-owner"><input type="radio" name="lp-training-owner" id="lp-contrib-owner-${id}" aria-label="Training Owner: ${esc(name)}"${c.trainingOwner?' checked':''} onchange="lpContribSetOwner('${id}',true)"> ${c.trainingOwner?'Yes':'No'}</label>`:current&&c.trainingOwner?'Yes':'—';
       const actions=manage?_lpTeamRowActions(`lp-contributor-actions-${id}`,name,[
         current&&['Edit',`lpContribOpenEdit('${id}')`],
+        current&&c.trainingOwner&&['Clear Training Owner',`lpContribSetOwner('${id}',false)`],
         current&&!c.primary&&['Make main for this role',`lpContribPrimary('${id}')`],
         current&&!canRemove&&(!c.endDate||Auth.isAdmin)&&['End assignment',`lpContribEnd('${id}')`],
         Auth.isAdmin&&used&&['Correct dates',`lpContribDates('${id}')`],
@@ -8386,6 +8388,7 @@ function _lpDetailHtml(p){
   const contribAdd=manage?`<div class="lp-addrow" style="flex-wrap:wrap"><select id="lp-add-person" aria-label="Contributor from roster"><option value="">Select from roster…</option>${contribOptions}</select><input id="lp-add-start" class="form-control" type="date" value="${esc(defStart)}" ${contribMin} title="Assignment start date" style="width:150px"><button class="btn btn-primary btn-sm" onclick="lpContribAdd()">+ Add Contributor</button></div>`:'';
   const setupContrib=()=>{
     const rows=[...csCur,...(_lpShowPastContrib?csPast:[])];
+    const smeOptions=manageSmes?LndContactDB.all().filter(contact=>_lpIsDirectorySme(contact)&&!linkedSmes.some(link=>link.contactId===contact.id)).sort((a,b)=>a.fullName.localeCompare(b.fullName)).map(contact=>`<option value="sme:${esc(contact.id)}">${esc(contact.fullName)}</option>`).join(''):'';
     const smeRows=linkedSmes.filter(link=>!link.profileId||!csCur.some(c=>c.profileId===link.profileId)).map(link=>{
       const person=_lpPerson(link), profile=link.profileId?DB.byId(link.profileId):null;
       const title=profile?person.sub:LndContactDB.byId(link.contactId)?.position;
@@ -8399,11 +8402,14 @@ function _lpDetailHtml(p){
       ${csPast.length?`<button type="button" class="lp-link-btn" onclick="_lpShowPastContrib=!_lpShowPastContrib;renderLearningPrograms()">${_lpShowPastContrib?'Hide':'Show'} past contributors (${csPast.length})</button>`:''}
       ${manage?`<dialog id="lp-contributor-dialog" class="lp-team-add-dialog" aria-labelledby="lp-contributor-dialog-title"><form onsubmit="event.preventDefault();lpContribAdd()">
         <h4 class="lp-card-t" id="lp-contributor-dialog-title">Add Contributor</h4>
-        <div><label class="form-label" for="lp-add-person">Contributor</label><select id="lp-add-person" class="form-control" required autofocus><option value="">Select from roster…</option>${contribOptions}</select></div>
+        <div><label class="form-label" for="lp-add-person">Contributor or SME</label><select id="lp-add-person" class="form-control" required autofocus onchange="lpContribSelectPerson(this)"><option value="">Select a person</option><optgroup label="Learning &amp; Development">${contribOptions}</optgroup>${smeOptions?`<optgroup label="Directory SMEs">${smeOptions}</optgroup>`:''}${manageSmes?'<option value="__new_sme__">+ Add new SME</option>':''}</select></div>
+        <fieldset data-roster-contribution class="hidden" disabled>
         <div><label class="form-label" for="lp-add-start">Effective From</label><input id="lp-add-start" class="form-control" type="date" value="${esc(defStart)}" ${contribMin} required></div>
-        <fieldset class="lp-contrib-add-types"><legend>Contributions</legend>${LP_CONTRIBUTIONS.map(([key,label])=>`<label class="lp-contrib-owner"><input type="checkbox" name="lp-add-contrib-type" value="${key}"> ${label}</label>`).join('')}</fieldset>
-        <label class="lp-contrib-owner"><input type="checkbox" id="lp-add-contrib-owner"> Training Owner</label>
-        <div class="lp-wz-foot"><button type="button" class="btn btn-secondary btn-sm" onclick="this.closest('dialog').close()">Cancel</button>${manageSmes?`<button type="button" class="btn btn-secondary btn-sm" onclick="this.closest('dialog').close();document.getElementById('lp-sme-dialog').showModal()">Add SME</button>`:''}<button type="submit" class="btn btn-primary btn-sm">Add Contributor</button></div>
+        <fieldset class="lp-contrib-add-types"><legend>Contributions</legend>${LP_DESIGN_CONTRIBUTIONS.map(([key,label])=>`<label class="lp-contrib-owner"><input type="checkbox" name="lp-add-contrib-type" value="${key}"> ${label}</label>`).join('')}</fieldset>
+        <fieldset class="lp-contrib-add-types"><legend>Training Owner</legend><label class="lp-contrib-owner"><input type="radio" name="lp-add-contrib-owner" value="yes"> Yes</label><label class="lp-contrib-owner"><input type="radio" name="lp-add-contrib-owner" value="no" checked> No</label></fieldset>
+        </fieldset>
+        <p data-sme-contribution class="lp-muted hidden">Contribution: SME</p><p class="lp-field-err hidden" role="alert"></p>
+        <div class="lp-wz-foot"><button type="button" class="btn btn-secondary btn-sm" onclick="this.closest('dialog').close()">Cancel</button><button type="submit" class="btn btn-primary btn-sm">Add Contributor</button></div>
       </form></dialog>${_lpContributorEditDialog()}${manageSmes?_lpTrainingPersonDialog(_lpFamilyId(p),'sme'):''}`:''}</section>`;
   };
   const contrib=`<div class="card lp-card lp-side-card"><div class="lp-card-hd"><span class="lp-card-t">Program Contributors ${helpTip('Tag what each person did on this program: ID work and/or Development (one person can have both; several people can share one). Learning Content Rating credits ID work; Learning Material Rating credits Development. Each person is credited for sessions delivered while their assignment is active. Use End for handovers so past credit is kept.')}</span></div>
@@ -8550,9 +8556,9 @@ function _lpDetailHtml(p){
   if(wiz){ // v5.20b (2026-11-19, per Sandra): guided setup, one step at a time, free navigation
     const step=_lpWiz.step; let main;
     _lpAccForce=true;
-    if(step==='details') main=_lpTrainingDetailsCards(p,{editing:ed,edRev,edFull,edDetails,resEditHtml});
+    if(step==='details') main=_lpTrainingDetailsCards(p,{editing:ed,edRev,edFull,edDetails});
     else if(step==='team') main=_lpTeamHtml(p,setupContrib());
-    else if(step==='curr') main=agenda;
+    else if(step==='curr') main=agenda+(_lpV504Ready()?_lpResSection(p,resEditHtml):'');
     else if(step==='evals') main=assessments;
     else if(step==='comp') main=_lpReqSection(p);
     else main=_lpWizReviewHtml(p,_lpSummaryHtml(p,{minutes:totalAgendaMinutes,topics:totalTopicCount,parts:partCount,impl:0}));
@@ -8735,12 +8741,12 @@ const LP_TEAM_GUIDE=[
   ['users','Training Contributors','Add roster members and select Design, Develop, or SME. A person can have several contributions.'],
   ['users','Training Owner','Use the checkbox to select one roster contributor on this version. You can select a current or scheduled assignment.'],
   ['checks','Main contributor','LEAP sets a Main contributor for each role. Publishing checks this designation. The Training Owner checkbox is separate.'],
-  ['checks','Add SME','For a roster member, add them as a contributor and select the SME contribution. Use Add Contributor → Add SME to select or create a directory contact. Directory links save when added.'],
+  ['checks','Add SME','Choose an existing directory SME in Add Contributor, or choose Add new SME to create a contact. SMEs receive the SME contribution automatically. Directory links save when added.'],
   ['clock','Effective Dates','Use End for handovers to preserve past credit. The start and end dates determine when an assignment is active.'],
   ['done','Accredited Facilitators','For an existing person, choose their accreditation start date. For a new contact, enter their details and choose an accreditation status. Use Edit Accreditation to update status or validity dates.'],
 ];
 const LP_WIZ_GUIDE={
-  curr:['List the topics (modules for self-led) with minutes and learning methods. Total duration comes from here.','Use delivery parts when the program runs over more than one session.'],
+  curr:['List the topics (modules for self-led) with minutes and learning methods. Total duration comes from here.','Use delivery parts when the program runs over more than one session.','Manage Learning Resources here. Training Details displays the same resource list.'],
   evals:['L1 = post-training survey · L2 = tests with a passing % · L3 = on-the-job follow-through · L4 = business results.','Sessions created from the program copy these settings.'],
   comp:['Answer Required?: Not required, Mandatory or Compliance.','If required, it applies to the Target Audience; set how often, the deadline and the owner. The rule is approved when the program is published.'],
   review:['Check each step and confirm which team owns the rollout. Authors submit for review; a program approver publishes it or returns it with a note.','A draft in review is locked. The author can withdraw it to make changes.']};
@@ -8846,7 +8852,7 @@ function _lpCreateCard(id,title,description,icon,body){
     ${_lpTrainingCardHeading(title,description,icon,id)}
     ${body}</section>`;
 }
-function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetails=true,resEditHtml=''}={}){
+function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetails=true}={}){
   const esc=Utils.esc, isNew=p.id==='__draft__', d=_lpTeamDraft||p;
   const err=k=>isNew&&_lpCreateErrs[k]?`<div class="lp-field-err" role="alert">${esc(_lpCreateErrs[k])}</div>`:'';
   const disabled=allowed=>allowed?'':' disabled';
@@ -8874,8 +8880,7 @@ function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetail
     `):'';
   const checklist=ilt?field('Default Training Checklist','lp-d-checklist',`<select id="lp-d-checklist" class="form-control" aria-describedby="lp-training-checklist-hint"${disabled(edDetails)}><option value="">Select a checklist</option>${checklists.map(t=>`<option value="${esc(t.id)}"${t.id===p.checklistTemplateId?' selected':''}>${esc(t.title)}${t.isActive?'':' (inactive)'}</option>`).join('')}</select>`,esc(checklists.find(t=>t.id===p.checklistTemplateId)?.title||''),{hint:'<small id="lp-training-checklist-hint" class="lp-muted">Applied to sessions created from this training.</small>'}):'';
   const resources=(p.learningResources||[]).filter(x=>(x.title||'').trim());
-  const resourcesOpen=_lpAccOpen.res||_lpErrorTargetSelector(_lpDraftError)==='#lp-res-edit';
-  const resourceSection=!isNew&&_lpV504Ready()?`<details class="lp-create-res" ${resourcesOpen?'open':''} ontoggle="_lpAccOpen.res=this.open"><summary>Learning Resources${resources.length?` (${resources.length})`:''}</summary>${_lpResourceListHtml(resources,resEditHtml)}</details>`:'';
+  const resourceSection=!isNew&&_lpV504Ready()?`<details class="lp-create-res"${_lpAccOpen.res?' open':''} ontoggle="_lpAccOpen.res=this.open"><summary>Learning Resources${resources.length?` (${resources.length})`:''}</summary>${_lpResourceListHtml(resources)}</details>`:'';
   const folderUrl=_lpSafeResourceUrl(p.resourceUrl);
   const materials=_lpCreateCard('lp-training-materials','Training Materials','Link to the source files and training materials.',window._ico('folder'),`
     ${field('Training Folder','lp-resource-url',`<input id="lp-resource-url" class="form-control" type="url" value="${esc(p.resourceUrl||'')}" placeholder="https://" aria-describedby="lp-training-folder-hint"${disabled(edDetails)}>${!isNew&&folderUrl?`<a class="lp-resource-link" href="${esc(folderUrl)}" target="_blank" rel="noopener noreferrer">Open training folder ↗</a>`:''}`,folderUrl?`<a class="lp-resource-link" href="${esc(folderUrl)}" target="_blank" rel="noopener noreferrer">Open training folder ↗</a>`:'',{hint:'<small id="lp-training-folder-hint" class="lp-muted">Shared folder containing guides, slide decks, worksheets, and other training materials.</small>'})}
@@ -9140,9 +9145,34 @@ function lpEvalRemove(level,i){
 /* Contributor assignments (v5.00): add / end / main / admin date correction / same-day remove. */
 function _lpContribList(p){ return (p.contributors||[]).map(c=>({...c})); }
 function _lpCanManageContrib(p){ return !!p&&lpCanEdit()&&p.status!=='inactive'&&(!_lpEditMode||['full','details','smart'].includes(_lpEditScope)); }
+function lpContribSelectPerson(picker){
+  const dialog=picker.closest('dialog'), form=picker.form;
+  const createSme=picker.value==='__new_sme__';
+  if(createSme) picker.value='';
+  const sme=picker.value.startsWith('sme:'), roster=form.querySelector('[data-roster-contribution]');
+  roster.disabled=!picker.value||sme;
+  roster.classList.toggle('hidden',roster.disabled);
+  form.querySelector('[data-sme-contribution]').classList.toggle('hidden',!sme);
+  form.querySelector('[role=alert]').classList.add('hidden');
+  form.querySelector('[type=submit]').textContent=sme?'Add SME':'Add Contributor';
+  if(createSme){ dialog.close(); document.getElementById('lp-sme-dialog')?.showModal(); }
+}
 async function lpContribAdd(){
   const p=_lpCur(); if(!_lpCanManageContrib(p)) return;
-  const id=document.getElementById('lp-add-person')?.value; if(!id){ toast('Select someone from the roster first.','error'); return; }
+  const id=document.getElementById('lp-add-person')?.value; if(!id){ toast('Select a contributor or SME first.','error'); return; }
+  const setupForm=document.getElementById('lp-contributor-dialog');
+  if(setupForm&&id.startsWith('sme:')){
+    const contact=LndContactDB.byId(id.slice(4));
+    const submit=setupForm.querySelector('[type=submit]'), alert=setupForm.querySelector('[role=alert]');
+    if(submit.disabled||!_lpCanEditTeam(p)||!_lpIsDirectorySme(contact)) return;
+    submit.disabled=true;
+    try{
+      const {error}=await _lpPeopleInsert(p,'sme','contact',contact.id);
+      if(error){ alert.textContent=error.message||'Unable to add SME.'; alert.classList.remove('hidden'); return; }
+      setupForm.close(); renderLearningPrograms(); toast('SME added.','success');
+    }finally{ submit.disabled=false; }
+    return;
+  }
   const start=document.getElementById('lp-add-start')?.value||'';
   if(!start) return toast('Choose the assignment start date.','error');
   const used=p.id!=='__draft__'&&_lpHasUsedSessions(p);
@@ -9153,13 +9183,11 @@ async function lpContribAdd(){
   const role=_lpRoleOf(u);
   const hasMain=list.some(c=>c.role===role&&c.primary&&_lpContribCurrent(c));
   const assignment=_lpNewAssignment(u,start,!hasMain);
-  const setupForm=document.getElementById('lp-contributor-dialog');
   const types=[...(setupForm?.querySelectorAll('[name=lp-add-contrib-type]:checked')||[])].map(input=>input.value);
   const work=types.filter(key=>LP_WORK.some(([workKey])=>workKey===key));
-  if(work.length) assignment.work=work;
-  if(types.includes('sme')) assignment.subjectMatterExpert=true;
+  if(setupForm) assignment.work=work;
   list.push(assignment);
-  if(setupForm?.querySelector('#lp-add-contrib-owner').checked) _lpAssignTrainingOwner(list,assignment);
+  if(setupForm?.querySelector('[name=lp-add-contrib-owner]:checked')?.value==='yes') _lpAssignTrainingOwner(list,assignment);
   if(await _lpPersist(p.id,{contributors:list})){ _lpAudit('update','Learning Program',p.id,`Added contributor ${_lpName(id)} (${role}) to ${p.code||p.title}, starting ${start}`); renderLearningPrograms(); }
 }
 function lpContribRemove(cid){
@@ -9768,7 +9796,9 @@ function _lpErrorTargetSelector(message){
 function lpViewProgramIssue(focus=true){
   if(!_lpDraftError) return;
   // v5.03: the issue may be on another tab -- switch to it first.
-  const sel=_lpErrorTargetSelector(_lpDraftError), tab=sel==='.lp-agenda-card'?'curriculum':sel.startsWith('#lp-eval-')?'evals':'overview';
+  const sel=_lpErrorTargetSelector(_lpDraftError), resource=sel==='#lp-res-edit'&&_lpWizOn(_lpCur());
+  const tab=sel==='.lp-agenda-card'||resource?'curriculum':sel.startsWith('#lp-eval-')?'evals':'overview';
+  if(resource) _lpWiz.step='curr';
   if(_lpTab!==tab){ _lpTab=tab; renderLearningPrograms(); }
   const target=document.querySelector(_lpErrorTargetSelector(_lpDraftError));
   if(!target) return;
