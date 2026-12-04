@@ -71,7 +71,7 @@ Consequences:
 
 Program content lives in JSON columns: `components`, `agenda`, `delivery_parts`, `allowed_modalities`, `assessments`, `evaluation_config`, `learning_resources`.
 
-Preview uses a `training_design_phases` entry in `components` for the optional Pre-Training list and the Post-Training list on a program version. These are planning activities. The existing `agenda` drives session scheduling, and the existing evaluation configuration drives assessment requirements.
+Preview uses a `training_design_phases` entry in `components` for Pre- and Post-Training activities and agenda activity planning fields on a program version. The existing `agenda` drives session scheduling, including breaks, and the existing evaluation configuration drives assessment requirements.
 
 > **Known limitation.** `agenda` items are `{topic, duration, part}` objects with **no identifier**. A module can only be addressed by its position in the array, so nothing can safely reference one. Adding stable IDs is an approved recommendation — see `docs/STATUS.md`.
 
