@@ -1548,14 +1548,24 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
     .lp-design-heading,.lp-design-actions{display:flex;gap:10px;align-items:center}
     .lp-design-heading h3{margin:0}
     .lp-design-caption{margin:2px 0 0;font-size:12px}
-    .lp-design-card .lp-card-hd{flex-wrap:wrap}
-    .lp-design-activities{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-    .lp-design-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(115px,.22fr) minmax(165px,.34fr) auto;align-items:end;gap:12px;padding:8px 0;border-top:1px solid var(--border-lt)}
-    .lp-design-row .form-control{min-width:0}
-    .lp-design-row label,.lp-design-row-value{min-width:0;overflow-wrap:anywhere}
-    .lp-design-row-label{display:block;font-weight:600;margin-bottom:4px}
+    .lp-design-card[data-lp-design-phase]{padding:0}
+    .lp-design-card .lp-design-phase-hd{flex-wrap:wrap;margin:0;padding:12px 16px;border-radius:15px 15px 0 0;background:#e9f1fc}
+    .lp-design-card[data-lp-design-phase="pre"] .lp-design-phase-hd{background:#eeeafd}
+    .lp-design-card[data-lp-design-phase="post"] .lp-design-phase-hd{background:#e5f5ef}
+    .lp-design-phase-hd:has(.lp-design-toggle[aria-expanded="false"]){border-radius:15px}
+    .lp-design-phase-hd .lp-design-icon{background:var(--surface,#fff)}
+    .lp-design-toggle{flex:none}
+    .lp-design-toggle svg{transform:rotate(90deg)}
+    .lp-design-toggle[aria-expanded="true"] svg{transform:rotate(-90deg)}
+    .lp-design-body{padding:12px 16px 16px}
+    .lp-design-activities{width:100%;min-width:540px;table-layout:fixed;border-collapse:collapse}
+    .lp-design-activities.pre{min-width:690px}
+    .lp-design-activities th,.lp-design-activities td{padding:8px;vertical-align:middle;text-align:left;border-bottom:1px solid var(--border-lt)}
+    .lp-design-activities th{background:#f5f8fc;color:var(--text2);font-weight:600;font-size:12px}
+    .lp-design-activities td{overflow-wrap:anywhere}
+    .lp-design-activities th:first-child,.lp-design-activities .lp-tnum{text-align:center}
+    .lp-design-activities .form-control{min-width:0}
     .lp-design-note{font-size:12px;margin:8px 0 0}
-    @media(max-width:650px){.lp-design-row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto}.lp-design-row>:first-child{grid-column:1/-1}}
     .lp-parts{display:flex;flex-direction:column;gap:12px}
     .lp-part{border:1px solid var(--border-lt);border-radius:12px;background:#fff;overflow:hidden}
     .lp-part-hd{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#f8fafc;border-bottom:1px solid var(--border-lt)}
@@ -6274,6 +6284,22 @@ const LP_DESIGN_PHASES={
   post:{title:'Post-Training',detail:'Plan follow-up activities learners do after training.',icon:LP_IC.checks}
 };
 const LP_DESIGN_EVALS={l1:'L1 · Reaction',l2:'L2 · Learning',l3:'L3 · Behavior',l4:'L4 · Results'};
+const _lpDesignCollapsed=new Set();
+function _lpDesignPhaseKey(p,phase){ return `${p.id}:${phase}`; }
+function _lpDesignToggleHtml(p,phase,title){
+  const expanded=!_lpDesignCollapsed.has(_lpDesignPhaseKey(p,phase));
+  return `<button type="button" class="btn btn-ghost btn-sm lp-design-toggle" aria-expanded="${expanded}" aria-controls="lp-design-body-${phase}" aria-label="${title}" onclick="lpDesignToggle('${phase}')">${_lpIc(LP_IC.next)}</button>`;
+}
+function lpDesignToggle(phase,expanded){
+  const p=_lpCur(), body=document.getElementById(`lp-design-body-${phase}`);
+  if(!p||!body) return;
+  const key=_lpDesignPhaseKey(p,phase);
+  const open=expanded??_lpDesignCollapsed.has(key);
+  if(open) _lpDesignCollapsed.delete(key);
+  else _lpDesignCollapsed.add(key);
+  body.hidden=!open;
+  body.parentElement.querySelector('.lp-design-toggle')?.setAttribute('aria-expanded',String(open));
+}
 function _lpPhasePlan(p){
   return (p?.components||[]).find(c=>c?.type==='training_design_phases')||null;
 }
@@ -6288,7 +6314,7 @@ function _lpDesignTime(p){
   return {pre,during,post,total:pre+during+post};
 }
 function _lpDesignSummary(p,slt){
-  const labels={pre:'Pre-Training',during:slt?'Estimated Module Time':'Scheduled Session Duration',post:'Post-Training',total:'Total Learning Time'};
+  const labels={pre:'Pre-Training',during:slt?'Module Duration':'Scheduled Session Duration',post:'Post-Training',total:'Total Learning Time'};
   const icons={pre:LP_IC.list,during:LP_IC.screen,post:LP_IC.checks,total:LP_IC.clock};
   const time=_lpDesignTime(p);
   return `<div class="lp-design-summary">${Object.keys(labels).map(key=>`<div class="lp-kpi">
@@ -6302,22 +6328,29 @@ function _lpDesignPhaseHtml(p,phase,editing){
   const items=plan?.[phase]||[], esc=Utils.esc;
   const rows=items.map((item,i)=>{
     const id=`lp-design-${phase}-${i}`, index=i+1;
-    return `<li class="lp-design-row">${editing?`
-      <label><span class="lp-design-row-label">Activity ${index}</span><input id="${id}" class="form-control" value="${esc(item.title||'')}" placeholder="Enter an activity name" maxlength="200" oninput="lpDesignActivity('${phase}',${i},'title',this.value)"></label>
-      <label><span class="lp-design-row-label">Est. minutes</span><input class="form-control" aria-label="Estimated minutes for activity ${index}" type="number" min="1" max="599999" step="1" value="${esc(item.minutes??'')}" oninput="lpDesignActivity('${phase}',${i},'minutes',this.value)"></label>
-      <label><span class="lp-design-row-label">Evaluation tag</span><select class="form-control" aria-label="Evaluation tag for activity ${index}" onchange="lpDesignActivity('${phase}',${i},'evaluation',this.value)"><option value="">None</option>${Object.entries(LP_DESIGN_EVALS).map(([key,label])=>`<option value="${key}"${item.evaluation===key?' selected':''}>${label}</option>`).join('')}</select></label>
-      <button type="button" class="btn btn-ghost btn-sm" aria-label="Remove activity ${index}" onclick="lpDesignActivity('${phase}',${i},'remove')">${_lpIc(LP_IC.x)}</button>`:`
-      <div class="lp-design-row-value"><span class="lp-design-row-label">Activity ${index}</span>${esc(item.title||'—')}</div>
-      <div><span class="lp-design-row-label">Est. duration</span>${_lpDurationText(item.minutes)}</div>
-      <div><span class="lp-design-row-label">Evaluation tag</span>${LP_DESIGN_EVALS[item.evaluation]||'—'}</div>`}</li>`;
+    const due=item.daysBefore==null||item.daysBefore===''?'—':Number(item.daysBefore)===0?'Same day':`${esc(item.daysBefore)} day${Number(item.daysBefore)===1?'':'s'} before`;
+    return `<tr><td class="lp-tnum">${index}</td>${editing?`
+      <td><input id="${id}" class="form-control" aria-label="Activity name, row ${index}" value="${esc(item.title||'')}" placeholder="Enter an activity name" maxlength="200" oninput="lpDesignActivity('${phase}',${i},'title',this.value)"></td>
+      <td><div class="lp-min-wrap"><input id="${id}-minutes" class="form-control" aria-label="Duration in minutes, row ${index}" type="number" min="1" max="599999" step="1" value="${esc(item.minutes??'')}" oninput="lpDesignActivity('${phase}',${i},'minutes',this.value)"><span>min</span></div></td>
+      <td><select class="form-control" aria-label="Evaluation tag, row ${index}" onchange="lpDesignActivity('${phase}',${i},'evaluation',this.value)"><option value="">None</option>${Object.entries(LP_DESIGN_EVALS).map(([key,label])=>`<option value="${key}"${item.evaluation===key?' selected':''}>${label}</option>`).join('')}</select></td>
+      ${pre?`<td><input id="${id}-due" class="form-control" aria-label="Days before training, row ${index}" aria-describedby="lp-design-due-help" type="number" min="0" step="1" value="${esc(item.daysBefore??'')}" oninput="lpDesignActivity('pre',${i},'daysBefore',this.value)"></td>`:''}
+      <td><button type="button" class="btn btn-ghost btn-sm" aria-label="Remove row ${index}" onclick="lpDesignActivity('${phase}',${i},'remove')">${_lpIc(LP_IC.x)}</button></td>`:`
+      <td>${esc(item.title||'—')}</td><td>${_lpDurationText(item.minutes)}</td><td>${LP_DESIGN_EVALS[item.evaluation]||'—'}</td>${pre?`<td>${due}</td>`:''}`}</tr>`;
   }).join('');
-  return `<section id="lp-design-${phase}" class="card lp-card lp-design-card" aria-labelledby="lp-design-heading-${phase}">
-    <div class="lp-card-hd">
+  const collapsed=_lpDesignCollapsed.has(_lpDesignPhaseKey(p,phase));
+  const table=`<div class="lp-tbl-scroll"><table class="lp-design-activities ${phase}" aria-labelledby="lp-design-heading-${phase}">
+    <colgroup><col style="width:38px"><col><col style="width:125px"><col style="width:175px">${pre?'<col style="width:145px">':''}${editing?'<col style="width:46px">':''}</colgroup>
+    <thead><tr><th scope="col">#</th><th scope="col">Activity</th><th scope="col">Duration</th><th scope="col">Evaluation tag</th>${pre?'<th scope="col">Days before training</th>':''}${editing?'<th scope="col" aria-label="Actions"></th>':''}</tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+  return `<section id="lp-design-${phase}" class="card lp-card lp-design-card" data-lp-design-phase="${phase}" aria-labelledby="lp-design-heading-${phase}">
+    <div class="lp-card-hd lp-design-phase-hd">
       <div class="lp-design-heading"><span class="lp-design-icon" aria-hidden="true">${_lpIc(icon,18)}</span><div><h3 id="lp-design-heading-${phase}" class="lp-card-t">${title}</h3><p class="lp-design-caption lp-muted">${detail}</p></div></div>
       <div class="lp-design-actions">${pre?`${editing?`<label class="lp-switch"><input id="lp-design-pre-toggle" type="checkbox" role="switch" aria-label="Enable Pre-Training" ${enabled?'checked':''} onchange="lpDesignActivity('pre',0,'enabled',this.checked)"><span class="lp-switch-track"></span></label>`:''}<span class="lp-eval-state">${enabled?'Enabled':'Off'}</span>`:''}
-      ${enabled&&editing?`<button type="button" class="btn btn-secondary btn-sm" onclick="lpDesignActivity('${phase}',${items.length},'add')">${_lpIc(LP_IC.plus)} Add Activity</button>`:''}</div>
+      ${enabled&&editing?`<button type="button" class="btn btn-secondary btn-sm" onclick="lpDesignActivity('${phase}',${items.length},'add')">${_lpIc(LP_IC.plus)} Add Activity</button>`:''}${_lpDesignToggleHtml(p,phase,title)}</div>
     </div>
-    ${enabled?`${rows?`<ol class="lp-design-activities">${rows}</ol>`:'<p class="lp-muted lp-design-note">No activities added.</p>'}${editing&&rows?'<p class="lp-muted lp-design-note">Evaluation tags describe planned activities. Configure requirements under Evaluation Settings.</p>':''}`:editing&&items.length?'<p class="lp-muted lp-design-note">Previously entered activities will reappear when Pre-Training is enabled.</p>':''}
+    <div id="lp-design-body-${phase}" class="lp-design-body"${collapsed?' hidden':''}>
+      ${enabled?`${rows?table:'<p class="lp-muted lp-design-note">No activities added.</p>'}${editing&&rows&&pre?'<p id="lp-design-due-help" class="lp-muted lp-design-note">Timing is optional. Enter 0 for the same day before training starts.</p>':''}`:items.length&&editing?'<p class="lp-muted lp-design-note">Previously entered activities will reappear when Pre-Training is enabled.</p>':'<p class="lp-muted lp-design-note">Pre-Training is turned off.</p>'}
+    </div>
   </section>`;
 }
 function lpDesignActivity(phase,index,action,value){
@@ -6333,11 +6366,12 @@ function lpDesignActivity(phase,index,action,value){
   if(action==='enabled') plan.preEnabled=value;
   if(action==='add'||startFirst) rows.push({title:'',minutes:'',evaluation:''});
   else if(action==='remove') rows.splice(index,1);
-  else if(rows[index]&&['title','minutes','evaluation'].includes(action)){
+  else if(rows[index]&&(['title','minutes','evaluation'].includes(action)||(phase==='pre'&&action==='daysBefore'))){
     rows[index][action]=value;
     if(action==='minutes') lpRefreshDuration();
     return;
   }
+  if(action==='add'||(action==='enabled'&&value)) lpDesignToggle(phase,true);
   renderLearningPrograms();
   if(action==='add'||startFirst) document.getElementById(`lp-design-${phase}-${index}`)?.focus();
   else if(action==='enabled') document.getElementById('lp-design-pre-toggle')?.focus();
@@ -6348,10 +6382,12 @@ function _lpPhasePlanError(plan){
     if(phase==='pre'&&!plan.preEnabled) continue;
     for(const [i,item] of plan[phase].entries()){
       const label=`${LP_DESIGN_PHASES[phase].title} activity ${i+1}`;
-      if(!item.title.trim()&&item.minutes===''&&!item.evaluation) continue;
+      const hasDue=phase==='pre'&&item.daysBefore!=null&&item.daysBefore!=='';
+      if(!item.title.trim()&&item.minutes===''&&!item.evaluation&&!hasDue) continue;
       if(!item.title.trim()) return `${label} needs an activity name.`;
       const minutes=_lpMinutes(item.minutes);
-      if(item.minutes!==''&&(!Number.isSafeInteger(minutes)||minutes<=0||minutes>599999)) return `${label} needs a whole number of estimated minutes from 1 to 599,999.`;
+      if(item.minutes!==''&&(!Number.isSafeInteger(minutes)||minutes<=0||minutes>599999)) return `${label} needs a duration in whole minutes from 1 to 599,999.`;
+      if(hasDue&&(!/^\d+$/.test(item.daysBefore)||!Number.isSafeInteger(Number(item.daysBefore)))) return `${label} needs a whole number of days before training, starting at 0.`;
     }
   }
   return '';
@@ -6361,7 +6397,7 @@ function _lpPhaseComponents(p,plan){
   for(const phase of Object.keys(LP_DESIGN_PHASES)){
     saved[phase]=plan[phase]
       .map(item=>({...item,title:item.title.trim()}))
-      .filter(item=>item.title||item.minutes!==''||item.evaluation);
+      .filter(item=>item.title||item.minutes!==''||item.evaluation||(item.daysBefore!=null&&item.daysBefore!==''));
   }
   return p.components.map(component=>component===plan?saved:component);
 }
@@ -8558,7 +8594,7 @@ function _lpDetailHtml(p){
     </tr>`).join('');
     const cols=(edRev?1:0)+(sltCur?3:4)+(edFull?1:0); // v5.09: topic order by drag handle only (arrows removed per Sandra)
     const thead=`<colgroup>${edRev?'<col style="width:26px">':''}<col style="width:34px"><col style="width:${sltCur?'auto':edRev?'40%':'44%'}">${sltCur?'':'<col>'}<col style="width:${edRev?'110px':'120px'}">${edFull?'<col style="width:44px">':''}</colgroup>
-      <thead><tr>${edRev?'<th></th>':''}<th>#</th><th>${sltCur?'Module':'Topic / Learning Activity'}</th>${sltCur?'':'<th>Learning Method</th>'}<th>${sltCur?'Estimated Time':'Duration'}</th>${edFull?'<th></th>':''}</tr></thead>`;
+      <thead><tr>${edRev?'<th></th>':''}<th>#</th><th>${sltCur?'Module':'Topic / Learning Activity'}</th>${sltCur?'':'<th>Learning Method</th>'}<th>Duration</th>${edFull?'<th></th>':''}</tr></thead>`;
     const empty=`<tr><td colspan="${cols}" class="lp-muted" style="text-align:center;padding:16px">${sltCur?'No modules yet.':'No topics in this part yet.'}</td></tr>`;
     return `<section class="lp-part${collapsed?' collapsed':''}" ${edFull?`ondragover="lpAgendaDragOver(event)" ondrop="lpAgendaDrop(event,null,${part})"`:''}>
       ${oneList?'':`<div class="lp-part-hd">
@@ -8573,16 +8609,19 @@ function _lpDetailHtml(p){
   const phasedDesign=wiz||!!_lpPhasePlan(p);
   const agendaTitle=sltCur?(phasedDesign?'Self-Led Modules':'Modules'):(phasedDesign?'During Session Agenda':'Curriculum &amp; Agenda');
   const agendaDetail=sltCur?'List the course modules in order with an estimated time for each. The total is used for training hours.':phasedDesign?'Add topics and breaks in delivery order. Their combined time is used for scheduling.':'Organize topics in facilitation order. Session dates and timing are assigned later in Training Calendar; actual delivery changes are recorded on the session.';
-  const agenda=`<div class="card lp-card lp-agenda-card lp-cur-card">
-    <div class="lp-card-hd"><div class="lp-design-heading">${phasedDesign?`<span class="lp-design-icon" aria-hidden="true">${_lpIc(LP_IC.screen,18)}</span>`:''}<div><h3 class="lp-card-t">${agendaTitle}</h3><p class="lp-muted lp-design-caption">${agendaDetail}</p></div></div>
-      <div class="lp-hd-actions">${partCount>1?`<button type="button" class="btn btn-ghost btn-sm" onclick="lpExpandAllParts(true)">Expand all</button><button type="button" class="btn btn-ghost btn-sm" onclick="lpExpandAllParts(false)">Collapse all</button>`:''}${edFull?`<button class="btn btn-secondary btn-sm" type="button" onclick="lpAgendaCsvOpen()">⇧&nbsp; Import CSV</button>`:''}</div></div>
+  const agendaCollapsed=phasedDesign&&_lpDesignCollapsed.has(_lpDesignPhaseKey(p,'during'));
+  const agenda=`<div class="card lp-card lp-agenda-card lp-cur-card${phasedDesign?' lp-design-card':''}"${phasedDesign?' data-lp-design-phase="during"':''}>
+    <div class="lp-card-hd${phasedDesign?' lp-design-phase-hd':''}"><div class="lp-design-heading">${phasedDesign?`<span class="lp-design-icon" aria-hidden="true">${_lpIc(LP_IC.screen,18)}</span>`:''}<div><h3 class="lp-card-t">${agendaTitle}</h3><p class="lp-muted lp-design-caption">${agendaDetail}</p></div></div>
+      <div class="lp-hd-actions">${partCount>1?`<button type="button" class="btn btn-ghost btn-sm" onclick="lpDesignToggle('during',true);lpExpandAllParts(true)">Expand all parts</button><button type="button" class="btn btn-ghost btn-sm" onclick="lpExpandAllParts(false)">Collapse all parts</button>`:''}${edFull?`<button class="btn btn-secondary btn-sm" type="button" onclick="lpDesignToggle('during',true);lpAgendaCsvOpen()">⇧&nbsp; Import CSV</button>`:''}${phasedDesign?_lpDesignToggleHtml(p,'during',agendaTitle):''}</div></div>
+    ${phasedDesign?`<div id="lp-design-body-during" class="lp-design-body"${agendaCollapsed?' hidden':''}>`:''}
     <div class="lp-cur-kpis">
-      <div class="lp-kpi"><span class="lp-kpi-ic" style="background:#f5f3ff;color:#7c3aed">${_lpIc(LP_IC.clock)}</span><div><div class="lp-kpi-l">${sltCur?'Estimated Module Time':phasedDesign?'Scheduled Session Duration':'Total Program Duration'}</div><div class="lp-kpi-v" id="lp-agenda-total">${esc(_lpDurationText(totalAgendaMinutes)==='—'?'0 min':_lpDurationText(totalAgendaMinutes))}</div></div></div>
+      <div class="lp-kpi"><span class="lp-kpi-ic" style="background:#f5f3ff;color:#7c3aed">${_lpIc(LP_IC.clock)}</span><div><div class="lp-kpi-l">${sltCur?'Module Duration':phasedDesign?'Scheduled Session Duration':'Total Program Duration'}</div><div class="lp-kpi-v" id="lp-agenda-total">${esc(_lpDurationText(totalAgendaMinutes)==='—'?'0 min':_lpDurationText(totalAgendaMinutes))}</div></div></div>
       ${oneList?'':`<div class="lp-kpi"><span class="lp-kpi-ic" style="background:#eff6ff;color:#2563eb">${_lpIc(LP_IC.layers)}</span><div><div class="lp-kpi-l">Delivery Parts</div><div class="lp-kpi-v" id="lp-agenda-part-count">${partCount}</div></div></div>`}
       <div class="lp-kpi"><span class="lp-kpi-ic" style="background:#eef2ff;color:#4f46e5">${_lpIc(LP_IC.total)}</span><div><div class="lp-kpi-l">${sltCur?'Modules':'Total Topics'}</div><div class="lp-kpi-v" id="lp-agenda-topic-count">${totalTopicCount}</div></div></div>
     </div>
     <div class="lp-parts">${agendaParts}</div>
     ${edFull&&partCount<30&&!sltCur?`<button class="lp-agenda-add-part" type="button" onclick="lpAgendaPartAdd()"><span style="font-size:18px;font-weight:400;line-height:1">+</span> Add another part</button>`:''}
+    ${phasedDesign?'</div>':''}
   </div>`;
   /* v5.03 (2026-10-14, per Sandra): Evaluations tab. L1 = on/off only (always the post-training survey; v5.04 per Sandra); L2 item Type and L3 Method use
      default options plus "Other (specify)"; L3 Responsible; L4 Unit. Stored inside the existing
@@ -8863,7 +8902,7 @@ const LP_TEAM_GUIDE=[
   ['done','Accredited Facilitators','For an existing person, choose their accreditation start date. For a new contact, enter their details and choose an accreditation status. Use Edit Accreditation to update status or validity dates.'],
 ];
 const LP_WIZ_GUIDE={
-  curr:['Enable Pre-Training when learners have preparation to do. Use Post-Training for follow-up activities. Estimated times for these activities count toward Total Learning Time.','List topics and timed breaks in the agenda. The agenda alone determines scheduled session duration. Use delivery parts when the program runs over more than one session.','Activity tags describe planned evaluations. Use Evaluation Settings to configure the L1–L4 requirements copied to sessions.','Manage Learning Resources here. Training Details displays the same resource list.'],
+  curr:['Enable Pre-Training when learners have preparation to do. The Days before training field records relative timing. Enter 0 for the same day before training starts.','Use Post-Training for follow-up activities. The duration of activities in both phases counts toward Total Learning Time.','List topics and timed breaks in the agenda. The agenda alone determines scheduled session duration. Use delivery parts when the program runs over more than one session.','Activity tags describe planned evaluations. Use Evaluation Settings to configure the L1–L4 requirements copied to sessions.','Manage Learning Resources here. Training Details displays the same resource list.'],
   comp:['Answer Required?: Not required, Mandatory or Compliance.','If required, it applies to the Target Audience; set how often, the deadline and the owner. The rule is approved when the program is published.'],
   review:['Check each step and confirm which team owns the rollout. Authors submit for review; a program approver publishes it or returns it with a note.','A draft in review is locked. The author can withdraw it to make changes.']};
 let _lpWiz={id:null,step:'details'};
@@ -9921,7 +9960,10 @@ function _lpErrorTargetSelector(message){
   if(m.startsWith('Program Folder')) return '#lp-resource-url';
   if(m.startsWith('Learning resource')) return '#lp-res-edit';
   const activity=m.match(/^(Pre|Post)-Training activity (\d+)/);
-  if(activity) return `#lp-design-${activity[1].toLowerCase()}-${Number(activity[2])-1}`;
+  if(activity){
+    const field=m.includes('days before training')?'-due':m.includes('needs a duration')?'-minutes':'';
+    return `#lp-design-${activity[1].toLowerCase()}-${Number(activity[2])-1}${field}`;
+  }
   if(m.startsWith('Select a valid Checklist')) return '#lp-d-checklist';
   if(m.startsWith('Agenda item ')||m.includes('agenda duration')||m.includes('delivery part')) return '.lp-agenda-card';
   if(m.startsWith('L1 ')) return '#lp-eval-l1';
@@ -9941,6 +9983,8 @@ function lpViewProgramIssue(focus=true){
   if(stepChanged||_lpTab!==tab){ _lpTab=tab; renderLearningPrograms(); }
   const target=document.querySelector(sel);
   if(!target) return;
+  const phase=target.closest('[data-lp-design-phase]')?.dataset.lpDesignPhase;
+  if(phase) lpDesignToggle(phase,true);
   target.scrollIntoView({behavior:'smooth',block:'center'});
   const field=target.matches?.('input,select,textarea')?target:target.querySelector?.('input:not([type=hidden]),select,textarea');
   if(field){ field.classList.add('lp-field-invalid'); if(focus) setTimeout(()=>field.focus({preventScroll:true}),350); }
