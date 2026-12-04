@@ -1575,6 +1575,8 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
     .lp-design-methods .lp-mbtn{max-width:100%}
     .lp-design-methods .lp-method-more{margin:2px 0 0}
     .lp-design-level{display:inline-block;padding:2px 7px;border-radius:5px;font-weight:600}
+    .lp-design-level-detail:not(:empty){display:grid;gap:6px;margin-top:6px}
+    .lp-design-level-detail label{display:grid;gap:3px;font-size:11px;font-weight:600}
     .lp-design-note{font-size:12px;margin:8px 0 0}
     .lp-parts{display:flex;flex-direction:column;gap:12px}
     .lp-part{border:1px solid var(--border-lt);border-radius:12px;background:#fff;overflow:hidden}
@@ -6295,6 +6297,51 @@ const LP_DESIGN_PHASES={
 };
 const LP_DESIGN_EVALS={l1:'L1 · Reaction',l2:'L2 · Learning',l3:'L3 · Behavior',l4:'L4 · Results'};
 const LP_DESIGN_LEVEL_TONES={l1:['#dcfce7','#166534'],l2:['#fef3c7','#854d0e'],l3:['#f3e8ff','#6b21a8'],l4:['#fee2e2','#991b1b']};
+const LP_DESIGN_L3_OWNERS=['Learner','Immediate Manager','Peers','Other'];
+function _lpDesignLevelFields(phase,level){
+  if(level==='l2'&&phase==='post') return [['type','Evaluation Type',LP_L2_TYPES]];
+  if(level==='l3') return [['method','Follow-through Method',LP_L3_METHODS],['owner','Responsible Person',LP_DESIGN_L3_OWNERS]];
+  return [];
+}
+function _lpDesignLevelDetails(phase,i,item,editing){
+  const esc=Utils.esc, details=item.levelDetails||{};
+  return _lpDesignLevelFields(phase,item.evaluation).map(([field,label,choices])=>{
+    const id=`lp-level-detail-${phase}-${i}-${field}`;
+    const value=details[field]||'', other=details[field+'Other']||'';
+    if(!editing){
+      const display=value==='Other'?other:value;
+      return display?`<div><b>${label}</b> ${esc(display)}</div>`:'';
+    }
+    return `<label>${label}<select id="${id}" class="form-control" aria-label="${label}, row ${i+1}" onchange="lpDesignLevelField('${phase}',${i},'${field}',this.value,this.id)"><option value="">Select</option>${[...new Set([...choices,'Other'])].map(choice=>`<option${choice===value?' selected':''}>${esc(choice)}</option>`).join('')}</select></label>
+      ${value==='Other'?`<label>Specify ${label.toLowerCase()}<input id="${id}-other" class="form-control" aria-label="Specify ${label.toLowerCase()}, row ${i+1}" value="${esc(other)}" maxlength="120" required oninput="lpDesignLevelField('${phase}',${i},'${field}Other',this.value)"></label>`:''}`;
+  }).join('');
+}
+function _lpDesignLevelDetailContainer(phase,i,item,editing){
+  return `<div id="lp-level-detail-${phase}-${i}" class="lp-design-level-detail">${_lpDesignLevelDetails(phase,i,item,editing)}</div>`;
+}
+function _lpRefreshDesignLevelDetails(phase,i,item){
+  const container=document.getElementById(`lp-level-detail-${phase}-${i}`);
+  if(container) container.innerHTML=_lpDesignLevelDetails(phase,i,item,true);
+}
+function lpDesignLevelField(phase,i,field,value,focusId){
+  const p=_lpWorking;
+  if(!p||_lpEditScope!=='full'||!_lpWizOn(p)||_lpWiz.step!=='curr') return;
+  const agenda=phase==='during'?p.agenda?.[i]:null;
+  const item=agenda?.design||_lpPhasePlan(p)?.[phase]?.[i];
+  if(!item) return;
+  const fields=_lpDesignLevelFields(phase,item.evaluation);
+  if(!fields.some(([key])=>field===key||field===key+'Other')) return;
+  item.levelDetails={...item.levelDetails,[field]:value};
+  if(focusId){
+    _lpRefreshDesignLevelDetails(phase,i,item);
+    document.getElementById(value==='Other'?focusId+'-other':focusId)?.focus();
+  }
+}
+function _lpDesignLevelDetailsIssue(phase,item){
+  const details=item.levelDetails||{};
+  const missing=_lpDesignLevelFields(phase,item.evaluation).find(([field])=>details[field]==='Other'&&!String(details[field+'Other']||'').trim());
+  return missing?`needs a value for Other in ${missing[1]}.`:'';
+}
 const LP_DESIGN_CRITERIA={pass50:'Pass - 50%',pass80:'Pass - 80%',pass100:'Pass - 100%',complete:'Complete'};
 const LP_DESIGN_TIMING={
   pre:{field:'daysBefore',label:'Days before training',choices:['7','5','3','2','1','0'],direction:'before'},
@@ -6370,11 +6417,11 @@ function _lpDesignPhaseHtml(p,phase,editing){
       <td><input id="${id}" class="form-control" aria-label="Activity name, row ${index}" value="${esc(item.title||'')}" placeholder="Enter an activity name" maxlength="200" oninput="lpDesignActivity('${phase}',${i},'title',this.value)"></td>
       <td><div class="lp-min-wrap"><input id="${id}-minutes" class="form-control" aria-label="Duration in minutes, row ${index}" type="number" min="1" max="599999" step="1" value="${esc(item.minutes??'')}" oninput="lpDesignActivity('${phase}',${i},'minutes',this.value)"><span>min</span></div></td>
       <td>${_lpMethodCell(item,i,true,phase)}</td>
-      <td><select class="form-control" aria-label="Kirkpatrick level, row ${index}" style="${_lpDesignLevelColor(item.evaluation)}" onchange="lpDesignActivity('${phase}',${i},'evaluation',this.value);this.style.cssText=_lpDesignLevelColor(this.value)">${_lpDesignOptions(LP_DESIGN_EVALS,item.evaluation)}</select></td>
+      <td><select class="form-control" aria-label="Kirkpatrick level, row ${index}" style="${_lpDesignLevelColor(item.evaluation)}" onchange="lpDesignActivity('${phase}',${i},'evaluation',this.value);this.style.cssText=_lpDesignLevelColor(this.value)">${_lpDesignOptions(LP_DESIGN_EVALS,item.evaluation)}</select>${_lpDesignLevelDetailContainer(phase,i,item,true)}</td>
       <td><select id="${id}-criteria" class="form-control" aria-label="Completion criteria, row ${index}" onchange="lpDesignActivity('${phase}',${i},'criteria',this.value)">${_lpDesignOptions(LP_DESIGN_CRITERIA,item.criteria)}</select></td>
       <td><select id="${id}-due" class="form-control" aria-label="${timing.label}, row ${index}" ${pre?'aria-describedby="lp-design-due-help"':''} onchange="lpDesignActivity('${phase}',${i},'${timing.field}',this.value)"><option value="">None</option>${timingChoices.map(days=>`<option value="${esc(days)}"${days===due?' selected':''}>${esc(_lpDesignDueLabel(days,timing.direction))}</option>`).join('')}</select></td>
       <td><button type="button" class="btn btn-ghost btn-sm" aria-label="Remove row ${index}" onclick="lpDesignActivity('${phase}',${i},'remove')">${_lpIc(LP_IC.x)}</button></td>`:`
-      <td>${esc(item.title||'—')}</td><td>${_lpDurationText(item.minutes)}</td><td>${_lpMethodCell(item,i,false,phase)}</td><td>${_lpDesignLevelBadge(item.evaluation)||'—'}</td><td>${LP_DESIGN_CRITERIA[item.criteria]||'None'}</td><td>${esc(_lpDesignDueLabel(due,timing.direction))}</td>`}</tr>`;
+      <td>${esc(item.title||'—')}</td><td>${_lpDurationText(item.minutes)}</td><td>${_lpMethodCell(item,i,false,phase)}</td><td>${_lpDesignLevelBadge(item.evaluation)||'—'}${_lpDesignLevelDetailContainer(phase,i,item,false)}</td><td>${LP_DESIGN_CRITERIA[item.criteria]||'None'}</td><td>${esc(_lpDesignDueLabel(due,timing.direction))}</td>`}</tr>`;
   }).join('');
   const collapsed=_lpDesignCollapsed.has(_lpDesignPhaseKey(p,phase));
   const table=`<div class="lp-tbl-scroll"><table class="lp-design-activities lp-design-activities--methods lp-design-activities--due" aria-labelledby="lp-design-heading-${phase}">
@@ -6407,6 +6454,7 @@ function lpDesignActivity(phase,index,action,value){
   else if(rows[index]&&(['title','minutes','evaluation','criteria'].includes(action)||action===LP_DESIGN_TIMING[phase].field)){
     rows[index][action]=value;
     if(action==='minutes') lpRefreshDuration();
+    if(action==='evaluation') _lpRefreshDesignLevelDetails(phase,index,rows[index]);
     return;
   }
   if(action==='add'||(action==='enabled'&&value)) lpDesignToggle(phase,true);
@@ -6427,6 +6475,8 @@ function _lpPhasePlanError(plan){
       if(item.minutes!==''&&(!Number.isSafeInteger(minutes)||minutes<=0||minutes>599999)) return `${label} needs a duration in whole minutes from 1 to 599,999.`;
       if(hasDue&&(!/^\d+$/.test(due)||!Number.isSafeInteger(Number(due)))) return `${label} needs a whole number of days ${timing.direction} training.`;
       if(item.criteria&&!Object.hasOwn(LP_DESIGN_CRITERIA,item.criteria)) return `${label} needs a valid completion criterion.`;
+      const levelIssue=_lpDesignLevelDetailsIssue(phase,item);
+      if(levelIssue) return `${label} ${levelIssue}`;
     }
   }
   return '';
@@ -6456,16 +6506,16 @@ function _lpAgendaPlanning(p){
 function _lpLoadAgendaPlanning(p){
   const planning=_lpAgendaPlanning(p);
   (p.agenda||[]).forEach((a,i)=>{
-    const {evaluation,criteria}=planning[i];
-    a.design={evaluation:evaluation||'',criteria:criteria||''};
+    const {evaluation,criteria,levelDetails}=planning[i];
+    a.design={evaluation:evaluation||'',criteria:criteria||'',...(levelDetails?{levelDetails}:{})};
   });
 }
 function _lpAgendaPlanningComponents(p,agenda){
   const plan=_lpPhasePlan(p);
   const keys=_lpAgendaPlanningKeys(agenda), planning=_lpAgendaPlanning(p);
   const during=keys.flatMap((key,i)=>{
-    const {evaluation,criteria}=planning[i];
-    return evaluation||criteria?[{key,evaluation:evaluation||'',criteria:criteria||''}]:[];
+    const {evaluation,criteria,levelDetails}=planning[i];
+    return evaluation||criteria||levelDetails?[{key,evaluation:evaluation||'',criteria:criteria||'',...(levelDetails?{levelDetails}:{})}]:[];
   });
   if(!plan&&!during.length) return p.components;
   const components=plan?_lpPhaseComponents(p,plan):[...(p.components||[])];
@@ -8064,12 +8114,17 @@ function _lpAgendaRequiresLevel(item){
 }
 function _lpAgendaLevelHtml(item,planning,i,editing){
   if(!_lpAgendaRequiresLevel(item)) return '<span class="lp-muted">N/A</span>';
-  if(!editing) return _lpDesignLevelBadge(planning.evaluation)||'<span class="lp-muted">Required</span>';
-  return `<select class="form-control" id="lp-design-during-level-${i}" aria-label="Kirkpatrick level, agenda row ${i+1}" style="${_lpDesignLevelColor(planning.evaluation)}" required onchange="lpEditAgendaPlanning(${i},'evaluation',this.value);this.style.cssText=_lpDesignLevelColor(this.value)">${_lpDesignOptions(LP_DESIGN_EVALS,planning.evaluation,'Select level')}</select>`;
+  if(!editing) return (_lpDesignLevelBadge(planning.evaluation)||'<span class="lp-muted">Required</span>')+_lpDesignLevelDetailContainer('during',i,planning,false);
+  return `<select class="form-control" id="lp-design-during-level-${i}" aria-label="Kirkpatrick level, agenda row ${i+1}" style="${_lpDesignLevelColor(planning.evaluation)}" required onchange="lpEditAgendaPlanning(${i},'evaluation',this.value);this.style.cssText=_lpDesignLevelColor(this.value)">${_lpDesignOptions(LP_DESIGN_EVALS,planning.evaluation,'Select level')}</select>${_lpDesignLevelDetailContainer('during',i,planning,true)}`;
 }
 function _lpAgendaLevelIssue(p,planning=_lpAgendaPlanning(p)){
-  const index=(p.agenda||[]).findIndex((item,i)=>_lpAgendaRequiresLevel(item)&&!Object.hasOwn(LP_DESIGN_EVALS,planning[i].evaluation));
-  return index<0?'':`Agenda item ${index+1} needs a Kirkpatrick level for its assessment or evaluation method.`;
+  for(const [i,item] of (p.agenda||[]).entries()){
+    if(!_lpAgendaRequiresLevel(item)) continue;
+    if(!Object.hasOwn(LP_DESIGN_EVALS,planning[i].evaluation)) return `Agenda item ${i+1} needs a Kirkpatrick level for its assessment or evaluation method.`;
+    const issue=_lpDesignLevelDetailsIssue('during',planning[i]);
+    if(issue) return `Agenda item ${i+1} ${issue}`;
+  }
+  return '';
 }
 function lpEditAgendaPlanning(i,field,value){
   const p=_lpWorking, item=p?.agenda?.[i];
@@ -8077,6 +8132,7 @@ function lpEditAgendaPlanning(i,field,value){
   const options=field==='evaluation'?LP_DESIGN_EVALS:field==='criteria'?LP_DESIGN_CRITERIA:null;
   if(!options||(value&&!Object.hasOwn(options,value))) return;
   item.design={...item.design,[field]:value};
+  if(field==='evaluation') _lpRefreshDesignLevelDetails('during',i,item.design);
 }
 function _lpMethodTone(id){ const all=_lpAgendaMethods(); const i=all.findIndex(m=>m.id===id); return LP_METHOD_TONES[(i<0?all.length:i)%LP_METHOD_TONES.length]; }
 function _lpMethodChip(id,i,removable){
@@ -10146,6 +10202,11 @@ function _lpErrorTargetSelector(message){
   if(m.startsWith('Program Folder')) return '#lp-resource-url';
   if(m.startsWith('Learning resource')) return '#lp-res-edit';
   const activity=m.match(/^(Pre|Post)-Training activity (\d+)/);
+  const other=m.match(/^(?:(Pre|Post)-Training activity|Agenda item) (\d+) needs a value for Other in (Evaluation Type|Follow-through Method|Responsible Person)/);
+  if(other){
+    const field={'Evaluation Type':'type','Follow-through Method':'method','Responsible Person':'owner'}[other[3]];
+    return `#lp-level-detail-${other[1]?.toLowerCase()||'during'}-${Number(other[2])-1}-${field}-other`;
+  }
   if(activity){
     const field=/days (before|after) training/.test(m)?'-due':m.includes('needs a duration')?'-minutes':m.includes('completion criterion')?'-criteria':'';
     return `#lp-design-${activity[1].toLowerCase()}-${Number(activity[2])-1}${field}`;
@@ -10164,10 +10225,10 @@ function lpViewProgramIssue(focus=true){
   if(!_lpDraftError) return;
   const sel=_lpErrorTargetSelector(_lpDraftError);
   const agenda=sel==='.lp-agenda-card', evaluation=sel.startsWith('#lp-eval-');
-  const guidedDesign=_lpWizOn(_lpCur())&&(agenda||evaluation||sel==='#lp-res-edit'||sel.startsWith('#lp-design-'));
+  const guidedDesign=_lpWizOn(_lpCur())&&(agenda||evaluation||sel==='#lp-res-edit'||sel.startsWith('#lp-design-')||sel.startsWith('#lp-level-detail-'));
   const tab=agenda||guidedDesign?'curriculum':evaluation?'evals':'overview';
   const stepChanged=guidedDesign&&_lpWiz.step!=='curr';
-  const level=sel.match(/^#lp-design-during-level-(\d+)$/);
+  const level=sel.match(/^#lp-(?:design-during-level|level-detail-during)-(\d+)/);
   const item=level?_lpCur()?.agenda?.[Number(level[1])]:null;
   const partOpened=item&&_lpCollapsedParts.delete(Number(item.part||1));
   if(stepChanged) _lpWiz.step='curr';
