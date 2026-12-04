@@ -1577,8 +1577,11 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
     .lp-design-level{display:inline-block;padding:2px 7px;border-radius:5px;font-weight:600}
     .lp-design-level-detail:not(:empty){display:grid;gap:6px;margin-top:6px}
     .lp-design-level-detail label{display:grid;gap:3px;font-size:11px;font-weight:600}
-    .lp-post-drawer{width:min(490px,calc(100% - 16px));padding:16px}
-    .lp-post-form{display:grid;gap:16px;margin-top:16px}
+    .lp-post-editor{margin-bottom:12px;padding:14px;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--white);scroll-margin-top:calc(var(--topbar-height) + 12px)}
+    .lp-post-form{display:grid;gap:12px;margin-top:12px}
+    .lp-post-form-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
+    .lp-post-form-columns>div{display:grid;gap:12px}
+    @media(max-width:800px){.lp-post-form-columns{grid-template-columns:minmax(0,1fr)}}
     .lp-post-form label{display:grid;gap:5px;font-size:13px;font-weight:600}
     .lp-post-form fieldset{display:grid;gap:10px;border:0;padding:0;margin:0;min-width:0}
     .lp-post-form legend{font-size:14px;font-weight:700;margin-bottom:8px}
@@ -6440,9 +6443,10 @@ function _lpPostActivityForm(item,index){
   const days=due&&!timing.choices.includes(due)?[due,...timing.choices]:timing.choices;
   const selected=item.methods||[];
   const candidates=Sel.all(Store.LEARNING_METHODS).filter(m=>m.isActive||selected.includes(m.id));
-  return `<div class="lp-wz-help-head"><h3 id="lp-post-drawer-title">${index==null?'Add Post-Training Activity':'Edit Post-Training Activity'}</h3><button type="button" class="btn btn-ghost btn-sm" aria-label="Close activity editor" onclick="lpClosePostActivity()">${_lpIc(LP_IC.x)}</button></div>
-    <form class="lp-post-form" oninput="lpPostActivityField(event)" onchange="lpPostActivityField(event)" onsubmit="event.preventDefault();lpApplyPostActivity()">
-      <label>Activity<input id="lp-post-title" name="title" class="form-control" required maxlength="200" placeholder="e.g. Observe a coaching conversation" value="${esc(item.title||'')}" autofocus></label>
+  return `<div class="lp-wz-help-head"><h3 id="lp-post-editor-title">${index==null?'Add Post-Training Activity':'Edit Post-Training Activity'}</h3><button type="button" class="btn btn-ghost btn-sm" aria-label="Close activity editor" onclick="lpClosePostActivity()">${_lpIc(LP_IC.x)}</button></div>
+    <form class="lp-post-form" oninput="lpPostActivityField(event)" onchange="lpPostActivityField(event)" onsubmit="event.preventDefault();lpApplyPostActivity()" onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();lpClosePostActivity();}">
+      <label>Activity<input id="lp-post-title" name="title" class="form-control" required maxlength="200" placeholder="e.g. Observe a coaching conversation" value="${esc(item.title||'')}"></label>
+      <div class="lp-post-form-columns"><div>
       <fieldset><legend>Evaluation</legend>
         <label>Kirkpatrick Level<select name="evaluation" class="form-control" style="${_lpDesignLevelColor(item.evaluation)}">${_lpDesignOptions(LP_DESIGN_EVALS,item.evaluation)}</select></label>
         <div id="lp-post-evaluation-details" class="lp-design-level-detail">${_lpDesignLevelDetails('post',index??0,item,true,true)}</div>
@@ -6450,11 +6454,13 @@ function _lpPostActivityForm(item,index){
       <details id="lp-post-learning-method"${!item.evaluation||selected.length?' open':''}><summary>Learning Method (optional)</summary>
         <label>Method<select name="method" class="form-control">${selected.length>1?'<option value="__existing__" selected>Keep existing methods</option>':''}<option value="">None</option>${candidates.map(m=>`<option value="${esc(m.id)}"${selected.length===1&&selected.includes(m.id)?' selected':''}>${esc(m.name)}</option>`).join('')}</select></label>
       </details>
+      </div>
       <fieldset><legend>Timing and completion</legend>
         <label>Duration (minutes)<input name="minutes" class="form-control" type="number" min="1" max="599999" step="1" value="${esc(item.minutes??'')}"></label>
         <label>Days after training<select name="daysAfter" class="form-control"><option value="">None</option>${days.map(day=>`<option value="${esc(day)}"${day===due?' selected':''}>${esc(_lpDesignDueLabel(day,'after'))}</option>`).join('')}</select></label>
         <label>Completion Criteria<select name="criteria" class="form-control">${_lpDesignOptions(LP_DESIGN_CRITERIA,item.criteria)}</select></label>
       </fieldset>
+      </div>
       <p id="lp-post-form-error" class="lp-form-error" role="alert" hidden></p>
       <div class="lp-post-form-actions">
         ${index==null?'':`<button type="button" class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="lpApplyPostActivity(true)">Remove activity</button>`}
@@ -6463,23 +6469,37 @@ function _lpPostActivityForm(item,index){
     </form>`;
 }
 function lpOpenPostActivity(index=null){
-  const p=_lpWorking, dialog=document.getElementById('lp-post-drawer');
-  if(!dialog||!p||_lpEditScope!=='full'||!_lpWizOn(p)||_lpWiz.step!=='curr') return;
+  const p=_lpWorking, editor=document.getElementById('lp-post-editor');
+  if(!editor||!p||_lpEditScope!=='full'||!_lpWizOn(p)||_lpWiz.step!=='curr') return;
+  lpDesignToggle('post',true);
+  if(_lpPostActivity?.id===p.id){
+    if(_lpPostActivity.index!==index) _lpShowPostActivityError('Apply or cancel the open activity before editing another.');
+    editor.scrollIntoView({block:'nearest'});
+    document.getElementById('lp-post-title')?.focus({preventScroll:true});
+    return;
+  }
   const existing=_lpPhasePlan(p)?.post[index];
   if(index!=null&&!existing) return;
-  _lpPostActivity={id:p.id,index,item:existing?JSON.parse(JSON.stringify(existing)):{title:'',minutes:'',evaluation:'',criteria:''},opener:document.activeElement};
-  dialog.innerHTML=_lpPostActivityForm(_lpPostActivity.item,index);
-  dialog.showModal();
+  _lpPostActivity={id:p.id,index,item:existing?JSON.parse(JSON.stringify(existing)):{title:'',minutes:'',evaluation:'',criteria:''}};
+  editor.innerHTML=_lpPostActivityForm(_lpPostActivity.item,index);
+  editor.hidden=false;
+  editor.scrollIntoView({block:'nearest'});
+  document.getElementById('lp-post-title')?.focus({preventScroll:true});
 }
-function lpClosePostActivity(){
-  const opener=_lpPostActivity?.opener;
+function lpClosePostActivity(restoreFocus=true){
+  const index=_lpPostActivity?.index, editor=document.getElementById('lp-post-editor');
   _lpPostActivity=null;
-  document.getElementById('lp-post-drawer')?.close();
-  opener?.focus();
+  if(editor){ editor.hidden=true; editor.replaceChildren(); }
+  if(restoreFocus) document.getElementById(index==null?'lp-post-add':`lp-design-post-${index}`)?.focus();
+}
+function _lpShowPostActivityError(message){
+  const error=document.getElementById('lp-post-form-error');
+  if(error){ error.textContent=message; error.hidden=false; }
 }
 function lpPostActivityField(event){
   const state=_lpPostActivity, field=event.target;
   if(!state||(field.tagName==='SELECT'?event.type!=='change':event.type!=='input')) return;
+  state.changed=true;
   const {item,index}=state, detail=field.dataset.postDetail;
   if(detail) item.levelDetails={...item.levelDetails,[detail]:field.value};
   else if(field.name==='method'){
@@ -6496,17 +6516,20 @@ function lpPostActivityField(event){
 }
 function lpApplyPostActivity(remove=false){
   const state=_lpPostActivity, p=_lpWorking;
-  if(!state||!p||p.id!==state.id||_lpEditScope!=='full'||!_lpWizOn(p)||_lpWiz.step!=='curr') return;
+  if(!state||!p||p.id!==state.id||_lpEditScope!=='full'||!_lpWizOn(p)||_lpWiz.step!=='curr') return false;
   const {index,item}=state;
   if(!remove){
+    const editor=document.getElementById('lp-post-editor');
+    lpDesignToggle('post',true);
+    if(editor?.querySelector('form')?.reportValidity()===false) return false;
     item.title=item.title.trim();
     const validation=_lpPhaseActivityError('post',item);
     const issue=validation?`This activity ${validation}`:'';
     if(issue){
-      const error=document.getElementById('lp-post-form-error');
-      error.textContent=issue;
-      error.hidden=false;
-      return;
+      lpDesignToggle('post',true);
+      _lpShowPostActivityError(issue);
+      document.getElementById('lp-post-editor')?.scrollIntoView({block:'nearest'});
+      return false;
     }
   }
   let plan=_lpPhasePlan(p);
@@ -6517,10 +6540,11 @@ function lpApplyPostActivity(remove=false){
   if(index==null) plan.post.push(item);
   else if(remove) plan.post.splice(index,1);
   else plan.post[index]=item;
-  lpClosePostActivity();
+  lpClosePostActivity(false);
   lpDesignToggle('post',true);
   renderLearningPrograms();
   document.getElementById(index!=null&&!remove?`lp-design-post-${index}`:'lp-post-add')?.focus();
+  return true;
 }
 function _lpDesignPhaseHtml(p,phase,editing){
   const {title,detail,icon}=LP_DESIGN_PHASES[phase], plan=_lpPhasePlan(p);
@@ -6552,9 +6576,9 @@ function _lpDesignPhaseHtml(p,phase,editing){
       ${enabled&&editing?(pre?`<button type="button" class="btn btn-secondary btn-sm" onclick="lpDesignActivity('pre',${items.length},'add')">${_lpIc(LP_IC.plus)} Add Activity</button>`:`<button type="button" class="btn btn-secondary btn-sm" id="lp-post-add" onclick="lpOpenPostActivity()">${_lpIc(LP_IC.plus)} Add Activity</button>`):''}${_lpDesignToggleHtml(p,phase,title)}</div>
     </div>
     <div id="lp-design-body-${phase}" class="lp-design-body"${collapsed?' hidden':''}>
+      ${!pre&&editing?`<section id="lp-post-editor" class="lp-post-editor" aria-labelledby="lp-post-editor-title"${_lpPostActivity?.id===p.id?'':' hidden'}>${_lpPostActivity?.id===p.id?_lpPostActivityForm(_lpPostActivity.item,_lpPostActivity.index):''}</section>`:''}
       ${enabled?`${rows?table:'<p class="lp-muted lp-design-note">No activities added.</p>'}${editing&&rows&&pre?'<p id="lp-design-due-help" class="lp-muted lp-design-note">Same day means before training starts.</p>':''}`:items.length&&editing?'<p class="lp-muted lp-design-note">Previously entered activities will reappear when Pre-Training is enabled.</p>':'<p class="lp-muted lp-design-note">Pre-Training is turned off.</p>'}
     </div>
-    ${!pre&&editing?'<dialog id="lp-post-drawer" class="lp-wz-help lp-post-drawer" aria-labelledby="lp-post-drawer-title" oncancel="event.preventDefault();lpClosePostActivity()"></dialog>':''}
   </section>`;
 }
 function lpDesignActivity(phase,index,action,value){
@@ -9305,6 +9329,7 @@ function _lpWizHelp(step,content,missing=[]){
 }
 async function lpWizGo(step,how){
   const p=_lpCur(); if(!p||!LP_WIZ.some(x=>x[0]===step)) return;
+  if(!how&&step!==_lpWiz.step&&!_lpFinishOpenPostActivity(p)) return;
   const id=p.id, tabOf=k=>LP_WIZ.find(x=>x[0]===k)[4];
   if((how==='next'||how==='exit')&&_lpEditMode){
     await lpSaveDraft(); if(_lpEditMode) return; // save failed: stay on this step
@@ -9972,6 +9997,7 @@ function lpStartEdit(id,inactivate=false,scope='full',tab='overview'){
   const used=_lpVersionLocked(p);
   if(used&&!['details','revision','smart'].includes(scope)) return toast('This version has implementations. Use Edit Details, Log Minor Revision, or create a new version.','error');
   if(!used) scope='full';
+  _lpPostActivity=null;
   _lpDraft=null; _lpWorking=JSON.parse(JSON.stringify(p)); _lpDetailId=id; _lpEditMode=true; _lpEditScope=scope; _lpTab=tab||'overview'; _lpDraftError=''; _lpTeamEdit=false;
   _lpLoadAgendaPlanning(_lpWorking);
   if(inactivate) _lpWorking.status='inactive';
@@ -10002,6 +10028,7 @@ function lpCancelDraft(){
   const keepNote=_lpDraft?'':' SMEs, accredited facilitators and L1 targets you changed were saved as you made them and will stay.';
   confirm$('Discard program changes?','Leave without saving the changes on this page?'+keepNote,'Discard',()=>{
     const wasNew=!!_lpDraft; _lpCreateErrs={};
+    _lpPostActivity=null;
     _lpDraft=null; _lpWorking=null; _lpTeamDraft=null; if(wasNew) _lpDetailId=null;
     _lpEditMode=false; _lpEditScope='full'; _lpDraftError=''; renderLearningPrograms(); _syncHashForCurrentView();
   });
@@ -10190,8 +10217,15 @@ function _lpAgendaRow(a,minutes,part){
   if(m.length) row.methods=m;
   return row;
 }
+function _lpFinishOpenPostActivity(p){
+  if(!_lpPostActivity||_lpPostActivity.id!==p?.id) return true;
+  if(_lpPostActivity.changed) return lpApplyPostActivity();
+  lpClosePostActivity(false);
+  return true;
+}
 async function lpSaveDraft(afterCreate){
   if(!_lpDraft&&!_lpWorking) return;
+  if(!_lpFinishOpenPostActivity(_lpWorking)) return;
   _lpCapturePageFields();
   if(_lpWorking&&_lpEditScope!=='full') return _lpSaveScoped();
   const p=_lpDraft||_lpWorking, isNew=!!_lpDraft, versionDraft=p.status==='draft'&&!isNew, title=p.title.trim();
@@ -10358,11 +10392,11 @@ function lpViewProgramIssue(focus=true){
   if(stepChanged||partOpened||_lpTab!==tab){ _lpTab=tab; renderLearningPrograms(); }
   const postIssue=sel.match(/^#lp-(?:design|level-detail)-post-(\d+)(.*)$/);
   let target;
-  if(postIssue&&document.getElementById('lp-post-drawer')){
+  if(postIssue&&document.getElementById('lp-post-editor')){
     lpDesignToggle('post',true);
     lpOpenPostActivity(Number(postIssue[1]));
     const field={'-minutes':'minutes','-due':'daysAfter','-criteria':'criteria'}[postIssue[2]];
-    target=document.querySelector(sel.startsWith('#lp-level-detail-')?sel:field?`#lp-post-drawer [name="${field}"]`:'#lp-post-title');
+    target=document.querySelector(sel.startsWith('#lp-level-detail-')?sel:field?`#lp-post-editor [name="${field}"]`:'#lp-post-title');
   } else target=document.querySelector(sel);
   if(!target) return;
   const phase=target.closest('[data-lp-design-phase]')?.dataset.lpDesignPhase;
