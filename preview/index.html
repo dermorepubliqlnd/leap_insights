@@ -1558,8 +1558,8 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
     .lp-design-toggle svg{transform:rotate(90deg)}
     .lp-design-toggle[aria-expanded="true"] svg{transform:rotate(-90deg)}
     .lp-design-body{padding:12px 16px 16px}
-    .lp-design-activities{width:100%;min-width:540px;table-layout:fixed;border-collapse:collapse}
-    .lp-design-activities.pre{min-width:690px}
+    .lp-design-activities{width:100%;min-width:690px;table-layout:fixed;border-collapse:collapse}
+    .lp-design-activities.pre{min-width:835px}
     .lp-design-activities th,.lp-design-activities td{padding:8px;vertical-align:middle;text-align:left;border-bottom:1px solid var(--border-lt)}
     .lp-design-activities th{background:#f5f8fc;color:var(--text2);font-weight:600;font-size:12px}
     .lp-design-activities td{overflow-wrap:anywhere}
@@ -6284,6 +6284,13 @@ const LP_DESIGN_PHASES={
   post:{title:'Post-Training',detail:'Plan follow-up activities learners do after training.',icon:LP_IC.checks}
 };
 const LP_DESIGN_EVALS={l1:'L1 · Reaction',l2:'L2 · Learning',l3:'L3 · Behavior',l4:'L4 · Results'};
+const LP_DESIGN_CRITERIA={pass50:'Pass - 50%',pass80:'Pass - 80%',pass100:'Pass - 100%',complete:'Complete'};
+const LP_DESIGN_DAYS_BEFORE=['7','5','3','2','1','0'];
+function _lpDesignDueLabel(days){
+  if(days==='') return 'None';
+  if(Number(days)===0) return 'Same day';
+  return `${days} day${Number(days)===1?'':'s'} before`;
+}
 const _lpDesignCollapsed=new Set();
 function _lpDesignPhaseKey(p,phase){ return `${p.id}:${phase}`; }
 function _lpDesignToggleHtml(p,phase,title){
@@ -6328,19 +6335,21 @@ function _lpDesignPhaseHtml(p,phase,editing){
   const items=plan?.[phase]||[], esc=Utils.esc;
   const rows=items.map((item,i)=>{
     const id=`lp-design-${phase}-${i}`, index=i+1;
-    const due=item.daysBefore==null||item.daysBefore===''?'—':Number(item.daysBefore)===0?'Same day':`${esc(item.daysBefore)} day${Number(item.daysBefore)===1?'':'s'} before`;
+    const due=String(item.daysBefore??'');
+    const timingChoices=due&&!LP_DESIGN_DAYS_BEFORE.includes(due)?[due,...LP_DESIGN_DAYS_BEFORE]:LP_DESIGN_DAYS_BEFORE;
     return `<tr><td class="lp-tnum">${index}</td>${editing?`
       <td><input id="${id}" class="form-control" aria-label="Activity name, row ${index}" value="${esc(item.title||'')}" placeholder="Enter an activity name" maxlength="200" oninput="lpDesignActivity('${phase}',${i},'title',this.value)"></td>
       <td><div class="lp-min-wrap"><input id="${id}-minutes" class="form-control" aria-label="Duration in minutes, row ${index}" type="number" min="1" max="599999" step="1" value="${esc(item.minutes??'')}" oninput="lpDesignActivity('${phase}',${i},'minutes',this.value)"><span>min</span></div></td>
-      <td><select class="form-control" aria-label="Evaluation tag, row ${index}" onchange="lpDesignActivity('${phase}',${i},'evaluation',this.value)"><option value="">None</option>${Object.entries(LP_DESIGN_EVALS).map(([key,label])=>`<option value="${key}"${item.evaluation===key?' selected':''}>${label}</option>`).join('')}</select></td>
-      ${pre?`<td><input id="${id}-due" class="form-control" aria-label="Days before training, row ${index}" aria-describedby="lp-design-due-help" type="number" min="0" step="1" value="${esc(item.daysBefore??'')}" oninput="lpDesignActivity('pre',${i},'daysBefore',this.value)"></td>`:''}
+      <td><select class="form-control" aria-label="Kirkpatrick level, row ${index}" onchange="lpDesignActivity('${phase}',${i},'evaluation',this.value)"><option value="">None</option>${Object.entries(LP_DESIGN_EVALS).map(([key,label])=>`<option value="${key}"${item.evaluation===key?' selected':''}>${label}</option>`).join('')}</select></td>
+      <td><select id="${id}-criteria" class="form-control" aria-label="Completion criteria, row ${index}" onchange="lpDesignActivity('${phase}',${i},'criteria',this.value)"><option value="">None</option>${Object.entries(LP_DESIGN_CRITERIA).map(([key,label])=>`<option value="${key}"${item.criteria===key?' selected':''}>${label}</option>`).join('')}</select></td>
+      ${pre?`<td><select id="${id}-due" class="form-control" aria-label="Days before training, row ${index}" aria-describedby="lp-design-due-help" onchange="lpDesignActivity('pre',${i},'daysBefore',this.value)"><option value="">None</option>${timingChoices.map(days=>`<option value="${esc(days)}"${days===due?' selected':''}>${esc(_lpDesignDueLabel(days))}</option>`).join('')}</select></td>`:''}
       <td><button type="button" class="btn btn-ghost btn-sm" aria-label="Remove row ${index}" onclick="lpDesignActivity('${phase}',${i},'remove')">${_lpIc(LP_IC.x)}</button></td>`:`
-      <td>${esc(item.title||'—')}</td><td>${_lpDurationText(item.minutes)}</td><td>${LP_DESIGN_EVALS[item.evaluation]||'—'}</td>${pre?`<td>${due}</td>`:''}`}</tr>`;
+      <td>${esc(item.title||'—')}</td><td>${_lpDurationText(item.minutes)}</td><td>${LP_DESIGN_EVALS[item.evaluation]||'—'}</td><td>${LP_DESIGN_CRITERIA[item.criteria]||'None'}</td>${pre?`<td>${esc(_lpDesignDueLabel(due))}</td>`:''}`}</tr>`;
   }).join('');
   const collapsed=_lpDesignCollapsed.has(_lpDesignPhaseKey(p,phase));
   const table=`<div class="lp-tbl-scroll"><table class="lp-design-activities ${phase}" aria-labelledby="lp-design-heading-${phase}">
-    <colgroup><col style="width:38px"><col><col style="width:125px"><col style="width:175px">${pre?'<col style="width:145px">':''}${editing?'<col style="width:46px">':''}</colgroup>
-    <thead><tr><th scope="col">#</th><th scope="col">Activity</th><th scope="col">Duration</th><th scope="col">Evaluation tag</th>${pre?'<th scope="col">Days before training</th>':''}${editing?'<th scope="col" aria-label="Actions"></th>':''}</tr></thead>
+    <colgroup><col style="width:38px"><col><col style="width:125px"><col style="width:175px"><col style="width:145px">${pre?'<col style="width:145px">':''}${editing?'<col style="width:46px">':''}</colgroup>
+    <thead><tr><th scope="col">#</th><th scope="col">Activity</th><th scope="col">Duration</th><th scope="col">Kirkpatrick Level</th><th scope="col">Completion Criteria</th>${pre?'<th scope="col">Days before training</th>':''}${editing?'<th scope="col" aria-label="Actions"></th>':''}</tr></thead>
     <tbody>${rows}</tbody></table></div>`;
   return `<section id="lp-design-${phase}" class="card lp-card lp-design-card" data-lp-design-phase="${phase}" aria-labelledby="lp-design-heading-${phase}">
     <div class="lp-card-hd lp-design-phase-hd">
@@ -6349,7 +6358,7 @@ function _lpDesignPhaseHtml(p,phase,editing){
       ${enabled&&editing?`<button type="button" class="btn btn-secondary btn-sm" onclick="lpDesignActivity('${phase}',${items.length},'add')">${_lpIc(LP_IC.plus)} Add Activity</button>`:''}${_lpDesignToggleHtml(p,phase,title)}</div>
     </div>
     <div id="lp-design-body-${phase}" class="lp-design-body"${collapsed?' hidden':''}>
-      ${enabled?`${rows?table:'<p class="lp-muted lp-design-note">No activities added.</p>'}${editing&&rows&&pre?'<p id="lp-design-due-help" class="lp-muted lp-design-note">Timing is optional. Enter 0 for the same day before training starts.</p>':''}`:items.length&&editing?'<p class="lp-muted lp-design-note">Previously entered activities will reappear when Pre-Training is enabled.</p>':'<p class="lp-muted lp-design-note">Pre-Training is turned off.</p>'}
+      ${enabled?`${rows?table:'<p class="lp-muted lp-design-note">No activities added.</p>'}${editing&&rows&&pre?'<p id="lp-design-due-help" class="lp-muted lp-design-note">Same day means before training starts.</p>':''}`:items.length&&editing?'<p class="lp-muted lp-design-note">Previously entered activities will reappear when Pre-Training is enabled.</p>':'<p class="lp-muted lp-design-note">Pre-Training is turned off.</p>'}
     </div>
   </section>`;
 }
@@ -6366,7 +6375,7 @@ function lpDesignActivity(phase,index,action,value){
   if(action==='enabled') plan.preEnabled=value;
   if(action==='add'||startFirst) rows.push({title:'',minutes:'',evaluation:''});
   else if(action==='remove') rows.splice(index,1);
-  else if(rows[index]&&(['title','minutes','evaluation'].includes(action)||(phase==='pre'&&action==='daysBefore'))){
+  else if(rows[index]&&(['title','minutes','evaluation','criteria'].includes(action)||(phase==='pre'&&action==='daysBefore'))){
     rows[index][action]=value;
     if(action==='minutes') lpRefreshDuration();
     return;
@@ -6383,11 +6392,12 @@ function _lpPhasePlanError(plan){
     for(const [i,item] of plan[phase].entries()){
       const label=`${LP_DESIGN_PHASES[phase].title} activity ${i+1}`;
       const hasDue=phase==='pre'&&item.daysBefore!=null&&item.daysBefore!=='';
-      if(!item.title.trim()&&item.minutes===''&&!item.evaluation&&!hasDue) continue;
+      if(!item.title.trim()&&item.minutes===''&&!item.evaluation&&!item.criteria&&!hasDue) continue;
       if(!item.title.trim()) return `${label} needs an activity name.`;
       const minutes=_lpMinutes(item.minutes);
       if(item.minutes!==''&&(!Number.isSafeInteger(minutes)||minutes<=0||minutes>599999)) return `${label} needs a duration in whole minutes from 1 to 599,999.`;
       if(hasDue&&(!/^\d+$/.test(item.daysBefore)||!Number.isSafeInteger(Number(item.daysBefore)))) return `${label} needs a whole number of days before training, starting at 0.`;
+      if(item.criteria&&!Object.hasOwn(LP_DESIGN_CRITERIA,item.criteria)) return `${label} needs a valid completion criterion.`;
     }
   }
   return '';
@@ -6397,7 +6407,7 @@ function _lpPhaseComponents(p,plan){
   for(const phase of Object.keys(LP_DESIGN_PHASES)){
     saved[phase]=plan[phase]
       .map(item=>({...item,title:item.title.trim()}))
-      .filter(item=>item.title||item.minutes!==''||item.evaluation||(item.daysBefore!=null&&item.daysBefore!==''));
+      .filter(item=>item.title||item.minutes!==''||item.evaluation||item.criteria||(item.daysBefore!=null&&item.daysBefore!==''));
   }
   return p.components.map(component=>component===plan?saved:component);
 }
@@ -8902,7 +8912,7 @@ const LP_TEAM_GUIDE=[
   ['done','Accredited Facilitators','For an existing person, choose their accreditation start date. For a new contact, enter their details and choose an accreditation status. Use Edit Accreditation to update status or validity dates.'],
 ];
 const LP_WIZ_GUIDE={
-  curr:['Enable Pre-Training when learners have preparation to do. The Days before training field records relative timing. Enter 0 for the same day before training starts.','Use Post-Training for follow-up activities. The duration of activities in both phases counts toward Total Learning Time.','List topics and timed breaks in the agenda. The agenda alone determines scheduled session duration. Use delivery parts when the program runs over more than one session.','Activity tags describe planned evaluations. Use Evaluation Settings to configure the L1–L4 requirements copied to sessions.','Manage Learning Resources here. Training Details displays the same resource list.'],
+  curr:['Enable Pre-Training when learners have preparation to do. Choose Days before training, or choose Same day for activities before training starts that day.','Use Post-Training for follow-up activities. The duration of activities in both phases counts toward Total Learning Time.','List topics and timed breaks in the agenda. The agenda alone determines scheduled session duration. Use delivery parts when the program runs over more than one session.','Use Kirkpatrick Level and Completion Criteria to describe planned activities. Use Evaluation Settings to configure the L1–L4 requirements copied to sessions.','Manage Learning Resources here. Training Details displays the same resource list.'],
   comp:['Answer Required?: Not required, Mandatory or Compliance.','If required, it applies to the Target Audience; set how often, the deadline and the owner. The rule is approved when the program is published.'],
   review:['Check each step and confirm which team owns the rollout. Authors submit for review; a program approver publishes it or returns it with a note.','A draft in review is locked. The author can withdraw it to make changes.']};
 let _lpWiz={id:null,step:'details'};
@@ -9961,7 +9971,7 @@ function _lpErrorTargetSelector(message){
   if(m.startsWith('Learning resource')) return '#lp-res-edit';
   const activity=m.match(/^(Pre|Post)-Training activity (\d+)/);
   if(activity){
-    const field=m.includes('days before training')?'-due':m.includes('needs a duration')?'-minutes':'';
+    const field=m.includes('days before training')?'-due':m.includes('needs a duration')?'-minutes':m.includes('completion criterion')?'-criteria':'';
     return `#lp-design-${activity[1].toLowerCase()}-${Number(activity[2])-1}${field}`;
   }
   if(m.startsWith('Select a valid Checklist')) return '#lp-d-checklist';
