@@ -6670,6 +6670,7 @@ function _lpDesignPhaseHtml(p,phase,editing){
       <div class="lp-design-actions">${pre?`${editing?`<label class="lp-switch"><input id="lp-design-pre-toggle" type="checkbox" role="switch" aria-label="Enable Pre-Training" ${enabled?'checked':''} onchange="lpDesignActivity('pre',0,'enabled',this.checked)"><span class="lp-switch-track"></span></label>`:''}<span class="lp-eval-state">${enabled?'Enabled':'Off'}</span>`:''}${_lpDesignToggleHtml(p,phase,title)}</div>
     </div>
     <div id="lp-design-body-${phase}" class="lp-design-body"${collapsed?' hidden':''}>
+      ${phase==='post'&&editing?`<datalist id="lp-l3-resp">${LP_L3_RESPONSIBLE.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`:''}
       ${enabled?`${table}${_lpDesignAddBar(phase,editing)}${editing&&pre?'<p class="lp-muted lp-design-note">Same day means before training starts. Leave Level blank for an ordinary preparation task.</p>':''}`:rows.length&&editing?'<p class="lp-muted lp-design-note">Previously entered activities will reappear when Pre-Training is enabled.</p>':'<p class="lp-muted lp-design-note">Pre-Training is turned off.</p>'}
     </div>
   </section>`;
@@ -9503,7 +9504,6 @@ function _lpWizHelp(step,content,missing=[]){
 }
 async function lpWizGo(step,how){
   const p=_lpCur(); if(!p||!LP_WIZ.some(x=>x[0]===step)) return;
-  if(!how&&step!==_lpWiz.step&&!_lpFinishOpenPostActivity(p)) return;
   const id=p.id, tabOf=k=>LP_WIZ.find(x=>x[0]===k)[4];
   if((how==='next'||how==='exit')&&_lpEditMode){
     await lpSaveDraft(); if(_lpEditMode) return; // save failed: stay on this step
@@ -10133,7 +10133,6 @@ function lpStartEdit(id,inactivate=false,scope='full',tab='overview'){
   const used=_lpVersionLocked(p);
   if(used&&!['details','revision','smart'].includes(scope)) return toast('This version has implementations. Use Edit Details, Log Minor Revision, or create a new version.','error');
   if(!used) scope='full';
-  _lpPostActivity=null;
   _lpDraft=null; _lpWorking=JSON.parse(JSON.stringify(p)); _lpDetailId=id; _lpEditMode=true; _lpEditScope=scope; _lpTab=tab||'overview'; _lpDraftError=''; _lpTeamEdit=false;
   _lpLoadAgendaPlanning(_lpWorking);
   if(inactivate) _lpWorking.status='inactive';
@@ -10164,7 +10163,6 @@ function lpCancelDraft(){
   const keepNote=_lpDraft?'':' SMEs, accredited facilitators and L1 targets you changed were saved as you made them and will stay.';
   confirm$('Discard program changes?','Leave without saving the changes on this page?'+keepNote,'Discard',()=>{
     const wasNew=!!_lpDraft; _lpCreateErrs={};
-    _lpPostActivity=null;
     _lpDraft=null; _lpWorking=null; _lpTeamDraft=null; if(wasNew) _lpDetailId=null;
     _lpEditMode=false; _lpEditScope='full'; _lpDraftError=''; renderLearningPrograms(); _syncHashForCurrentView();
   });
@@ -10354,15 +10352,8 @@ function _lpAgendaRow(a,minutes,part){
   if(a.required) row.required=true;   // v5.21: planning flag, carried through the rebuild
   return row;
 }
-function _lpFinishOpenPostActivity(p){
-  if(!_lpPostActivity||_lpPostActivity.id!==p?.id) return true;
-  if(_lpPostActivity.changed) return lpApplyPostActivity();
-  lpClosePostActivity(false);
-  return true;
-}
 async function lpSaveDraft(afterCreate){
   if(!_lpDraft&&!_lpWorking) return;
-  if(!_lpFinishOpenPostActivity(_lpWorking)) return;
   _lpCapturePageFields();
   if(_lpWorking&&_lpEditScope!=='full') return _lpSaveScoped();
   const p=_lpDraft||_lpWorking, isNew=!!_lpDraft, versionDraft=p.status==='draft'&&!isNew, title=p.title.trim();
@@ -10540,14 +10531,9 @@ function lpViewProgramIssue(focus=true){
   const partOpened=item&&_lpCollapsedParts.delete(Number(item.part||1));
   if(stepChanged) _lpWiz.step='curr';
   if(stepChanged||partOpened||_lpTab!==tab){ _lpTab=tab; renderLearningPrograms(); }
-  const postIssue=sel.match(/^#lp-(?:design|level-detail)-post-(\d+)(.*)$/);
-  let target;
-  if(postIssue&&document.getElementById('lp-post-editor')){
-    lpDesignToggle('post',true);
-    lpOpenPostActivity(Number(postIssue[1]));
-    const field={'-minutes':'minutes','-due':'daysAfter','-criteria':'criteria'}[postIssue[2]];
-    target=document.querySelector(sel.startsWith('#lp-level-detail-')?sel:field?`#lp-post-editor [name="${field}"]`:'#lp-post-title');
-  } else target=document.querySelector(sel);
+  // v5.21: Post-Training activities are edited inline, so there is no drawer to open first.
+  if(/^#lp-design-post-/.test(sel)) lpDesignToggle('post',true);
+  const target=document.querySelector(sel);
   if(!target) return;
   const phase=target.closest('[data-lp-design-phase]')?.dataset.lpDesignPhase;
   if(phase) lpDesignToggle(phase,true);
