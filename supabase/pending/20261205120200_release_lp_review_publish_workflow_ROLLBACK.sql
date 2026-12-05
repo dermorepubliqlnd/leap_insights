@@ -1,0 +1,5 @@
+-- ROLLBACK for 20261205120200_release_lp_review_publish_workflow
+-- Restores the preview gate by re-running the original migration:
+--   supabase/migrations/20261119090000_lp_review_publish_workflow.sql
+-- That migration uses create-or-replace and drop-policy-if-exists throughout, so re-running it
+-- restores the gated behaviour exactly. Neither direction touches any data.

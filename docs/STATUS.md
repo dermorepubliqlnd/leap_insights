@@ -77,7 +77,7 @@ Nine decisions taken on 2026-12-03:
 | 5 | A reassessment after revision becomes the score of record; the original is retained and shown as a visible review chain |
 | 6 | Developmental evaluations are added as a purpose, visible but excluded from KPI scoring. Scope: observations of craft tied to a session or deliverable. Broader behavioural coaching stays in the separate coaching tool |
 | 7 | Approving a Learning Program and publishing it are **one act**, a single capability |
-| 8 | Self-approval blocked server-side for everyone including administrators, with an administrator override requiring a written reason, shown on the program record and in the audit log |
+| 8 | **Amended 2026-12-05 — softened, not retracted.** Self-approval stays **allowed**: the owner can approve their own submission. What is kept from the original decision is the **written reason**, which is required when a program is self-approved and shows on the program record and in the audit log. The server-side *block* is dropped. Rationale: the Director is the right approver for many programs; a hard block on a two-approver team adds ceremony without adding traceability, while the reason is what you want on record if a mandatory program ever went out without review. **Do not build the blocking version** |
 | 9 | Senior Lead teams are modelled as **formal reporting lines**, not a separate grouping concept |
 
 Approved direction: capability stays driven by assignment plus a small set of flags (expect twelve to fifteen across the application, not sixty). Permission templates are a **setup convenience only** — a button that sets a known group of flags — never a stored role consulted at runtime. Job titles must not appear in logic.
@@ -138,6 +138,7 @@ Add an entry here when something is released, decided, or discovered. Newest fir
 
 | Date | Change |
 | --- | --- |
+| 2026-12-05 | Decision 8 of 3 Dec (block self-approval server-side) **softened** by the owner: self-approval remains allowed, but a written reason is required and shown on the record. The block is not to be built |
 | 2026-12-05 | v5.21b: Training Design made editable outside the guided wizard. The wizard is Preview-only by construction, and v5.21 had removed the Evaluation Settings editor it replaced, so a release would have left the Live channel with no way to edit L2/L3/L4 at all. Verified on a published program with the wizard off |
 | 2026-12-05 | Confirmed Compliance is already hidden on Live (`Perms.canView` gates it to the preview channel, v5.19x). No release work needed to keep it off Live |
 | 2026-12-05 | v5.21 shipped to Preview after a navigation regression was found and fixed. Removing the Post-Training drawer left five live references to its state outside the deleted block; one of them, `_lpFinishOpenPostActivity`, is called by `lpWizGo` on every wizard step change, so a single ReferenceError made the whole application unresponsive. **Lesson for the next agent: when removing a feature, grep every identifier WITHOUT truncating the output — a `head -20` hid the remaining call sites** |

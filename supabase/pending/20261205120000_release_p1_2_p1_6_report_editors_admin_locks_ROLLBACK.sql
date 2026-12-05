@@ -1,0 +1,5 @@
+-- ROLLBACK for 20261205120000_release_p1_2_p1_6_report_editors_admin_locks
+-- Restores the preview gate by re-running the original migration:
+--   supabase/migrations/20261116090000_p1_2_p1_6_report_editors_admin_locks.sql
+-- That migration uses create-or-replace and drop-policy-if-exists throughout, so re-running it
+-- restores the gated behaviour exactly. Neither direction touches any data.
