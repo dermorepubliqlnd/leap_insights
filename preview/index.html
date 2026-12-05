@@ -1573,6 +1573,13 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
     .lp-design-activities td{vertical-align:top}
     .lp-design-activities .lp-ttopic{display:block;overflow-wrap:anywhere}
     .lp-design-during-evals{margin-top:16px}
+    .lp-obj-card .lp-design-body{padding-top:4px}
+    .lp-obj-label{display:block;font-size:12.5px;font-weight:700;color:var(--text2);margin-bottom:6px}
+    .lp-obj-tlo{margin:0;font-size:14px;line-height:1.6;color:var(--text)}
+    .lp-obj-list{margin:0;padding-left:22px;display:grid;gap:8px}
+    .lp-obj-list li{display:flex;align-items:center;gap:8px}
+    .lp-obj-list.lp-obj-read li{display:list-item;font-size:13.5px;line-height:1.6;color:var(--text)}
+    .lp-obj-list input{flex:1;min-width:0}
     .lp-rowmenu-wrap{position:relative;display:inline-block}
     .lp-rowmenu{display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:60;min-width:176px;background:var(--white);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--sh-lg);padding:4px}
     .lp-rowmenu-wrap.open .lp-rowmenu{display:block}
@@ -6565,6 +6572,82 @@ function _lpDesignDueValue(phase,r){
 /* v5.21b (2026-12-05): editable in ordinary edit mode as well as the guided wizard. Scope still
    decides what may change (a minor revision or a details-only edit must not rewrite the design),
    and inside the wizard it still only applies on the Training Design step. */
+
+/* ══════════════════════════════════════════════════════════════════════════════════════════════
+   v5.22 (2026-12-05, per Sandra): Learning Objectives on Training Design.
+
+   REFERENCE ONLY, deliberately. A Terminal Learning Objective and its Enabling Learning Objectives
+   say what the training is for -- "a snapshot of what this journey is all about" -- so a trainer or
+   a reviewer opening the program can see the intent before the activities. They are NOT linked to
+   evaluations yet; the owner's call, and it keeps this small.
+
+   Each objective still gets a stable `id` it never shows. Nothing reads it today. It exists so that
+   linking an evaluation to the objective it measures is a later addition rather than a rebuild --
+   the same reason evaluation items carry a seriesId.
+
+   Stored as a `training_objectives` entry in the program's existing `components` jsonb, beside the
+   phase plan. No migration.
+   ══════════════════════════════════════════════════════════════════════════════════════════════ */
+function _lpObjectives(p){
+  return (p?.components||[]).find(c=>c?.type==='training_objectives')||null;
+}
+function _lpEnsureObjectives(p){
+  let o=_lpObjectives(p);
+  if(!o){ o={type:'training_objectives',tlo:'',elos:[]}; p.components=[...(p.components||[]),o]; }
+  if(!Array.isArray(o.elos)) o.elos=[];
+  return o;
+}
+function _lpNewObjectiveId(){
+  try { return crypto.randomUUID(); } catch { return 'elo-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+}
+function _lpObjectivesHtml(p,editing){
+  const esc=Utils.esc, o=_lpObjectives(p), tlo=(o?.tlo||'').trim(), elos=(o?.elos||[]);
+  const filled=elos.filter(e=>(e.text||'').trim());
+  if(!editing&&!tlo&&!filled.length) return '';
+  const body=editing?`
+    <label class="lp-obj-label" for="lp-tlo">Terminal Learning Objective <span class="lp-muted">· what a learner can do by the end</span></label>
+    <textarea id="lp-tlo" class="form-control" rows="2" maxlength="600" placeholder="By the end of this training, participants will be able to…" oninput="lpObjectiveField('tlo',null,this.value)">${esc(o?.tlo||'')}</textarea>
+    <div class="lp-obj-label" style="margin-top:14px">Enabling Learning Objectives <span class="lp-muted">· the steps that get them there</span></div>
+    <ol class="lp-obj-list">${elos.map((e,i)=>`<li>
+      <input id="lp-elo-${i}" class="form-control" maxlength="400" value="${esc(e.text||'')}" aria-label="Enabling objective ${i+1}" placeholder="Participants will be able to…" oninput="lpObjectiveField('elo',${i},this.value)">
+      <button type="button" class="lp-icon-btn" aria-label="Remove objective ${i+1}" title="Remove" onclick="lpObjectiveRemove(${i})">${_lpIc(LP_IC.x)}</button>
+    </li>`).join('')}</ol>
+    <button type="button" class="lp-add-topic" onclick="lpObjectiveAdd()">+ Add Objective</button>`
+  :`
+    ${tlo?`<div class="lp-obj-label">Terminal Learning Objective</div><p class="lp-obj-tlo">${esc(tlo)}</p>`:''}
+    ${filled.length?`<div class="lp-obj-label" style="margin-top:12px">Enabling Learning Objectives</div>
+      <ol class="lp-obj-list lp-obj-read">${filled.map(e=>`<li>${esc(e.text)}</li>`).join('')}</ol>`:''}
+    ${!tlo&&!filled.length?'<p class="lp-muted lp-design-note">No objectives recorded.</p>':''}`;
+  return `<section class="card lp-card lp-design-card lp-obj-card" aria-labelledby="lp-obj-heading">
+    <div class="lp-card-hd lp-design-phase-hd">
+      <div class="lp-design-heading"><span class="lp-design-icon" aria-hidden="true">${_lpIc(LP_IC.checks,18)}</span>
+        <div><h3 id="lp-obj-heading" class="lp-card-t">Learning Objectives</h3>
+        <p class="lp-design-caption lp-muted">What this training is for. Shown to anyone opening the program.</p></div></div>
+    </div>
+    <div class="lp-design-body">${body}</div>
+  </section>`;
+}
+function lpObjectiveField(kind,i,value){
+  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
+  const o=_lpEnsureObjectives(p);
+  if(kind==='tlo'){ o.tlo=value; return; }
+  if(!o.elos[i]) return;
+  o.elos[i].text=value;                 // no re-render: typing must not lose the cursor
+}
+function lpObjectiveAdd(){
+  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
+  const o=_lpEnsureObjectives(p);
+  o.elos.push({id:_lpNewObjectiveId(),text:''});
+  renderLearningPrograms();
+  document.getElementById('lp-elo-'+(o.elos.length-1))?.focus();
+}
+function lpObjectiveRemove(i){
+  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
+  const o=_lpEnsureObjectives(p);
+  o.elos.splice(i,1);
+  renderLearningPrograms();
+}
+
 function _lpDesignGuard(p){
   return !!p&&_lpEditMode&&['full','smart'].includes(_lpEditScope)&&(!_lpWizOn(p)||_lpWiz.step==='curr');
 }
@@ -6897,6 +6980,8 @@ function _lpLoadAgendaPlanning(p){
     a.design={evaluation:evaluation||'',criteria:criteria||'',...(levelDetails?{levelDetails}:{})};
   });
 }
+/* v5.22: objectives live in the same `components` array as the phase plan, so every helper that
+   rebuilds components has to carry them through untouched. */
 function _lpAgendaPlanningComponents(p,agenda){
   const plan=_lpPhasePlan(p);
   const keys=_lpAgendaPlanningKeys(agenda), planning=_lpAgendaPlanning(p);
@@ -9283,7 +9368,7 @@ function _lpDetailHtml(p){
     <div class="lp-eval-summary"><div class="lp-eval-chips">${lvChip('L1',ec.l1,...LV.L1)}${lvChip('L2',ec.l2.enabled,...LV.L2)}${lvChip('L3',ec.l3.enabled,...LV.L3)}${lvChip('L4',ec.l4.enabled,...LV.L4)}</div>
       <span class="lp-tl2-cap">Hover an item for details</span>${tlHtml}</div>
   </div>`;
-  const design=()=>_lpDesignSummary(p,sltCur)+_lpDesignPhaseHtml(p,'pre',designEdit)+agenda+_lpDesignPhaseHtml(p,'post',designEdit);
+  const design=()=>_lpObjectivesHtml(p,designEdit)+_lpDesignSummary(p,sltCur)+_lpDesignPhaseHtml(p,'pre',designEdit)+agenda+_lpDesignPhaseHtml(p,'post',designEdit);
   let body;
   if(_lpTab==='impl') body=_lpImplementationsHtml(p);
   else if(_lpTab==='audit') body=_lpAuditHtml(p);
