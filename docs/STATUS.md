@@ -92,6 +92,7 @@ Approved direction: capability stays driven by assignment plus a small set of fl
 - **Align `is_in_my_downline` with dated `reporting_lines`** — do before adding hierarchy layers
 - **Scheduled database export** to the owner's OneDrive `Back Up` folder, daily at 02:00 Asia/Manila, 30 days retained. Not yet set up
 - **Learning Pathways** — approved direction for departmental curricula, onboarding journeys, and structured learning sequences. Implementation and navigation are deferred. See [Architecture](ARCHITECTURE.md#learning-management).
+- **Training Design Stage 2 — the Evaluation Matrix.** Model agreed 5 Dec: evaluations carry a free-text name mapped to a fixed dimension, which implies the Kirkpatrick level; checkpoints belong to the evaluation; the measure is family-level. Needs two migrations (an evaluation series ID, and stable IDs on agenda items) and has four open questions. Full spec: [Training Design Stage 2](TRAINING_DESIGN_STAGE2.md). **Do not ship the matrix UI before the series ID exists**
 
 ---
 
@@ -142,6 +143,7 @@ Add an entry here when something is released, decided, or discovered. Newest fir
 
 | Date | Change |
 | --- | --- |
+| 2026-12-05 | Training Design Stage 2 model agreed and written up: [Training Design Stage 2](TRAINING_DESIGN_STAGE2.md) |
 | 2026-12-05 | Three release migrations applied and verified: report editors and admin locks, audience levels and departments, review-and-publish workflow. The November rules are now enforced on Live |
 | 2026-12-05 | **Released to Live**: the November backlog plus the v5.21 Training Design workspace, as one file copy. Rollback: `git checkout 783bb86 -- index.html`. The three release migrations remain pending, so the new rules are not yet enforced |
 | 2026-12-05 | Decision 8 of 3 Dec (block self-approval server-side) **softened** by the owner: self-approval remains allowed, but a written reason is required and shown on the record. The block is not to be built |

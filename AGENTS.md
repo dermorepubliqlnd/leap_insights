@@ -238,6 +238,7 @@ Both Claude and OpenAI Codex may work on this repository.
 | Release and migration procedure | `docs/DEPLOYMENT.md` |
 | Code and UI/UX conventions | `docs/CONVENTIONS.md` |
 | Current status, backlog, open decisions | `docs/STATUS.md` |
+| Training Design Stage 2 — the agreed evaluation model | `docs/TRAINING_DESIGN_STAGE2.md` |
 | Supabase specifics | `supabase/README.md` |
 | Long-form project history, detailed business rules, assessments | Owner's project folder (not in this repository) |
 

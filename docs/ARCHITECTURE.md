@@ -95,6 +95,8 @@ A row with no Kirkpatrick level is an ordinary activity and stays in `components
 
 Breaks are counted in the scheduled session duration and excluded from **net learning time**.
 
+Stage 2 replaces "set a level on a row" with an evaluation layer that owns what is measured and when, leaving these tables as the sequencing surface. See [Training Design Stage 2](TRAINING_DESIGN_STAGE2.md).
+
 > **Known limitation.** `agenda` items are `{topic, duration, part}` objects with **no identifier**. A module can only be addressed by its position in the array, so nothing can safely reference one. Adding stable IDs is an approved recommendation — see `docs/STATUS.md`.
 
 ### Training Sessions
