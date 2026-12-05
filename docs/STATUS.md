@@ -1,6 +1,6 @@
 # Development Status — LEAP Insights
 
-**Last updated: 2026-12-05.** Update this file whenever something moves between sections.
+**Last updated: 2026-12-05.** Handing over to another agent? Read [Handover](HANDOVER.md) first. Update this file whenever something moves between sections.
 
 Four categories, and the distinction matters:
 
