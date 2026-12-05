@@ -17,7 +17,11 @@
 -- RISK:  This trigger runs on every session created from a Learning Program. A fault here stops
 --        sessions being created at all. Dry-run in a rolled-back transaction before applying.
 --
--- Date:  2026-12-05 - Approved by: Sandra Barlao - PENDING. **NOT YET APPLIED.**
+-- Date:  2026-12-05 - Approved by: Sandra Barlao ("so do the ID of cross")
+--        APPLIED 2026-12-05 after a dry run in a rolled-back transaction: the function compiled
+--        and all 18 L3 items across the catalog rebuilt with a seriesId.
+--        NOT YET PROVEN END TO END: no session has been created from a program since. The first
+--        one created will exercise this path. Check its l3_followups carry a seriesId.
 -- Rollback: supabase/rollback/20261206100000_session_eval_series_ids_ROLLBACK.sql
 
 begin;

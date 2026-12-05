@@ -197,17 +197,40 @@ never placed.
 
 | # | Question | Why it blocks |
 | --- | --- | --- |
-| 1 | **May Stage 2 extend session inheritance** to carry the evaluation series onto the session? | A checkpoint that never reaches a session produces no result, and no result means no comparative reporting. Recommended: yes, scoped to carrying the series only. Completion rules and compliance stay closed |
+| ~~1~~ | ~~May Stage 2 extend session inheritance?~~ **Answered yes, 5 Dec, and done** (`20261206100000_session_eval_series_ids`). Identity only. Completion rules and compliance remain closed |
 | 2 | The owner's edits to the **canonical dimension list** | Seeded from the table in §3; production, warehouse, quality and support training may need additions |
 | 3 | Does a checkpoint carry **its own evaluator**, or inherit the evaluation's? | Affects the shape of the checkpoint record |
 | 4 | What happens to an **in-flight session** when its program's evaluation plan changes? | Touches the snapshot contract. Related to the known gap that `components` is absent from `program_info_snapshot` |
 
 ---
 
+## 10a. The session lifecycle the owner described (5 Dec)
+
+Captured from the owner directly; this is the target shape, not yet built.
+
+- **Per learner first.** Pre-test, post-test and retention are already scored per participant and
+  are where the value is. Level 3 is currently one rating for the whole session — making behaviour
+  per-learner is wanted but is a later problem.
+- **Checkpoints appear on the Training Calendar**, not as notifications. Trainers see what is due
+  and follow through. There is no notification system and none is wanted here.
+- **Results are entered back on the session**, by returning to it when a checkpoint falls due.
+- **Two independent completion tracks.** "Delivery Complete" should mean the session was conducted;
+  the batch's *journey* can still be open. The owner's words: "implementation done, evaluation not
+  done yet." Today's `_tdSessionFullyClosed` already encodes this, but the interface does not say
+  so — the distinction between Delivery Complete and Fully Closed is invisible.
+- **A post-training page per batch**, listing each learner, whether they are still active, their
+  checkpoint results, and an end date for the journey. This is where a leaver is tagged so one
+  departure cannot hold a session open for ever.
+
+> **Watch:** if any KPI counts fully-closed sessions, a session deliberately left open for a
+> 90-day checkpoint will not count in the quarter it was delivered. Delivery metrics should count
+> delivery; evaluation should be tracked separately. Not yet checked.
+
 ## 11. Order of work
 
 1. ~~**Series ID migration**~~ — **done 2026-12-05.**
-2. **Evaluation layer** — dimension, method, checkpoints, written into the existing stores.
+2. ~~**Session inheritance of the series**~~ — **done 2026-12-05.**
+3. **Evaluation layer** — dimension, method, checkpoints, written into the existing stores.
 3. **Objectives** — capture TLO/ELO; let an evaluation point at one.
 4. **Agenda stable IDs**, then pull-into-phase and the publish-time coverage check.
 5. **Comparative reporting** — the gain-and-retention view. The payoff.

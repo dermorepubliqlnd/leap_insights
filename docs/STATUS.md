@@ -143,6 +143,7 @@ Add an entry here when something is released, decided, or discovered. Newest fir
 
 | Date | Change |
 | --- | --- |
+| 2026-12-05 | **Session inheritance extended** to carry `seriesId` onto a session's L3 and L4 working records. Identity only — no completion, compliance or enforcement change. Not yet proven end to end: the next session created from a program is the test |
 | 2026-12-05 | **Evaluation series IDs applied.** Every evaluation item now carries a stable `seriesId` that survives revisions and new versions. 26 items backfilled, 0 duplicates. Stage 2's load-bearing prerequisite is done |
 | 2026-12-05 | Training Design Stage 2 model agreed and written up: [Training Design Stage 2](TRAINING_DESIGN_STAGE2.md) |
 | 2026-12-05 | Three release migrations applied and verified: report editors and admin locks, audience levels and departments, review-and-publish workflow. The November rules are now enforced on Live |
