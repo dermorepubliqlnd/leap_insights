@@ -6364,7 +6364,7 @@ function _lpRefreshDesignLevelDetails(phase,i,item){
 }
 function lpDesignLevelField(phase,i,field,value,focusId){
   const p=_lpWorking;
-  if(!p||_lpEditScope!=='full'||!_lpWizOn(p)||_lpWiz.step!=='curr') return;
+  if(!_lpDesignGuard(p)) return;
   const agenda=phase==='during'?p.agenda?.[i]:null;
   const item=agenda?.design||_lpPhasePlan(p)?.[phase]?.[i];
   if(!item) return;
@@ -6562,7 +6562,12 @@ function _lpDesignDueValue(phase,r){
   return v==null?'':String(v);
 }
 
-function _lpDesignGuard(p){ return !!p&&_lpEditScope==='full'&&_lpWizOn(p)&&_lpWiz.step==='curr'; }
+/* v5.21b (2026-12-05): editable in ordinary edit mode as well as the guided wizard. Scope still
+   decides what may change (a minor revision or a details-only edit must not rewrite the design),
+   and inside the wizard it still only applies on the Training Design step. */
+function _lpDesignGuard(p){
+  return !!p&&_lpEditMode&&['full','smart'].includes(_lpEditScope)&&(!_lpWizOn(p)||_lpWiz.step==='curr');
+}
 function _lpEnsurePhasePlan(p){
   let plan=_lpPhasePlan(p);
   if(!plan){ plan={type:'training_design_phases',preEnabled:false,pre:[],post:[]}; p.components=[...(p.components||[]),plan]; }
@@ -6818,7 +6823,7 @@ function lpDesignRowMove(phase,src,i,to){
 }
 function lpDesignActivity(phase,index,action,value){
   const p=_lpWorking;
-  if(!p||_lpEditScope!=='full'||!_lpWizOn(p)||_lpWiz.step!=='curr'||!Object.hasOwn(LP_DESIGN_PHASES,phase)) return;
+  if(!_lpDesignGuard(p)||!Object.hasOwn(LP_DESIGN_PHASES,phase)) return;
   let plan=_lpPhasePlan(p);
   if(!plan){
     plan={type:'training_design_phases',preEnabled:false,pre:[],post:[]};
@@ -8511,7 +8516,7 @@ function _lpAgendaLevelIssue(p,planning=_lpAgendaPlanning(p)){
 }
 function lpEditAgendaPlanning(i,field,value){
   const p=_lpWorking, item=p?.agenda?.[i];
-  if(!item||_lpEditScope!=='full'||!_lpWizOn(p)||_lpWiz.step!=='curr') return;
+  if(!item||!_lpDesignGuard(p)) return;
   const options=field==='evaluation'?LP_DESIGN_EVALS:field==='criteria'?LP_DESIGN_CRITERIA:null;
   if(!options||(value&&!Object.hasOwn(options,value))) return;
   item.design={...item.design,[field]:value};
@@ -8564,7 +8569,7 @@ function lpToggleDesignMethods(button){
 function lpPhaseTrainingMethod(phase,i,id,on=true){
   if(!Object.hasOwn(LP_DESIGN_PHASES,phase)) return;
   const p=_lpWorking, plan=_lpPhasePlan(p), item=plan?.[phase]?.[i];
-  if(!item||(phase==='pre'&&!plan.preEnabled)||_lpEditScope!=='full'||!_lpWizOn(p)||_lpWiz.step!=='curr') return;
+  if(!item||(phase==='pre'&&!plan.preEnabled)||!_lpDesignGuard(p)) return;
   if(!id) return;
   const cur=new Set(item.methods||[]);
   if(on) cur.add(id); else cur.delete(id);
@@ -9189,8 +9194,8 @@ function _lpDetailHtml(p){
   const totalAgendaMinutes=ag.reduce((sum,a)=>sum+(_lpMinutes(a.duration)||0),0);
   const totalTopicCount=ag.length;
   const partTotals=Array.from({length:partCount},(_,i)=>ag.filter(a=>Number(a.part||1)===i+1).reduce((sum,a)=>sum+(_lpMinutes(a.duration)||0),0));
-  const phasedDesign=wiz||!!_lpPhasePlan(p);
-  const designEdit=wiz&&edFull;
+  const phasedDesign=true;                                  // v5.21b: the workspace is the design surface everywhere
+  const designEdit=edFull&&(!wiz||_lpWiz.step==='curr');
   const agendaPlanning=phasedDesign?_lpAgendaPlanning(p):[];
   const tin=(i,field,val,ph,type='text',extra='')=>`<input class="form-control lp-tin" type="${type}" value="${esc(val??'')}" placeholder="${ph}" ${extra} oninput="lpEditAgendaItem(${i},'${field}',this.value)">`;
   const dash='<span class="lp-muted">—</span>';
@@ -9278,7 +9283,7 @@ function _lpDetailHtml(p){
     <div class="lp-eval-summary"><div class="lp-eval-chips">${lvChip('L1',ec.l1,...LV.L1)}${lvChip('L2',ec.l2.enabled,...LV.L2)}${lvChip('L3',ec.l3.enabled,...LV.L3)}${lvChip('L4',ec.l4.enabled,...LV.L4)}</div>
       <span class="lp-tl2-cap">Hover an item for details</span>${tlHtml}</div>
   </div>`;
-  const design=()=>_lpDesignSummary(p,sltCur)+_lpDesignPhaseHtml(p,'pre',wiz&&edFull)+agenda+_lpDesignPhaseHtml(p,'post',wiz&&edFull);
+  const design=()=>_lpDesignSummary(p,sltCur)+_lpDesignPhaseHtml(p,'pre',designEdit)+agenda+_lpDesignPhaseHtml(p,'post',designEdit);
   let body;
   if(_lpTab==='impl') body=_lpImplementationsHtml(p);
   else if(_lpTab==='audit') body=_lpAuditHtml(p);
