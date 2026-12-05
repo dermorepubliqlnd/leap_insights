@@ -73,6 +73,28 @@ Program content lives in JSON columns: `components`, `agenda`, `delivery_parts`,
 
 Preview uses a `training_design_phases` entry in `components` for Pre- and Post-Training activities and agenda activity planning fields on a program version. The existing `agenda` drives session scheduling, including breaks, and the existing evaluation configuration drives assessment requirements.
 
+#### Training Design as one workspace (v5.21, 2026-12-05)
+
+Evaluation Settings is retired **as a screen**. Its items are now rows inside the three Training Design phase tables, beside ordinary activities. **Storage is unchanged**: L2 items stay in `assessments`, L3 and L4 stay in `evaluation_config`, and the session-creation trigger reads those two and nothing else, so session inheritance is untouched and no migration was involved. The merged view adds only a `phase` key, plus planning-only `title`, `minutes` and `required` keys.
+
+The phase a row sits in carries meaning, and maps onto flags that already existed:
+
+| Row | Phase | Stored as |
+| --- | --- | --- |
+| L2 | Pre-Training | pre-test — `pre=true, post=false` |
+| L2 | During Session | post-test — `post=true` |
+| L2 | Post-Training | retention test — `post=true, retention=true, retentionDays=Due` |
+| L3 | Pre-Training / During Session | baseline — `timing='baseline'` |
+| L3 | Post-Training | follow-through — `daysAfter=Due` |
+| L4 | any | result measure — `daysAfter=Due` |
+| L1 | Post-Training | the post-training survey — toggles `evaluation_config.l1` |
+
+A row with no Kirkpatrick level is an ordinary activity and stays in `components`. Setting a level converts it into the matching evaluation item; removing the row removes it from its store and clears the level's `enabled` flag when it was the last one.
+
+**L1 targets stay in their own card, renamed Program Targets.** They are held per program *family* in `l1_targets`, not per version, and feed the KPIs.
+
+Breaks are counted in the scheduled session duration and excluded from **net learning time**.
+
 > **Known limitation.** `agenda` items are `{topic, duration, part}` objects with **no identifier**. A module can only be addressed by its position in the array, so nothing can safely reference one. Adding stable IDs is an approved recommendation — see `docs/STATUS.md`.
 
 ### Training Sessions

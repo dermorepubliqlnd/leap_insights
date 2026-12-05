@@ -48,6 +48,7 @@ The owner maintains a formal UI/UX standard. What follows is the part that binds
 - **Buttons are rectangular**, roughly 6px corners. Never pills.
 - **No emojis anywhere in the interface.** Line SVG icons, `currentColor`, ~1.8 stroke, the same icon for the same meaning throughout.
 - **Icon carries identity, colour carries state.** On a progress stepper the icon says which step; the colour says whether it is done, current, upcoming or blocked.
+- **Kirkpatrick levels use their own tones** (v5.21, per the owner): L1 green, L2 blue, L3 purple, L4 yellow, taken from the existing `--green` / `--sky` / `--purple` / `--amber` token pairs. These overlap the status palette by hue, so a level badge always carries its text label (`L2 · Learning`) and never shares a cell with a status tag.
 - **Six-tone status palette:** green done, amber waiting, red blocked, blue in progress, purple specialized, gray not started. Small rounded rectangles, light tint, darker text. No saturated fills, no pills.
 - **Colour is never the only indicator.** Pair it with an icon or a word.
 - **Use the existing CSS custom properties** (`--pri`, `--border`, `--text3`, `--blue-lt`, and the rest). Do not introduce parallel colour or spacing values; measure the tokens that exist rather than inventing new ones.
