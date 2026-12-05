@@ -1561,16 +1561,24 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
     .lp-design-activities{width:100%;min-width:670px;table-layout:fixed;border-collapse:collapse}
     .lp-design-activities--methods{min-width:850px}
     .lp-design-activities--due{min-width:1000px}
-    /* v5.21: one workspace -- the three phase tables share a column order and these controls. */
-    .lp-design-activities--methods{min-width:1040px}
-    .lp-design-addbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
-    .lp-design-addeval{width:auto;min-width:188px;font-size:12.5px;padding:6px 8px}
-    .lp-design-move{width:100%;min-width:76px;font-size:11.5px;padding:3px 4px;margin-bottom:4px}
-    .lp-design-unit{margin-left:4px;max-width:72px}
+    /* v5.21: one workspace -- the three phase tables share a column order and these controls.
+       v5.21a: widths tightened so an ordinary screen shows every column without scrolling. */
+    .lp-design-tbl--pre,.lp-design-tbl--during{min-width:880px}
+    .lp-design-tbl--post{min-width:1060px}
+    .lp-design-addbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+    .lp-design-unit{margin-left:4px;max-width:66px}
     .lp-design-other{margin-top:4px}
+    .lp-design-level{white-space:nowrap}
     .lp-req-yes{display:inline-block;padding:1px 7px;border-radius:var(--r-sm);background:var(--sky-lt);color:var(--sky);font-size:11.5px;font-weight:600}
     .lp-design-activities td{vertical-align:top}
+    .lp-design-activities .lp-ttopic{display:block;overflow-wrap:anywhere}
     .lp-design-during-evals{margin-top:16px}
+    .lp-rowmenu-wrap{position:relative;display:inline-block}
+    .lp-rowmenu{display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:60;min-width:176px;background:var(--white);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--sh-lg);padding:4px}
+    .lp-rowmenu-wrap.open .lp-rowmenu{display:block}
+    .lp-rowmenu button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 10px;font-size:12.5px;color:var(--text);border-radius:var(--r-sm);cursor:pointer}
+    .lp-rowmenu button:hover{background:var(--bg)}
+    .lp-rowmenu-danger{color:var(--red)}
     .lp-design-activities .lp-min-wrap{width:auto}
     .lp-design-activities .lp-drag{display:inline;margin-right:3px}
     .lp-design-activities th,.lp-design-activities td{padding:8px;vertical-align:middle;text-align:left;border-bottom:1px solid var(--border-lt)}
@@ -6393,15 +6401,15 @@ function _lpDesignOptions(options,selected,prompt='None'){
    a pre-training test is L2, a pre-training self-assessment is L3 baseline, and only the level
    tells them apart. Level is OPTIONAL: an ordinary discussion leaves it blank. */
 const LP_DESIGN_COLS={
-  pre:[['n','#','46px'],['title','Activity',''],['level','Level','108px'],['method','Method','19%'],['measure','Measure','120px'],['due','Days Before','132px'],['req','Required','84px'],['minutes','Duration','104px']],
-  during:[['n','#','46px'],['title','Agenda',''],['level','Level','108px'],['method','Method','19%'],['measure','Measure','120px'],['req','Required','84px'],['minutes','Duration','104px']],
-  post:[['n','#','46px'],['title','Activity',''],['level','Level','108px'],['method','Method','19%'],['evaluator','Evaluator','150px'],['measure','Measure','120px'],['due','Due','132px'],['req','Required','84px'],['minutes','Duration','104px']]
+  pre:[['n','#','44px'],['title','Activity','26%'],['level','Level','136px'],['method','Method','18%'],['measure','Measure','116px'],['due','Days Before','128px'],['req','Required','88px'],['minutes','Duration','104px']],
+  during:[['n','#','44px'],['title','Agenda','30%'],['level','Level','136px'],['method','Method','18%'],['measure','Measure','116px'],['req','Required','88px'],['minutes','Duration','104px']],
+  post:[['n','#','44px'],['title','Activity','21%'],['level','Level','136px'],['method','Method','16%'],['evaluator','Evaluator','148px'],['measure','Measure','116px'],['due','Due','128px'],['req','Required','88px'],['minutes','Duration','104px']]
 };
 function _lpDesignColumns(phase,editing,slt){
   const cols=LP_DESIGN_COLS[phase]||LP_DESIGN_COLS.during;
   const use=cols.filter(([key])=>!(slt&&key==='method'));
   return `<colgroup>${use.map(([,,w])=>`<col${w?` style="width:${w}"`:''}>`).join('')}${editing?'<col style="width:46px">':''}</colgroup>
-    <thead><tr>${use.map(([key,label])=>`<th scope="col"${key==='req'||key==='n'?' style="text-align:center"':''}>${label}</th>`).join('')}${editing?'<th scope="col" aria-label="Actions"></th>':''}</tr></thead>`;
+    <thead><tr>${use.map(([key,label])=>`<th scope="col"${key==='req'||key==='n'?' style="text-align:center"':''}${key==='req'?' title="Marks the activity as required for the learner. A planning note for now — it does not block anything yet."':''}${key==='measure'?' title="Passing percentage for an L2 row, the target for an L4 row, otherwise simply complete when done."':''}>${label}</th>`).join('')}${editing?'<th scope="col" aria-label="Actions"></th>':''}</tr></thead>`;
 }
 function _lpDesignColCount(phase,editing,slt){
   return (LP_DESIGN_COLS[phase]||LP_DESIGN_COLS.during).filter(([k])=>!(slt&&k==='method')).length+(editing?1:0);
@@ -6544,11 +6552,14 @@ function _lpDesignEvalMethod(r){
   if(r.src==='l3') return r.item.method||'';
   return '';
 }
-function _lpDesignDueValue(r){
-  if(r.src==='act') return String(r.item.daysBefore??r.item.daysAfter??'');
-  if(r.src==='l2') return String(r.item.retentionDays??'');
-  if(r.src==='l3'||r.src==='l4') return String(r.item.daysAfter??'');
-  return '';
+function _lpDesignDueField(phase,src){
+  if(phase==='pre') return 'daysBefore';
+  if(src==='l2') return 'retentionDays';
+  return 'daysAfter';
+}
+function _lpDesignDueValue(phase,r){
+  const v=r.item[_lpDesignDueField(phase,r.src)];
+  return v==null?'':String(v);
 }
 
 function _lpDesignGuard(p){ return !!p&&_lpEditScope==='full'&&_lpWizOn(p)&&_lpWiz.step==='curr'; }
@@ -6561,12 +6572,11 @@ function _lpEnsurePhasePlan(p){
 }
 const LP_DESIGN_DUE_CHOICES={pre:['7','5','3','2','1','0'],post:['30','60','90','120','150','180']};
 function _lpDesignDueCell(phase,r,i,editing){
-  const esc=Utils.esc, value=_lpDesignDueValue(r);
+  const esc=Utils.esc, value=_lpDesignDueValue(phase,r);
   const dir=phase==='pre'?'before':'after';
   if(r.src==='l1') return '<span class="lp-muted">End of training</span>';
-  if(phase==='pre'&&r.src!=='act') return '<span class="lp-muted">Start</span>';
   if(!editing) return esc(_lpDesignDueLabel(value,dir));
-  const field=r.src==='act'?(phase==='pre'?'daysBefore':'daysAfter'):r.src==='l2'?'retentionDays':'daysAfter';
+  const field=_lpDesignDueField(phase,r.src);
   const choices=value&&!LP_DESIGN_DUE_CHOICES[phase].includes(value)?[value,...LP_DESIGN_DUE_CHOICES[phase]]:LP_DESIGN_DUE_CHOICES[phase];
   return `<select class="form-control" aria-label="${phase==='pre'?'Days before training':'Due'}, row ${i+1}" onchange="lpDesignRowField('${phase}','${r.src}',${r.i},'${field}',this.value)"><option value="">None</option>${choices.map(d=>`<option value="${esc(d)}"${d===value?' selected':''}>${esc(_lpDesignDueLabel(d,dir))}</option>`).join('')}</select>`;
 }
@@ -6596,11 +6606,20 @@ function _lpDesignMethodCell(phase,r,i,editing,slt){
   if(!editing) return value?esc(value):'<span class="lp-muted">Not set</span>';
   return `<select class="form-control" aria-label="Evaluation method, row ${i+1}" onchange="lpDesignRowMethod('${phase}','${r.src}',${r.i},this.value)"><option value="">&mdash; Select &mdash;</option>${evalOpts.map(o=>`<option${!other&&o===value?' selected':''}>${esc(o)}</option>`).join('')}<option value="__other__"${other?' selected':''}>Other (specify)</option></select>${other?`<input class="form-control lp-design-other" type="text" maxlength="120" value="${esc(value)}" placeholder="Specify method" oninput="lpDesignRowField('${phase}','${r.src}',${r.i},'${field}',this.value)">`:''}`;
 }
+/* v5.21a (2026-12-05, per Sandra): the level is editable on every row, not just plain activities.
+   Changing it moves the row between its stores -- plain activity <-> assessment <-> L3 <-> L4 --
+   carrying the name, duration, methods, timing and Required flag across. L1 is the post-training
+   reaction survey everywhere downstream in LEAP, so it is offered in Post-Training only; choosing
+   it elsewhere is refused with a message rather than silently dropping the row. */
+function _lpDesignLevelChoices(phase,current){
+  const opts={...LP_DESIGN_EVALS};
+  if(phase!=='post'&&current!=='l1') delete opts.l1;
+  return opts;
+}
 function _lpDesignLevelCell(phase,r,i,editing){
   const level=_lpDesignRowLevel(r);
-  if(r.src!=='act') return _lpDesignLevelBadge(level);
   if(!editing) return _lpDesignLevelBadge(level)||'<span class="lp-muted">&mdash;</span>';
-  return `<select class="form-control" aria-label="Kirkpatrick level, row ${i+1}" title="Leave blank for an ordinary activity" style="${_lpDesignLevelColor(level)}" onchange="lpDesignRowLevelChange('${phase}',${r.i},this.value)">${_lpDesignOptions(LP_DESIGN_EVALS,level,'None')}</select>`;
+  return `<select class="form-control" aria-label="Kirkpatrick level, row ${i+1}" title="Leave blank for an ordinary activity such as a discussion" style="${_lpDesignLevelColor(level)}" onchange="lpDesignRowLevelChange('${phase}','${r.src}',${r.i},this.value)">${_lpDesignOptions(_lpDesignLevelChoices(phase,level),level,'None')}</select>`;
 }
 function _lpDesignEvaluatorCell(phase,r,i,editing){
   const esc=Utils.esc;
@@ -6619,22 +6638,25 @@ function _lpDesignRowHtml(p,phase,r,i,editing,slt){
       case 'evaluator': return `<td>${_lpDesignEvaluatorCell(phase,r,i,editing)}</td>`;
       case 'measure': return `<td>${_lpDesignMeasureCell(phase,r,i,editing)}</td>`;
       case 'due': return `<td>${_lpDesignDueCell(phase,r,i,editing)}</td>`;
-      case 'req': return `<td style="text-align:center">${editing?`<input type="checkbox" aria-label="Required, row ${i+1}" ${r.item.required?'checked':''} onchange="lpDesignRowField('${phase}','${r.src}',${r.i},'required',this.checked)">`:(r.item.required?'<span class="lp-req-yes" title="Required">Yes</span>':'<span class="lp-muted">&mdash;</span>')}</td>`;
+      case 'req': return `<td style="text-align:center">${editing?`<input type="checkbox" aria-label="Required, row ${i+1}" title="Required for the learner. A planning note for now — it does not block anything yet." ${r.item.required?'checked':''} onchange="lpDesignRowField('${phase}','${r.src}',${r.i},'required',this.checked)">`:(r.item.required?'<span class="lp-req-yes" title="Required">Yes</span>':'<span class="lp-muted">&mdash;</span>')}</td>`;
       case 'minutes': return `<td>${editing?`<div class="lp-min-wrap"><input class="form-control" type="number" min="1" max="599999" step="1" aria-label="Duration in minutes, row ${i+1}" value="${esc(r.item.minutes??'')}" oninput="lpDesignRowField('${phase}','${r.src}',${r.i},'minutes',this.value)"><span>min</span></div>`:_lpDurationText(r.item.minutes)}</td>`;
       default: return '<td></td>';
     }
   };
   const moves=LP_DESIGN_PHASE_ORDER.filter(x=>x!==phase&&!(r.src==='act'&&x==='during'));
-  const actions=editing?`<td class="lp-tact">${fixed?'':`<select class="form-control lp-design-move" aria-label="Move row ${i+1} to another phase" title="Move to another phase" onchange="lpDesignRowMove('${phase}','${r.src}',${r.i},this.value)"><option value="">Move…</option>${moves.map(x=>`<option value="${x}">${LP_DESIGN_PHASE_LABELS[x]}</option>`).join('')}</select>`}<button type="button" class="lp-icon-btn" title="Remove row" aria-label="Remove row ${i+1}" onclick="lpDesignRowRemove('${phase}','${r.src}',${r.i})">${_lpIc(LP_IC.x)}</button></td>`:'';
+  const actions=editing?`<td class="lp-tact"><div class="lp-rowmenu-wrap" onclick="event.stopPropagation()">
+    <button type="button" class="lp-icon-btn" aria-haspopup="true" aria-label="Actions for row ${i+1}" title="Row actions" onclick="lpDesignRowMenu(this)">&#8942;</button>
+    <div class="lp-rowmenu">${fixed?'':moves.map(x=>`<button type="button" onclick="lpDesignRowMove('${phase}','${r.src}',${r.i},'${x}')">Move to ${LP_DESIGN_PHASE_LABELS[x]}</button>`).join('')}
+      <button type="button" class="lp-rowmenu-danger" onclick="lpDesignRowRemove('${phase}','${r.src}',${r.i})">Remove row</button></div>
+  </div></td>`:'';
   return `<tr>${cols.filter(([k])=>!(slt&&k==='method')).map(([k])=>cell(k)).join('')}${actions}</tr>`;
 }
 const LP_DESIGN_PHASE_LABELS={pre:'Pre-Training',during:'During Session',post:'Post-Training'};
 function _lpDesignAddBar(phase,editing){
-  if(!editing) return '';
-  const levels=Object.entries(LP_DESIGN_EVALS).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
+  if(!editing||phase==='during') return '';
   return `<div class="lp-design-addbar">
-    ${phase==='during'?'':`<button type="button" class="lp-add-topic" id="lp-design-add-${phase}" onclick="lpDesignAddActivity('${phase}')">+ Add Activity</button>`}
-    <select class="form-control lp-design-addeval" aria-label="Add an evaluation to ${LP_DESIGN_PHASE_LABELS[phase]}" onchange="lpDesignAddEval('${phase}',this.value);this.value='';"><option value="">+ Add Evaluation…</option>${levels}</select>
+    <button type="button" class="lp-add-topic" id="lp-design-add-${phase}" onclick="lpDesignAddActivity('${phase}')">+ Add Row</button>
+    <span class="lp-muted" style="font-size:11.5px">Set the Level on the row to make it an evaluation.</span>
   </div>`;
 }
 /* v5.21 (2026-12-05, per Sandra): the agenda IS the During Session activity list, and it keeps its
@@ -6647,7 +6669,7 @@ function _lpDesignDuringEvalsHtml(p,editing,slt){
   const body=rows.map((r,i)=>_lpDesignRowHtml(p,'during',r,i,editing,slt)).join('');
   return `<section class="lp-part lp-design-during-evals" aria-label="Evaluations during the session">
     <div class="lp-part-hd"><div class="lp-part-title"><b>Evaluations during the session</b><small>${rows.length} item${rows.length===1?'':'s'}</small></div></div>
-    <div class="lp-part-body"><div class="lp-tbl-scroll"><table class="lp-design-activities lp-design-activities--methods">
+    <div class="lp-part-body"><div class="lp-tbl-scroll"><table class="lp-design-activities lp-design-tbl--during">
       ${_lpDesignColumns('during',editing,slt)}
       <tbody>${body||`<tr><td colspan="${_lpDesignColCount('during',editing,slt)}" class="lp-muted" style="text-align:center;padding:16px">No evaluation is planned inside the session.</td></tr>`}</tbody></table></div>
       ${editing?_lpDesignAddBar('during',editing):''}</div>
@@ -6661,7 +6683,7 @@ function _lpDesignPhaseHtml(p,phase,editing){
   const esc=Utils.esc;
   const body=rows.map((r,i)=>_lpDesignRowHtml(p,phase,r,i,editing,slt)).join('');
   const collapsed=_lpDesignCollapsed.has(_lpDesignPhaseKey(p,phase));
-  const table=`<div class="lp-tbl-scroll"><table class="lp-design-activities lp-design-activities--methods" aria-labelledby="lp-design-heading-${phase}">
+  const table=`<div class="lp-tbl-scroll"><table class="lp-design-activities lp-design-tbl--${phase}" aria-labelledby="lp-design-heading-${phase}">
     ${_lpDesignColumns(phase,editing,slt)}
     <tbody>${body||`<tr><td colspan="${_lpDesignColCount(phase,editing,slt)}" class="lp-muted" style="text-align:center;padding:16px">Nothing planned for ${esc(title)} yet.</td></tr>`}</tbody></table></div>`;
   return `<section id="lp-design-${phase}" class="card lp-card lp-design-card" data-lp-design-phase="${phase}" aria-labelledby="lp-design-heading-${phase}">
@@ -6695,28 +6717,63 @@ function lpDesignRowMethod(phase,src,i,value){
   if(src==='l2'&&LP_L2_RATING_TYPES.includes(String(value).trim())) _lpDesignWrite(p,src,i,{passingScore:null});
   renderLearningPrograms();
 }
-function lpDesignRowLevelChange(phase,i,level){
-  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
-  const plan=_lpEnsurePhasePlan(p), row=plan[phase]?.[i];
-  if(!row) return;
-  if(!level) return;                      // already an ordinary activity
-  plan[phase].splice(i,1);
-  const title=String(row.title||'').trim(), minutes=row.minutes??'', required=!!row.required;
-  const ec=_lpEvalConfig(p);
-  if(level==='l1'){ ec.l1=true; p.evaluationConfig=ec; }
-  else if(level==='l2'){
-    const as=(p.assessments||[]).map(x=>({...x}));
-    as.push(_lpDesignApplyPhase('l2',{name:title,type:'',pre:false,post:true,passingScore:null,minutes,required},phase));
-    p.assessments=as; ec.l2.enabled=true; p.evaluationConfig=ec;
-  }else{
-    const item=level==='l3'?{method:'',responsible:'',daysAfter:'',notes:'',title,minutes,required}
-                           :{measure:title,baseline:'',target:'',unit:'',daysAfter:'',title,minutes,required};
-    ec[level].items.push(_lpDesignApplyPhase(level,item,phase));
-    ec[level].enabled=true; p.evaluationConfig=ec;
-    if(level==='l3') p.l3Required=true;
+/* Takes a row out of whichever store holds it and returns a neutral payload, so the row can be
+   put back as a different kind without losing what the designer already typed. */
+function _lpDesignTakeRow(p,phase,src,i){
+  const pack=(title,minutes,required,methods,daysBefore,daysAfter)=>({title:title||'',minutes:minutes??'',required:!!required,methods:methods||[],daysBefore:daysBefore??'',daysAfter:daysAfter??''});
+  if(src==='act'){
+    const plan=_lpEnsurePhasePlan(p), row=plan[phase]?.[i];
+    if(!row) return null;
+    plan[phase].splice(i,1);
+    return pack(row.title,row.minutes,row.required,row.methods,row.daysBefore,row.daysAfter);
   }
+  if(src==='l1'){ const ec=_lpEvalConfig(p); ec.l1=false; p.evaluationConfig=ec; return pack('Post-Training Survey'); }
+  if(src==='l2'){
+    const as=(p.assessments||[]).map(x=>({...x})), it=as[i];
+    if(!it) return null;
+    as.splice(i,1); p.assessments=as;
+    const ec=_lpEvalConfig(p); ec.l2.enabled=as.length>0; p.evaluationConfig=ec;
+    return pack(it.name,it.minutes,it.required,it.methods,it.daysBefore,it.retentionDays);
+  }
+  const ec=_lpEvalConfig(p), it=ec[src]?.items?.[i];
+  if(!it) return null;
+  ec[src].items.splice(i,1); ec[src].enabled=ec[src].items.length>0; p.evaluationConfig=ec;
+  if(src==='l3') p.l3Required=ec.l3.items.length>0;
+  return pack(it.title||it.method||it.measure,it.minutes,it.required,it.methods,it.daysBefore,it.daysAfter);
+}
+function _lpDesignPutRow(p,level,phase,v){
+  if(!level){ _lpEnsurePhasePlan(p)[phase].push({title:v.title,minutes:v.minutes,evaluation:'',required:v.required,methods:v.methods,daysBefore:v.daysBefore,daysAfter:v.daysAfter}); return; }
+  const ec=_lpEvalConfig(p);
+  if(level==='l1'){ ec.l1=true; p.evaluationConfig=ec; return; }
+  if(level==='l2'){
+    const as=(p.assessments||[]).map(x=>({...x}));
+    as.push(_lpDesignApplyPhase('l2',{name:v.title,type:'',pre:false,post:true,passingScore:null,minutes:v.minutes,required:v.required,methods:v.methods,daysBefore:v.daysBefore},phase));
+    p.assessments=as; ec.l2.enabled=true; p.evaluationConfig=ec; return;
+  }
+  const item=level==='l3'
+    ? {method:'',responsible:'',daysAfter:v.daysAfter,notes:'',title:v.title,minutes:v.minutes,required:v.required,methods:v.methods,daysBefore:v.daysBefore}
+    : {measure:v.title,baseline:'',target:'',unit:'',daysAfter:v.daysAfter,title:v.title,minutes:v.minutes,required:v.required,methods:v.methods,daysBefore:v.daysBefore};
+  ec[level].items.push(_lpDesignApplyPhase(level,item,phase));
+  ec[level].enabled=true; p.evaluationConfig=ec;
+  if(level==='l3') p.l3Required=true;
+}
+function lpDesignRowLevelChange(phase,src,i,level){
+  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
+  if(level==='l1'&&phase!=='post'){
+    toast('The L1 reaction survey is given after training, so it stays in Post-Training.','error');
+    renderLearningPrograms(); return;
+  }
+  const v=_lpDesignTakeRow(p,phase,src,i);
+  if(!v) return;
+  _lpDesignPutRow(p,level,phase,v);
   renderLearningPrograms();
 }
+function lpDesignRowMenu(btn){
+  const w=btn.closest('.lp-rowmenu-wrap'), was=w.classList.contains('open');
+  document.querySelectorAll('.lp-rowmenu-wrap.open').forEach(x=>x.classList.remove('open'));
+  if(!was) w.classList.add('open');
+}
+document.addEventListener('click',()=>document.querySelectorAll('.lp-rowmenu-wrap.open').forEach(x=>x.classList.remove('open')));
 function lpDesignAddActivity(phase){
   const p=_lpWorking; if(!_lpDesignGuard(p)) return;
   const plan=_lpEnsurePhasePlan(p);
@@ -6724,23 +6781,7 @@ function lpDesignAddActivity(phase){
   lpDesignToggle(phase,true); renderLearningPrograms();
   document.getElementById(`lp-design-${phase}-act-${plan[phase].length-1}`)?.focus();
 }
-function lpDesignAddEval(phase,level){
-  const p=_lpWorking; if(!_lpDesignGuard(p)||!Object.hasOwn(LP_DESIGN_EVALS,level)) return;
-  const ec=_lpEvalConfig(p);
-  if(level==='l1'){ ec.l1=true; p.evaluationConfig=ec; }
-  else if(level==='l2'){
-    const as=(p.assessments||[]).map(x=>({...x}));
-    as.push(_lpDesignApplyPhase('l2',{name:'',type:'',pre:false,post:true,passingScore:null,minutes:'',required:false},phase));
-    p.assessments=as; ec.l2.enabled=true; p.evaluationConfig=ec;
-  }else{
-    const item=level==='l3'?{method:'',responsible:'',daysAfter:'',notes:'',title:'',minutes:'',required:false}
-                           :{measure:'',baseline:'',target:'',unit:'',daysAfter:'',title:'',minutes:'',required:false};
-    ec[level].items.push(_lpDesignApplyPhase(level,item,phase));
-    ec[level].enabled=true; p.evaluationConfig=ec;
-    if(level==='l3') p.l3Required=true;
-  }
-  lpDesignToggle(phase,true); renderLearningPrograms();
-}
+
 function lpDesignRowRemove(phase,src,i){
   const p=_lpWorking; if(!_lpDesignGuard(p)) return;
   if(src==='act'){ _lpEnsurePhasePlan(p)[phase].splice(i,1); }
@@ -6756,9 +6797,10 @@ function lpDesignRowRemove(phase,src,i){
 }
 function lpDesignRowMove(phase,src,i,to){
   const p=_lpWorking;
-  if(!_lpDesignGuard(p)||!LP_DESIGN_PHASE_ORDER.includes(to)||to===phase) { renderLearningPrograms(); return; }
+  if(!_lpDesignGuard(p)||!LP_DESIGN_PHASE_ORDER.includes(to)||to===phase) return;
+  if(src==='act'&&to==='during'){ toast('The During Session agenda holds the session topics. Add it there instead.','error'); return; }
+  if(src==='l1'&&to!=='post'){ toast('The L1 reaction survey is given after training, so it stays in Post-Training.','error'); return; }
   if(src==='act'){
-    if(to==='during'){ renderLearningPrograms(); return; }   // the agenda is the During list
     const plan=_lpEnsurePhasePlan(p), row=plan[phase]?.[i];
     if(!row) return;
     plan[phase].splice(i,1); plan[to].push(row);
@@ -9179,7 +9221,7 @@ function _lpDetailHtml(p){
         <span id="lp-part-duration-${part}" class="lp-agenda-part-duration">${esc(_lpDurationText(partTotals[pi])==='—'?'0 min':_lpDurationText(partTotals[pi]))}</span>
         ${edFull&&partCount>1?`<button type="button" class="btn btn-ghost btn-xs" onclick="lpAgendaPartMove(${part},-1)" ${part===1?'disabled':''} title="Move part up" aria-label="Move part up">↑</button><button type="button" class="btn btn-ghost btn-xs" onclick="lpAgendaPartMove(${part},1)" ${part===partCount?'disabled':''} title="Move part down" aria-label="Move part down">↓</button><button type="button" class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="lpAgendaPartRemove(${part})" title="${indexed.length?'Remove this part and its topics':'Remove this delivery part'}">Remove part</button>`:''}
       </div>`}
-      ${collapsed&&!oneList?'':`<div class="lp-part-body"><div class="lp-tbl-scroll"><table class="${phasedDesign?'lp-design-activities'+(sltCur?'':' lp-design-activities--methods'):'lp-topic-tbl'+(edRev?' lp-topic-tbl-edit':'')}">${thead}<tbody>${rows||empty}</tbody></table></div>${edFull?`<div class="lp-part-foot"><button type="button" class="lp-add-topic" onclick="lpAgendaAdd(${part})">+ Add ${sltCur?'Module':'Topic'}</button></div>`:''}</div>`}
+      ${collapsed&&!oneList?'':`<div class="lp-part-body"><div class="lp-tbl-scroll"><table class="${phasedDesign?'lp-design-activities lp-design-tbl--during':'lp-topic-tbl'+(edRev?' lp-topic-tbl-edit':'')}">${thead}<tbody>${rows||empty}</tbody></table></div>${edFull?`<div class="lp-part-foot"><button type="button" class="lp-add-topic" onclick="lpAgendaAdd(${part})">+ Add ${sltCur?'Module':'Topic'}</button></div>`:''}</div>`}
     </section>`;
   }).join('');
   const agendaTitle=sltCur?(phasedDesign?'Self-Led Modules':'Modules'):(phasedDesign?'During Session Agenda':'Curriculum &amp; Agenda');
@@ -10401,7 +10443,8 @@ async function lpSaveDraft(afterCreate){
          _lpReadiness still blocks an incomplete evaluation plan, which is where that belongs. */
   const strict=p.status==='active';
   const keepPlanning=x=>({...(x.phase?{phase:x.phase}:{}),...(x.title?{title:String(x.title).trim()}:{}),
-    ...(x.minutes!==''&&x.minutes!=null?{minutes:Number(x.minutes)||null}:{}),...(x.required?{required:true}:{})});
+    ...(x.minutes!==''&&x.minutes!=null?{minutes:Number(x.minutes)||null}:{}),...(x.required?{required:true}:{}),
+    ...(x.daysBefore!==''&&x.daysBefore!=null?{daysBefore:x.daysBefore}:{}),...(x.methods?.length?{methods:x.methods}:{})});
   const assessments=[];
   if(ec.l2.enabled) for(const [i,a] of (p.assessments||[]).entries()){
     const name=(a.name||'').trim(), score=a.passingScore;
