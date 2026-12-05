@@ -91,7 +91,7 @@ The phase a row sits in carries meaning, and maps onto flags that already existe
 
 A row with no Kirkpatrick level is an ordinary activity and stays in `components`. Setting a level converts it into the matching evaluation item; removing the row removes it from its store and clears the level's `enabled` flag when it was the last one.
 
-**L1 targets stay in their own card, renamed Program Targets.** They are held per program *family* in `l1_targets`, not per version, and feed the KPIs.
+**L1 targets are organization-wide**, set in Settings under *Default L1 Targets*. The per-program target card was removed on 2026-12-05 at the owner's request; no program held its own targets at the time, so nothing was stranded. The `l1_targets` table still accepts a `program_family_id`, but nothing writes one.
 
 Breaks are counted in the scheduled session duration and excluded from **net learning time**.
 

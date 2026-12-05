@@ -9227,13 +9227,14 @@ function _lpDetailHtml(p){
   const tlHtml=tlCols.length?`<div class="lp-tl2" style="grid-template-columns:repeat(${tlCols.length},minmax(150px,1fr))">${tlCols.map(c=>`<div class="lp-tl2-col"><div class="lp-tl2-hd"><span class="lp-tl2-dot"></span><b>${esc(c.label)}</b><small>${c.items.reduce((s,i)=>s+i.n,0)}</small></div>${c.items.map(i=>`<div class="lp-tl2-item" title="${esc(i.tips.join('\n'))}"><span class="lp-tl2-lv" style="background:${LV[i.lvl][0]};color:${LV[i.lvl][1]}">${i.lvl}</span><span class="lp-tl2-tx">${esc(i.text)}${i.n>1?` <span class="lp-muted">×${i.n}</span>`:''}</span></div>`).join('')}</div>`).join('')}</div>`:'<span class="lp-muted" style="font-size:12px">No evaluations enabled yet.</span>';
   /* v5.21 (2026-12-05, per Sandra): Evaluation Settings is retired as a screen. The L2 / L3 / L4
      items are now rows inside the Training Design phase tables above, stored exactly where they
-     were, so sessions keep inheriting them unchanged. What stays here is the L1 target set, which
-     is held per program FAMILY and feeds the KPIs -- re-entering it on each version would be a
-     step backwards. The timeline is read-only and is built from the same stored data. */
-  const assessments=`<div class="card lp-card lp-evals-card"><div class="lp-card-hd"><div><span class="lp-card-t">Program Targets</span><div class="lp-muted" style="font-size:11.5px;margin-top:2px">Reaction (L1) targets for this program. They apply across every version and feed the KPIs. The evaluation plan itself is in Training Design above.</div></div></div>
+     were, so sessions keep inheriting them unchanged.
+     The per-program L1 target card was removed on the same day, per Sandra: L1 targets are an
+     ORGANIZATION-WIDE setting and belong in Settings -> Default L1 Targets, not on each program.
+     Verified before removing that no program held its own targets, so nothing was stranded.
+     What is left here is a read-only timeline, built from the same stored evaluation data. */
+  const assessments=`<div class="card lp-card lp-evals-card"><div class="lp-card-hd"><div><span class="lp-card-t">Evaluation Timeline</span><div class="lp-muted" style="font-size:11.5px;margin-top:2px">When each evaluation happens, built from the Training Design phases above. L1 targets are set once for the organization in Settings.</div></div></div>
     <div class="lp-eval-summary"><div class="lp-eval-chips">${lvChip('L1',ec.l1,...LV.L1)}${lvChip('L2',ec.l2.enabled,...LV.L2)}${lvChip('L3',ec.l3.enabled,...LV.L3)}${lvChip('L4',ec.l4.enabled,...LV.L4)}</div>
-      <span class="lp-tl2-cap">Evaluation timeline &middot; built from the Training Design phases &middot; hover an item for details</span>${tlHtml}</div>
-    <div class="lp-eval-level-body">${draft?'<div class="lp-muted" style="font-size:12px">Targets can be set after the draft is first saved. Organization defaults apply until then.</div>':`<div class="lp-team-h" style="margin-bottom:6px">L1 Targets <span class="lp-muted" style="font-weight:400;font-size:11.5px">&middot; program targets override the defaults for their dates; changes never create a new version</span></div>${_l1TargetsTableHtml(_lpFamilyId(p),can&&!archived&&!ed&&!_lpInReview(p))}`}</div>
+      <span class="lp-tl2-cap">Hover an item for details</span>${tlHtml}</div>
   </div>`;
   const design=()=>_lpDesignSummary(p,sltCur)+_lpDesignPhaseHtml(p,'pre',wiz&&edFull)+agenda+_lpDesignPhaseHtml(p,'post',wiz&&edFull);
   let body;
@@ -9267,7 +9268,7 @@ function _lpDetailHtml(p){
     _lpAccForce=true;
     if(step==='details') main=_lpTrainingDetailsCards(p,{editing:ed,edRev,edFull,edDetails});
     else if(step==='team') main=_lpTeamHtml(p,setupContrib());
-    else if(step==='curr') main=design()+assessments+(_lpV504Ready()?_lpResSection(p,resEditHtml):'');
+    else if(step==='curr') main=design()+(_lpV504Ready()?_lpResSection(p,resEditHtml):'');
     else if(step==='comp') main=_lpReqSection(p);
     else main=_lpWizReviewHtml(p,_lpSummaryHtml(p,{minutes:totalAgendaMinutes,topics:totalTopicCount,parts:partCount,impl:0}));
     _lpAccForce=false;
