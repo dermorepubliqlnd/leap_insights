@@ -22,7 +22,13 @@
 -- The backfill runs with user triggers disabled inside the transaction, so archived and in-use
 -- programs are covered too. DDL is transactional in PostgreSQL, so a failure restores them.
 --
--- Date:  2026-12-05 - Approved by: Sandra Barlao - PENDING. **NOT YET APPLIED.**
+-- Date:  2026-12-05 - Approved by: Sandra Barlao ("do ID migration")
+--        APPLIED 2026-12-05 to the production project, after a full dry run in a rolled-back
+--        transaction (10 behaviour checks, all passing). Verified afterwards: 26 assessment items
+--        carry an id, 0 missing, 0 duplicates, 0 L3/L4 items missing one, trigger installed.
+--        Regression-tested: an ordinary save on an ACTIVE program WITH implementations is still
+--        allowed, i.e. learning_program_used_content_lock does not mistake the added ids for an
+--        evaluation change.
 -- Rollback: supabase/rollback/20261206090000_eval_series_ids_ROLLBACK.sql
 -- Release: not applicable (ungated).
 

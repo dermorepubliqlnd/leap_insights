@@ -124,12 +124,17 @@ Stage 2 cannot be done without database changes. Both are load-bearing; neither 
 Today an assessment is a row in `learning_programs.assessments` (jsonb) and an L3/L4 item lives in
 `evaluation_config`. Nothing links a pre-test to its post-test.
 
-**A stable series ID is required.** Without it, "the same measure at three points" is three rows
-with similar names, and the comparative report degrades into string-matching — exactly what this
-design exists to escape.
+**Done — applied 2026-12-05** (`20261206090000_eval_series_ids`). Every item in `assessments`,
+`evaluation_config.l3.items` and `evaluation_config.l4.items` carries a `seriesId`, filled by a
+trigger for new items and backfilled for the 26 that existed. Version copies carry the ID forward
+unchanged, so a measure stays comparable across versions of a family.
 
-> **Do not ship the matrix UI before the series ID exists.** It would look like it is building
-> toward comparative reporting while producing data that cannot support it.
+The trigger is named `trg_lp_zz_eval_series_ids` so it fires *after*
+`learning_program_used_content_lock`; otherwise that lock would see the added ID and refuse an
+ordinary save on an in-use program. Regression-tested on a real in-use active program.
+
+**L1 has no series ID.** It is a boolean on `evaluation_config`, not a list. If reaction results
+ever need comparing across checkpoints, L1 needs promoting to an item list first.
 
 ### 6.2 Stable IDs on agenda items
 
@@ -201,7 +206,7 @@ never placed.
 
 ## 11. Order of work
 
-1. **Series ID migration** — nothing else is worth building first.
+1. ~~**Series ID migration**~~ — **done 2026-12-05.**
 2. **Evaluation layer** — dimension, method, checkpoints, written into the existing stores.
 3. **Objectives** — capture TLO/ELO; let an evaluation point at one.
 4. **Agenda stable IDs**, then pull-into-phase and the publish-time coverage check.
