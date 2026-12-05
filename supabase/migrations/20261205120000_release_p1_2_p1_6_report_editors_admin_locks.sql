@@ -4,8 +4,10 @@
 --        Function and policy bodies are copied VERBATIM from the migration above; the only change
 --        is removal of the preview gate, so Live follows the same rules Preview has been using.
 -- Why:   Validated on Preview since 16 Nov. The 120-day audit found no conflicting edits apart from two September approvals already on record.
--- Date:  2026-12-05 - Approved by: Sandra Barlao - PENDING. **NOT YET APPLIED.**
---        Do not run this until the owner has approved the release package.
+-- Date:  2026-12-05 - Approved by: Sandra Barlao ("can you do these SQL edits for me")
+--        APPLIED 2026-12-05 to the production project. Verified afterwards: pg_get_functiondef
+--        and pg_policies show no is_preview_request left in any of the five functions or three
+--        policies -- all read "enforced everywhere".
 -- Rollback: supabase/rollback/20261205120000_release_p1_2_p1_6_report_editors_admin_locks_ROLLBACK.sql
 
 begin;

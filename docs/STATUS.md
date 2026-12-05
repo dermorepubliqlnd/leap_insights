@@ -40,7 +40,7 @@ Recent:
 
 **Released to Live on 2026-12-05.** Everything in the table below went out together as one file copy, at the owner's instruction ("publish to live now so we can see what else we need to really work on"). Verified loading on Live with a clean console.
 
-**The three release migrations in `supabase/pending/` have NOT been applied.** The preview gates are *permissive* on Live, so the new rules are simply not enforced yet — nothing is refused. Enforcement of report edit rights, the Target Audience publish check and approver-only publishing begins when those three are applied.
+**The three release migrations were applied on 2026-12-05 and verified.** Report edit rights, reopen and recording-exemption decisions, admin-only checklist templates and L1 targets, the Target Audience publish check, and approver-only publishing are now enforced on Live as well as Preview. Verified by reading `pg_get_functiondef` and `pg_policies` back: no `is_preview_request` remains in any of the five functions or three policies.
 
 Compliance, QA Calibration and the Knowledge Base remain preview-only; they are gated in `Perms.canView` and were unaffected.
 
@@ -142,6 +142,7 @@ Add an entry here when something is released, decided, or discovered. Newest fir
 
 | Date | Change |
 | --- | --- |
+| 2026-12-05 | Three release migrations applied and verified: report editors and admin locks, audience levels and departments, review-and-publish workflow. The November rules are now enforced on Live |
 | 2026-12-05 | **Released to Live**: the November backlog plus the v5.21 Training Design workspace, as one file copy. Rollback: `git checkout 783bb86 -- index.html`. The three release migrations remain pending, so the new rules are not yet enforced |
 | 2026-12-05 | Decision 8 of 3 Dec (block self-approval server-side) **softened** by the owner: self-approval remains allowed, but a written reason is required and shown on the record. The block is not to be built |
 | 2026-12-05 | v5.21b: Training Design made editable outside the guided wizard. The wizard is Preview-only by construction, and v5.21 had removed the Evaluation Settings editor it replaced, so a release would have left the Live channel with no way to edit L2/L3/L4 at all. Verified on a published program with the wizard off |
