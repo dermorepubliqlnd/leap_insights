@@ -138,6 +138,8 @@ Add an entry here when something is released, decided, or discovered. Newest fir
 
 | Date | Change |
 | --- | --- |
+| 2026-12-05 | v5.21b: Training Design made editable outside the guided wizard. The wizard is Preview-only by construction, and v5.21 had removed the Evaluation Settings editor it replaced, so a release would have left the Live channel with no way to edit L2/L3/L4 at all. Verified on a published program with the wizard off |
+| 2026-12-05 | Confirmed Compliance is already hidden on Live (`Perms.canView` gates it to the preview channel, v5.19x). No release work needed to keep it off Live |
 | 2026-12-05 | v5.21 shipped to Preview after a navigation regression was found and fixed. Removing the Post-Training drawer left five live references to its state outside the deleted block; one of them, `_lpFinishOpenPostActivity`, is called by `lpWizGo` on every wizard step change, so a single ReferenceError made the whole application unresponsive. **Lesson for the next agent: when removing a feature, grep every identifier WITHOUT truncating the output — a `head -20` hid the remaining call sites** |
 | 2026-12-05 | Training Design built as one workspace (v5.21); Evaluation Settings retired as a screen with storage unchanged; Preview only |
 | 2026-12-05 | Handover from Codex reviewed. Baseline `79f624d` verified: Preview-only, Live and database untouched |
