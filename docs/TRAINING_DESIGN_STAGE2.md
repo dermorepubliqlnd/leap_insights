@@ -231,7 +231,10 @@ Captured from the owner directly; this is the target shape, not yet built.
 1. ~~**Series ID migration**~~ — **done 2026-12-05.**
 2. ~~**Session inheritance of the series**~~ — **done 2026-12-05.**
 3. **Evaluation layer** — dimension, method, checkpoints, written into the existing stores.
-3. **Objectives** — capture TLO/ELO; let an evaluation point at one.
+3. ~~**Objectives**~~ — **done 2026-12-05** (v5.22 / v5.23). TLO and ELOs captured as reference; an
+   evaluation points at one; coverage shown at Review & Publish, advisory only. The owner's call
+   was that objectives are reference rather than an obligation to wire up — the link is optional on
+   every row, and "Program-wide" is a valid answer.
 4. **Agenda stable IDs**, then pull-into-phase and the publish-time coverage check.
 5. **Comparative reporting** — the gain-and-retention view. The payoff.
 
