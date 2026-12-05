@@ -38,7 +38,11 @@ Recent:
 
 ## 2. Built, awaiting release
 
-**Roughly 184 KB of built work sits in Preview and has not been released.** Release is paused at the owner's request, pending the outcome of the Learning Management framework assessment, which may supersede parts of it.
+**Released to Live on 2026-12-05.** Everything in the table below went out together as one file copy, at the owner's instruction ("publish to live now so we can see what else we need to really work on"). Verified loading on Live with a clean console.
+
+**The three release migrations in `supabase/pending/` have NOT been applied.** The preview gates are *permissive* on Live, so the new rules are simply not enforced yet — nothing is refused. Enforcement of report edit rights, the Target Audience publish check and approver-only publishing begins when those three are applied.
+
+Compliance, QA Calibration and the Knowledge Base remain preview-only; they are gated in `Perms.canView` and were unaffected.
 
 | Versions | What | Built |
 | --- | --- | --- |
@@ -138,6 +142,7 @@ Add an entry here when something is released, decided, or discovered. Newest fir
 
 | Date | Change |
 | --- | --- |
+| 2026-12-05 | **Released to Live**: the November backlog plus the v5.21 Training Design workspace, as one file copy. Rollback: `git checkout 783bb86 -- index.html`. The three release migrations remain pending, so the new rules are not yet enforced |
 | 2026-12-05 | Decision 8 of 3 Dec (block self-approval server-side) **softened** by the owner: self-approval remains allowed, but a written reason is required and shown on the record. The block is not to be built |
 | 2026-12-05 | v5.21b: Training Design made editable outside the guided wizard. The wizard is Preview-only by construction, and v5.21 had removed the Evaluation Settings editor it replaced, so a release would have left the Live channel with no way to edit L2/L3/L4 at all. Verified on a published program with the wizard off |
 | 2026-12-05 | Confirmed Compliance is already hidden on Live (`Perms.canView` gates it to the preview channel, v5.19x). No release work needed to keep it off Live |
