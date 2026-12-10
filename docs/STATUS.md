@@ -64,6 +64,7 @@ Dropped: Send Training Announcement and Send Final Participant Reminder (enrolli
 | --- | --- |
 | `20261210134500_standard_ilt_pre_checklist_rebuild` | Replaces the 10 Pre-Training template items with the 7 above; Post-Training untouched |
 | `20261210134600_session_roster_confirmed` | Adds `roster_confirmed_on` plus server-stamped `roster_confirmed_at` / `roster_confirmed_by` to `training_sessions`, with trigger `trg_zz_stamp_roster_confirmation` |
+| `20261211000500_reset_inflight_standard_ilt_checklists` | Rewrites items from the template for scheduled ILT checklists with **no recorded progress**. Applied 11 Dec; TS-2026-096 and TS-2026-101 now carry the 7 pre items with zero overdue |
 
 Both are live in the shared database, so the new template applies to any session created from now on, on **both** channels. The Roster received control and the Late roster timing exist only in the Preview build; releasing that build to Live needs no further migration.
 
@@ -74,9 +75,11 @@ Both are live in the shared database, so the new template applies to any session
 - A roster-dependent item whose roster date falls after its target reads **Late roster** instead of Overdue or Late. Timing only: status and the stored `deadlineMissed` flag are untouched, so nothing historical is rescored.
 - Roster items are matched by task text in `TDCKL_ROSTER_TASKS`, the same approach as `_tdcklTemplateItemKind`. Renaming one of those rows in the template silently drops it out of the treatment.
 
-**Scope of the template change.** `checklist_templates` is shared data; there is no preview-only copy of a template, so the rebuild applies to both channels at once. The owner accepted this explicitly. Completed and cancelled sessions are unaffected — a session snapshots its items at creation and a template edit never flows back. At the time of the decision only **3 scheduled sessions** had a checklist started — TS-2026-096 and TS-2026-101 (Standard ILT) and TS-2026-100 (New Employee Orientation); these are to be moved by hand with Sync or Reset, so no backfill migration was written. **Still outstanding as of 11 Dec 2026.**
+**Scope of the template change.** `checklist_templates` is shared data; there is no preview-only copy of a template, so the rebuild applies to both channels at once. The owner accepted this explicitly. Completed and cancelled sessions are unaffected — a session snapshots its items at creation and a template edit never flows back. At the time of the decision only **3 scheduled sessions** had a checklist started — TS-2026-096 and TS-2026-101 (Standard ILT) and TS-2026-100 (New Employee Orientation). The two Standard ILT sessions were moved across on 11 Dec by `20261211000500`; both had zero recorded progress and now show 7 pre items with **no overdue rows**. TS-2026-100 is on the NEO template, which is unchanged, so it was left alone pending that template's retirement.
 
 **Do not rename the template.** `trainer_checklist_private.trainer_checklist_item_kind()` matches on the exact title `Standard ILT Checklist` to decide which items LEAP verifies itself. A renamed template, or a "v2" alongside it, silently turns the schedule row, Finalize Attendance, Finalize Assessment Results and Complete & Submit Training Report back into manual, self-reported items. A V2 was considered and rejected for this reason.
+
+**Bug found 11 Dec 2026 — the template-drift Sync and Reset actions do not work.** `trg_protect_session_checklist` (migration `20261127080539`) rejects *any* change to `items` definitions, `template_id` or `template_title` on UPDATE for the `authenticated` role, with *"Use the checklist actions to change progress."* There is no carve-out for the sanctioned reset path, so `_tdcklResetToTemplate` and `_tdcklSyncTemplateFields` both fail from the application; the drift banner offers two actions that cannot succeed. Only the owner role can rewrite items, which is why `20261211000500` exists as a migration. Pre-existing and **not fixed** — a fix needs either a `SECURITY DEFINER` RPC for reset/sync, or a trigger carve-out that allows a definition rewrite when every item is still untouched.
 
 **Open, not built:**
 
