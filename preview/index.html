@@ -4170,6 +4170,10 @@ const _FIELD_MAPS = {
     createdAt:'created_at', updatedAt:'updated_at',
     confirmedAt:'confirmed_at', confirmedBy:'confirmed_by', deliveryFinalizedAt:'delivery_finalized_at',
     deliveryFinalizedBy:'delivery_finalized_by', checklistScheduleHistory:'checklist_schedule_history',
+    // Roster confirmation (2026-12-10, per Sandra): rosterConfirmedOn is the trainer's claimed
+    // date that the confirmed trainee list arrived; rosterConfirmedAt/By are server-stamped by
+    // trg_zz_stamp_roster_confirmation and are never client-writable.
+    rosterConfirmedOn:'roster_confirmed_on', rosterConfirmedAt:'roster_confirmed_at', rosterConfirmedBy:'roster_confirmed_by',
     // Phase 5 (Training Implementations) foundation columns -- additive, existing Training
     // Sessions module/UI does not read or write these yet.
     deliveryType:'delivery_type', coFacilitatorId:'co_facilitator_id', audience:'audience',
@@ -18451,6 +18455,55 @@ function _tdcklTemplateItemKind(title,it){
     'complete & submit training report':'report'})[task]||'';
 }
 
+// Roster-dependent items (2026-12-10, per Sandra): items a trainer physically cannot do until the
+// confirmed trainee list exists. Judging them against the session date marks the trainer late for
+// a delay the requesting department owns, so when the recorded roster date falls after the item's
+// target, the timing reads "Late roster" instead of "Overdue". Matched by task text, the same way
+// _tdcklTemplateItemKind matches the automatically-tracked rows -- renaming one of these items in
+// the template silently drops it out of this treatment.
+const TDCKL_ROSTER_TASKS=new Set(['participant roster confirmed','participants enrolled in lms',
+  'materials & attendance sheet ready to headcount']);
+function _tdcklIsRosterItem(it){ return TDCKL_ROSTER_TASKS.has((it&&it.task||'').trim().toLowerCase()); }
+function _tdcklRosterDate(s){ return s&&Object.hasOwn(s,'rosterConfirmedOn')?(s.rosterConfirmedOn||''):''; }
+
+// The schedule milestone as a read-only checklist row (2026-12-10, per Sandra: "I still want to
+// put it there as something that's automatic"). The template item was removed on 2026-11-27 and
+// the database strips it from new checklists, so there is no stored item to render -- this
+// synthesises one for display only, inside _tdcklBoardHtml. It is deliberately NOT added to
+// _tdcklItemsWithStatus, so report closeout, the Overview widget and every other consumer of that
+// function are unaffected.
+function _tdcklScheduleAutoItem(s){
+  if(!_tdcklUsesVerifiedWorkflow(s)) return null;
+  const at=s.confirmedAt||null;
+  return {task:'Training Implementation Created & Confirmed in LEAP',
+    description:'Recorded automatically when this session was confirmed as Scheduled. No trainer action is required.',
+    phase:'pre', mandatory:true, timelineDays:0, notes:[], custom:false,
+    _i:null, _auto:true, _kind:'schedule', _target:null,
+    _status:at?'completed':'not_started',
+    _timing:at?'On time':'Pending',
+    _automaticEvent:at?{action:'auto',at,actorId:s.confirmedBy||null,dueOn:null,result:'on_time'}:null};
+}
+
+// Roster received control (2026-12-10). Only rendered once roster_confirmed_on exists on the
+// session row, so this stays inert until migration 20261210134600 is applied.
+function _tdcklRosterControlHtml(s){
+  if(!_tdcklUsesVerifiedWorkflow(s)||!Object.hasOwn(s,'rosterConfirmedOn')) return '';
+  const locked=_tdcklPhaseLocked(s,'pre');
+  const entered=s.rosterConfirmedAt?`<span style="color:var(--text3)">recorded ${Utils.esc(_tdcklWhen(s.rosterConfirmedAt))}</span>`:'';
+  return `<div style="font-size:11.5px;color:var(--text3);margin-top:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+    <label for="tdckl-roster-on">Roster received:</label>
+    <input type="date" id="tdckl-roster-on" class="form-control" style="font-size:11px;padding:3px 5px;width:138px" value="${Utils.esc(s.rosterConfirmedOn||'')}" max="${_todayStr()}" ${locked?'disabled':''} onchange="_tdcklSetRosterDate('${s.id}',this.value)">
+    ${entered}
+  </div>`;
+}
+async function _tdcklSetRosterDate(sessionId,val){
+  try{
+    await TrSessionDB.update(sessionId,{rosterConfirmedOn:val||null});
+    renderTrainingDetail();
+    toast(val?'Roster received date saved.':'Roster received date cleared.','success');
+  }catch(e){ /* error already surfaced */ }
+}
+
 function _tdcklItemsWithStatus(s,row){
   const verified=_tdcklUsesVerifiedWorkflow(s);
   const report=verified?TrainingReportsDB.all().find(r=>r.sessionId===s.id):null;
@@ -18493,6 +18546,14 @@ function _tdcklItemsWithStatus(s,row){
       const overdue=it.deadlineMissed||target&&_todayStr()>target;
       task._timing=overdue?'Overdue':'Pending';
       task._status=overdue?'pending':'not_started';
+    }
+    // Late roster (2026-12-10): a roster-dependent item whose confirmed list arrived after its
+    // target was never actionable in time, so it reads Late roster rather than Overdue/Late and
+    // the delay sits with the requesting department. Timing only -- the item's status and the
+    // stored deadlineMissed flag are left exactly as they are.
+    if(_tdcklIsRosterItem(task)&&['Overdue','Late'].includes(task._timing)){
+      const rosterOn=_tdcklRosterDate(s);
+      if(rosterOn&&task._target&&rosterOn>task._target) task._timing='Late roster';
     }
     return [task];
   });
@@ -18579,7 +18640,7 @@ function _tdcklOpenHistory(rowId,itemIndex){
 
 function _tdcklTimingHtml(it){
   const timing=it._timing;
-  const color=['Late','Overdue','Deadline missed'].includes(timing)?'#854d0e':timing==='On time'?'#166534':'var(--text2)';
+  const color=['Late','Overdue','Deadline missed','Late roster'].includes(timing)?'#854d0e':timing==='On time'?'#166534':'var(--text2)';
   return `<span class="tdckl-timing" style="color:${color}">${Utils.esc(timing||'—')}</span>`;
 }
 
@@ -19130,7 +19191,8 @@ function _tdcklSessionDatesLabel(s){
 
 function _tdcklBoardHtml(s,row){
   const verified=_tdcklUsesVerifiedWorkflow(s);
-  const withStatus=_tdcklItemsWithStatus(s,row);
+  const autoSchedule=_tdcklScheduleAutoItem(s);
+  const withStatus=autoSchedule?[autoSchedule,..._tdcklItemsWithStatus(s,row)]:_tdcklItemsWithStatus(s,row);
   const overallApplicable=withStatus.filter(it=>it._status!=='na').length;
   const overallCompleted=withStatus.filter(it=>it._status==='completed').length;
   const overallPct=overallApplicable>0?Math.round((overallCompleted/overallApplicable)*100):0;
@@ -19151,16 +19213,16 @@ function _tdcklBoardHtml(s,row){
       const noteBubble=_tdcklNoteBubbleHtml(row.id,it._i,(it.notes||[]).length);
       const remove=locked||(verified&&(!it.custom||it.completionEvents?.length||it.completedOn||it.isNA||it.notes?.length))?'':`<button class="btn btn-sm btn-ghost" style="color:var(--red);padding:2px 5px" title="Remove item" aria-label="Remove checklist item" onclick="_tdcklDeleteItem('${row.id}',${it._i})">✕</button>`;
       return `<tr>
-        <td style="font-size:11px;color:var(--text3);padding:6px 4px;white-space:nowrap;vertical-align:top">${it._i+1}</td>
-        <td style="font-size:12.5px;padding:6px 4px;vertical-align:top">${Utils.esc(it.task)}${mandatoryMark}${infoIcon}${noteBubble}${verified?remove:''}</td>
-        <td style="font-size:11px;color:var(--text3);padding:6px 4px;white-space:nowrap;vertical-align:top">${verified&&it._target?Utils.esc(Utils.formatDate(it._target)):_tdcklTargetDateLabel(s,it.phase||'pre',it.timelineDays)}</td>
+        <td style="font-size:11px;color:var(--text3);padding:6px 4px;white-space:nowrap;vertical-align:top">${it._auto?'&mdash;':it._i+1}</td>
+        <td style="font-size:12.5px;padding:6px 4px;vertical-align:top">${Utils.esc(it.task)}${mandatoryMark}${infoIcon}${it._auto?'':noteBubble}${verified&&!it._auto?remove:''}</td>
+        <td style="font-size:11px;color:var(--text3);padding:6px 4px;white-space:nowrap;vertical-align:top">${it._auto?'&mdash;':(verified&&it._target?Utils.esc(Utils.formatDate(it._target)):_tdcklTargetDateLabel(s,it.phase||'pre',it.timelineDays))}</td>
         ${verified?`<td class="tdckl-completion-date">${_tdcklCompletionDate(it)}</td>`:''}
         <td style="padding:6px 4px;vertical-align:top">
           ${verified?_tdcklVerifiedStatusHtml(row,it,locked):`<span>${iconHtml}</span>`}
         </td>
         ${verified?`
           <td style="padding:6px 4px;vertical-align:top">${_tdcklTimingHtml(it)}</td>
-          <td style="padding:6px 4px;vertical-align:top">${_tdcklActionsHtml(s,row,it,locked)}</td>
+          <td style="padding:6px 4px;vertical-align:top">${it._auto?'':_tdcklActionsHtml(s,row,it,locked)}</td>
         `:`
           <td style="padding:6px 4px;vertical-align:top;white-space:nowrap"><input type="date" class="form-control" style="font-size:11px;padding:3px 5px;width:118px" value="${completedOnVal}" ${(it.isNA||locked)?'disabled':''} onchange="_tdcklSetCompletedOn('${row.id}',${it._i},this.value)"></td>
           <td style="padding:6px 2px;vertical-align:top">${remove}</td>
@@ -19216,6 +19278,7 @@ function _tdcklBoardHtml(s,row){
       <div>
         <div style="font-weight:700;font-size:14.5px">Checklist <span style="font-weight:400;color:var(--text3);font-size:12px">— ${Utils.esc(row.templateTitle||'')}</span></div>
         <div style="font-size:11.5px;color:var(--text3);margin-top:2px">Session Date${s.endDate&&s.endDate!==s.trainingDate?'s':''}: ${_tdcklSessionDatesLabel(s)}</div>
+        ${_tdcklRosterControlHtml(s)}
       </div>
       ${verified?'':_tdcklLegendHtml()}
     </div>

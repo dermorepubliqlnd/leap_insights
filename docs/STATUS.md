@@ -1,6 +1,6 @@
 # Development Status — LEAP Insights
 
-**Last updated: 2026-12-05.** Handing over to another agent? Read [Handover](HANDOVER.md) first. Update this file whenever something moves between sections.
+**Last updated: 2026-12-10.** Handing over to another agent? Read [Handover](HANDOVER.md) first. Update this file whenever something moves between sections.
 
 Four categories, and the distinction matters:
 
@@ -33,6 +33,57 @@ Recent:
 
 - **2026-12-02 — Facilitation cost removed entirely.** All cost features, fields, screens and database columns removed from application and database. Historical rate and cost data archived to the owner's project folder before removal. Released to Live.
 - **2026-12-03 — Profile guard repaired.** A trigger function still referenced two columns dropped by the cost removal, which had been failing every non-admin profile write since 2026-12-02 (symptom: non-admins re-prompted to change their password at every sign-in). Repaired and verified. Migration `20261203020000_repair_profile_guard_after_cost_drop.sql`.
+
+---
+
+## 1a. Trainer Checklist — pre-training rebuild (10 Dec 2026)
+
+Approved by the owner in session on 10 Dec 2026. Built in Preview; the two migrations are written and **not yet applied**.
+
+**The problem.** Sessions are confirmed at most five days before delivery, and the confirmed trainee roster often lands one or two days out. Five of the ten Pre-Training items were due at T-14 or T-7, so they were overdue the moment the session was confirmed and no trainer action could prevent it. The template also asked trainers to enroll participants (T-2) a day *before* the roster was confirmed (T-1). Manual waivers were retired on 1 Dec (`20261201053835`), so trainers had no way to record why an item was missed.
+
+**The decision.** A pre-training checklist item is a readiness *confirmation* of work the published program already carries, not a production task. Lead times are set by how long a fix would take, not by ideal preparation time. Content production belongs to the Learning Program; publishing already certifies it.
+
+**New Pre-Training items** — 7, replacing 10. Post-Training is unchanged.
+
+| Item | Due | Roster-dependent |
+| --- | --- | --- |
+| Program Materials Accessible | T-3 | |
+| ILT Session Created in LMS | T-3 | |
+| Facilitator(s), Venue & Logistics Confirmed | T-3 | |
+| Participant Roster Confirmed | T-1 | yes |
+| Participants Enrolled in LMS | T-1 | yes |
+| Materials & Attendance Sheet Ready to Headcount | T-1 | yes |
+| Session Readiness Confirmed | T-1 | |
+
+Dropped: Send Training Announcement and Send Final Participant Reminder (enrolling in the LMS ILT session notifies the participant, and neither item was verifiable). Confirm Target Participants and Confirm Participant Roster merged. Configure Assessments & Evaluation folded into the LMS session item.
+
+**Migrations written, not applied** — both in `supabase/pending/`:
+
+| Migration | What |
+| --- | --- |
+| `20261210134500_standard_ilt_pre_checklist_rebuild` | Replaces the 10 Pre-Training template items with the 7 above; Post-Training untouched |
+| `20261210134600_session_roster_confirmed` | Adds `roster_confirmed_on` plus server-stamped `roster_confirmed_at` / `roster_confirmed_by` to `training_sessions`, with trigger `trg_zz_stamp_roster_confirmation` |
+
+Apply the roster migration **before** releasing the Preview code that writes it. The Roster received control only renders when the column exists, so the code is inert until then.
+
+**Preview code (v5.24)**
+
+- The schedule milestone appears as a read-only first row of Pre-Training, *Training Implementation Created & Confirmed in LEAP*, carrying `confirmed_at`. Synthesised in `_tdcklBoardHtml` only — deliberately **not** added to `_tdcklItemsWithStatus`, so report closeout, the Overview widget and every other consumer are unaffected.
+- A **Roster received** date on the Checklist tab header, written to `roster_confirmed_on`.
+- A roster-dependent item whose roster date falls after its target reads **Late roster** instead of Overdue or Late. Timing only: status and the stored `deadlineMissed` flag are untouched, so nothing historical is rescored.
+- Roster items are matched by task text in `TDCKL_ROSTER_TASKS`, the same approach as `_tdcklTemplateItemKind`. Renaming one of those rows in the template silently drops it out of the treatment.
+
+**Scope of the template change.** `checklist_templates` is shared data; there is no preview-only copy of a template, so the rebuild applies to both channels at once. The owner accepted this explicitly. Completed and cancelled sessions are unaffected — a session snapshots its items at creation and a template edit never flows back. At the time of the decision only **3 scheduled sessions** had a checklist started (2 Standard ILT, 1 New Employee Orientation); these are to be moved by hand with Sync or Reset, so no backfill migration was written.
+
+**Do not rename the template.** `trainer_checklist_private.trainer_checklist_item_kind()` matches on the exact title `Standard ILT Checklist` to decide which items LEAP verifies itself. A renamed template, or a "v2" alongside it, silently turns the schedule row, Finalize Attendance, Finalize Assessment Results and Complete & Submit Training Report back into manual, self-reported items. A V2 was considered and rejected for this reason.
+
+**Open, not built:**
+
+- **Issue raised.** Deferred by the owner to a second pass. A per-item action with a reason, routed to the owner of the gap (program owner, admin/IT, or the requesting department), showing the item as *Issue raised* rather than Overdue while open, and **not** excusing the deadline. Two kinds were discussed: *blocked* (nothing to act on — clock stops) and *dependency* (chasing is the job — clock runs), with the template deciding which an item may be, not the trainer. This replaces the retired waiver; waivers are not to be reinstated.
+- **Litmos course link** as a required field on the learning program, mandatory at publish, so *Program Materials Accessible* is verifiable and a missing course surfaces at development time. Agreed in principle.
+- **New Employee Orientation template to be retired** once its one in-flight session closes — set inactive, not deleted. It currently gets no automatic verification at all, because of the same title match. Sessions then use the Standard ILT Checklist.
+- **Lead-time reporting** — confirmation lead time (`training_date − confirmed_at`) and roster lead time by department, to replace checklist compliance as the headline measure. Note `confirmed_at` latches at the *first* confirmation and is never re-stamped, so a session confirmed and later moved out looks better than it was; `checklist_schedule_history` holds the date changes if both numbers are wanted.
 
 ---
 
