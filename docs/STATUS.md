@@ -1,6 +1,6 @@
 # Development Status — LEAP Insights
 
-**Last updated: 2026-12-10.** Handing over to another agent? Read [Handover](HANDOVER.md) first. Update this file whenever something moves between sections.
+**Last updated: 2026-12-11.** Handing over to another agent? Read [Handover](HANDOVER.md) first. Update this file whenever something moves between sections.
 
 Four categories, and the distinction matters:
 
@@ -38,7 +38,7 @@ Recent:
 
 ## 1a. Trainer Checklist — pre-training rebuild (10 Dec 2026)
 
-Approved by the owner in session on 10 Dec 2026. Built in Preview; the two migrations are written and **not yet applied**.
+Approved by the owner in session on 10 Dec 2026. Built in Preview. **Both migrations were applied on 11 Dec 2026** via the Supabase SQL Editor and verified by read-back: 3 roster columns, 1 stamping trigger, template now 7 pre / 5 post items, title unchanged.
 
 **The problem.** Sessions are confirmed at most five days before delivery, and the confirmed trainee roster often lands one or two days out. Five of the ten Pre-Training items were due at T-14 or T-7, so they were overdue the moment the session was confirmed and no trainer action could prevent it. The template also asked trainers to enroll participants (T-2) a day *before* the roster was confirmed (T-1). Manual waivers were retired on 1 Dec (`20261201053835`), so trainers had no way to record why an item was missed.
 
@@ -58,14 +58,14 @@ Approved by the owner in session on 10 Dec 2026. Built in Preview; the two migra
 
 Dropped: Send Training Announcement and Send Final Participant Reminder (enrolling in the LMS ILT session notifies the participant, and neither item was verifiable). Confirm Target Participants and Confirm Participant Roster merged. Configure Assessments & Evaluation folded into the LMS session item.
 
-**Migrations written, not applied** — both in `supabase/pending/`:
+**Migrations applied 11 Dec 2026** — both now in `supabase/migrations/`, rollbacks in `supabase/rollback/`:
 
 | Migration | What |
 | --- | --- |
 | `20261210134500_standard_ilt_pre_checklist_rebuild` | Replaces the 10 Pre-Training template items with the 7 above; Post-Training untouched |
 | `20261210134600_session_roster_confirmed` | Adds `roster_confirmed_on` plus server-stamped `roster_confirmed_at` / `roster_confirmed_by` to `training_sessions`, with trigger `trg_zz_stamp_roster_confirmation` |
 
-Apply the roster migration **before** releasing the Preview code that writes it. The Roster received control only renders when the column exists, so the code is inert until then.
+Both are live in the shared database, so the new template applies to any session created from now on, on **both** channels. The Roster received control and the Late roster timing exist only in the Preview build; releasing that build to Live needs no further migration.
 
 **Preview code (v5.24)**
 
@@ -74,7 +74,7 @@ Apply the roster migration **before** releasing the Preview code that writes it.
 - A roster-dependent item whose roster date falls after its target reads **Late roster** instead of Overdue or Late. Timing only: status and the stored `deadlineMissed` flag are untouched, so nothing historical is rescored.
 - Roster items are matched by task text in `TDCKL_ROSTER_TASKS`, the same approach as `_tdcklTemplateItemKind`. Renaming one of those rows in the template silently drops it out of the treatment.
 
-**Scope of the template change.** `checklist_templates` is shared data; there is no preview-only copy of a template, so the rebuild applies to both channels at once. The owner accepted this explicitly. Completed and cancelled sessions are unaffected — a session snapshots its items at creation and a template edit never flows back. At the time of the decision only **3 scheduled sessions** had a checklist started (2 Standard ILT, 1 New Employee Orientation); these are to be moved by hand with Sync or Reset, so no backfill migration was written.
+**Scope of the template change.** `checklist_templates` is shared data; there is no preview-only copy of a template, so the rebuild applies to both channels at once. The owner accepted this explicitly. Completed and cancelled sessions are unaffected — a session snapshots its items at creation and a template edit never flows back. At the time of the decision only **3 scheduled sessions** had a checklist started — TS-2026-096 and TS-2026-101 (Standard ILT) and TS-2026-100 (New Employee Orientation); these are to be moved by hand with Sync or Reset, so no backfill migration was written. **Still outstanding as of 11 Dec 2026.**
 
 **Do not rename the template.** `trainer_checklist_private.trainer_checklist_item_kind()` matches on the exact title `Standard ILT Checklist` to decide which items LEAP verifies itself. A renamed template, or a "v2" alongside it, silently turns the schedule row, Finalize Attendance, Finalize Assessment Results and Complete & Submit Training Report back into manual, self-reported items. A V2 was considered and rejected for this reason.
 
