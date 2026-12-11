@@ -65,6 +65,25 @@ Raised by the owner while reviewing Live on 11 Dec 2026. **Do not fix these with
 
 ---
 
+## 1d. Release to Live — v5.25, Learning Library channel gates (11 Dec 2026)
+
+`_lpRevOn()` and `_lpReqOn()` now return `true` on both channels. Approved by the owner, who is the only person working in the Learning Library at present and is testing over the weekend. Pre-release Live file: **`567ab7a`** — roll back with `git checkout 567ab7a -- index.html`.
+
+Released together because they are coupled: `LP_WIZ` always renders a Learning Requirements step, so `_lpRevOn()` on its own would give Live a wizard with an empty step 4. `_lpReqOn()` also gates `_lpAudOn()`, and with it the Target Audience job-level and department selectors — the thing reported missing from Live earlier the same day (feedback item 1, which was never a cache problem).
+
+**Live gains:** the five-step Create Training wizard; the review and publish workflow (Submit for review, the For Review tab, In Review / Returned badges, the approver checkbox in User Management); the Learning Requirements step; the audience selectors.
+
+**Intended consequences:**
+
+- Drafts created on or after `LP_REQ_REQUIRED_FROM` (18 Nov 2026) must answer *"Required?"* before they can be published. Both current test drafts fall under this.
+- Compliance *rules* become settable on Live while the Compliance *module* stays preview-only behind `_cmpOn()` and `Perms.canView` — data capture without the reporting view.
+
+**Unchanged:** Compliance module, QA Calibration, Knowledge Base.
+
+**Not verified on Live by the agent** — the Live session could not be used without signing in, which was not done. The owner is testing directly. Worth checking first: the wizard appears on a draft program; step 1 shows Job Levels and Departments; step 4 renders; Submit for review behaves; and publishing a pre-18-Nov program is not newly blocked.
+
+---
+
 ## 1a. Trainer Checklist — pre-training rebuild (10 Dec 2026)
 
 Approved by the owner in session on 10 Dec 2026. Built in Preview. **Both migrations were applied on 11 Dec 2026** via the Supabase SQL Editor and verified by read-back: 3 roster columns, 1 stamping trigger, template now 7 pre / 5 post items, title unchanged.
