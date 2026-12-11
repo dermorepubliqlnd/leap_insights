@@ -54,6 +54,16 @@ The owner was told before the copy that v5.23's objective-linking path had never
 
 ---
 
+## 1c. Live feedback after v5.24 — logged, NOT fixed
+
+Raised by the owner while reviewing Live on 11 Dec 2026. **Do not fix these without being asked** — the owner is still gathering feedback and will say when to start. Keep adding to this list.
+
+| # | Where | What | Raised |
+| --- | --- | --- | --- |
+| 1 | Create Training → step 1 → **Target Audience** card | The audience selectors for **level and department** are gone; the card now shows only Prerequisites. Live and Preview are byte-identical as of v5.24, so this is **not a release regression** — it came in with the December Create Training rework and is present on both channels. Worth checking against the Target Audience publish check released on 5 Dec: if that check still requires an audience the form no longer lets you set, publishing a new ILT program could be blocked outright. `learning_programs` still carries `audience_ids`, `audience_all_levels` and `audience_all_departments` | 11 Dec 2026 |
+
+---
+
 ## 1a. Trainer Checklist — pre-training rebuild (10 Dec 2026)
 
 Approved by the owner in session on 10 Dec 2026. Built in Preview. **Both migrations were applied on 11 Dec 2026** via the Supabase SQL Editor and verified by read-back: 3 roster columns, 1 stamping trigger, template now 7 pre / 5 post items, title unchanged.
