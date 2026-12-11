@@ -9758,6 +9758,17 @@ function _lpWizReviewHtml(p,summary){
 }
 /* New training can be saved with its title, delivery type and category. */
 let _lpCreateErrs={};
+// v5.25a (2026-12-11, per Sandra): the create-draft validation messages were written once by
+// lpCreateDraft() and never re-evaluated, so "Enter a training title." stayed on screen after the
+// title had been typed. Clear a message the moment its own field is filled. The error node is
+// removed in place rather than by re-rendering, because a re-render on every keystroke would
+// steal focus out of the input being typed into.
+function _lpCreateErrClear(key){
+  if(!_lpCreateErrs[key]) return;
+  delete _lpCreateErrs[key];
+  const el=document.getElementById({title:'lp-d-title',type:'lp-d-type',cat:'lp-d-cat'}[key]);
+  el?.closest('.lp-info-edit')?.querySelector('.lp-field-err')?.remove();
+}
 function _lpTrainingCardHeading(title,description,icon,id=''){
   const heading=id?`<h2 id="${id}" class="lp-wz-t" tabindex="-1">${title}</h2>`:`<h4 class="lp-wz-t">${title}</h4>`;
   return `<div class="lp-create-head"><span class="lp-create-card-icon" aria-hidden="true">${icon}</span><div>${heading}<p>${description}</p></div></div>`;
@@ -9778,12 +9789,12 @@ function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetail
   const field=(label,id,input,value,{required=false,error='',hint=''}={})=>`<div class="lp-info-edit">${editing
     ?`<label for="${id}">${label}${required?' <span class="req">*</span>':''}</label>${input}${error}`
     :`<div class="lp-detail-label">${label}</div><div class="lp-detail-value">${value||'Not set'}</div>`}${hint}</div>`;
-  const typeChange=isNew?`renderLearningPrograms();document.getElementById('lp-d-type')?.focus({preventScroll:true})`:'lpProgramTypeChanged(this.value)';
+  const typeChange=isNew?`_lpCreateErrClear('type');renderLearningPrograms();document.getElementById('lp-d-type')?.focus({preventScroll:true})`:'lpProgramTypeChanged(this.value)';
   const details=_lpCreateCard('lp-training-details','Training Details','Define the essential information about this training.',window._ico('clipboard'),`
-    ${field('Training Title','lp-d-title',`<input id="lp-d-title" class="form-control" type="text" ${isNew?'maxlength="200" ':''}value="${esc(p.title||'')}" placeholder="e.g. Coaching Fundamentals" aria-required="true"${disabled(edRev)}>`,esc(p.title||''),{required:true,error:err('title')})}
+    ${field('Training Title','lp-d-title',`<input id="lp-d-title" class="form-control" type="text" ${isNew?'maxlength="200" ':''}value="${esc(p.title||'')}" placeholder="e.g. Coaching Fundamentals" aria-required="true" oninput="_lpCreateErrClear('title')"${disabled(edRev)}>`,esc(p.title||''),{required:true,error:err('title')})}
     <div class="lp-create-row">
       ${field('Delivery Type','lp-d-type',`<select id="lp-d-type" class="form-control"${isNew?' aria-required="true"':''} onchange="${typeChange}"${disabled(edFull)}><option value="">Select delivery type</option>${_lpTypes().map(t=>`<option value="${t}"${p.deliveryType&&_lpProgramTypeValue(p.deliveryType)===t?' selected':''}>${_lpProgramTypeLabel(t)}</option>`).join('')}</select>`,p.deliveryType?esc(_lpProgramTypeLabel(p.deliveryType)):'',{required:isNew,error:err('type')})}
-      ${field('Category','lp-d-cat',`<select id="lp-d-cat" class="form-control"${isNew?' aria-required="true"':''}${disabled(edDetails)}><option value="">Select category</option>${[...cats,...(currentCategory?[currentCategory]:[])].map(c=>`<option value="${esc(c.id)}"${c.id===p.categoryId?' selected':''}>${esc(c.name)}</option>`).join('')}</select>`,esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||''),{required:isNew,error:err('cat')})}
+      ${field('Category','lp-d-cat',`<select id="lp-d-cat" class="form-control"${isNew?' aria-required="true"':''} onchange="_lpCreateErrClear('cat')"${disabled(edDetails)}><option value="">Select category</option>${[...cats,...(currentCategory?[currentCategory]:[])].map(c=>`<option value="${esc(c.id)}"${c.id===p.categoryId?' selected':''}>${esc(c.name)}</option>`).join('')}</select>`,esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||''),{required:isNew,error:err('cat')})}
     </div>
     ${field('Training Description','lp-desc',`<textarea id="lp-desc" class="form-control" rows="3" placeholder="Describe the purpose and expected outcomes."${disabled(edDetails)}>${esc(p.description||'')}</textarea>`,esc(p.description||''))}`);
   const legacyIds=d.audienceIds||[];
@@ -9793,7 +9804,7 @@ function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetail
       ${_lpMetaReady()?`<div class="lp-info-edit">${editing?'<label for="lp-pick-prereq">Prerequisites <span class="lp-muted">(optional)</span></label>':'<div class="lp-detail-label">Prerequisites</div>'}<div id="lp-prereq-chips">${_lpPrereqChips(d,editing)}</div>
         ${editing?`<div class="lp-pick"><input type="search" class="form-control" id="lp-pick-prereq" placeholder="Search existing programs or prerequisites" autocomplete="off" oninput="lpPickInput('prereq',this.value)"${isNew?'':` onkeydown="if(event.key==='Enter'){event.preventDefault();lpTeamPrereqAddTyped()}"`}><div class="lp-pick-res" id="lp-pick-res-prereq"></div></div>`:''}</div>`:''}
     `):'';
-  const checklist=ilt?field('Default Training Checklist','lp-d-checklist',`<select id="lp-d-checklist" class="form-control" aria-describedby="lp-training-checklist-hint"${disabled(edDetails)}><option value="">Select a checklist</option>${checklists.map(t=>`<option value="${esc(t.id)}"${t.id===p.checklistTemplateId?' selected':''}>${esc(t.title)}${t.isActive?'':' (inactive)'}</option>`).join('')}</select>`,esc(checklists.find(t=>t.id===p.checklistTemplateId)?.title||''),{hint:'<small id="lp-training-checklist-hint" class="lp-muted">Applied to sessions created from this training.</small>'}):'';
+  const checklist=ilt&&!isNew?field('Default Training Checklist','lp-d-checklist',`<select id="lp-d-checklist" class="form-control" aria-describedby="lp-training-checklist-hint"${disabled(edDetails)}><option value="">Select a checklist</option>${checklists.map(t=>`<option value="${esc(t.id)}"${t.id===p.checklistTemplateId?' selected':''}>${esc(t.title)}${t.isActive?'':' (inactive)'}</option>`).join('')}</select>`,esc(checklists.find(t=>t.id===p.checklistTemplateId)?.title||''),{hint:'<small id="lp-training-checklist-hint" class="lp-muted">Applied to sessions created from this training.</small>'}):'';
   const resources=(p.learningResources||[]).filter(x=>(x.title||'').trim());
   const resourceSection=!isNew&&_lpV504Ready()?`<details class="lp-create-res"${_lpAccOpen.res?' open':''} ontoggle="_lpAccOpen.res=this.open"><summary>Learning Resources${resources.length?` (${resources.length})`:''}</summary>${_lpResourceListHtml(resources)}</details>`:'';
   const folderUrl=_lpSafeResourceUrl(p.resourceUrl);

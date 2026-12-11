@@ -84,6 +84,19 @@ Released together because they are coupled: `LP_WIZ` always renders a Learning R
 
 ---
 
+## 1e. Weekend revision log — Preview only, NOT released to Live
+
+The owner is testing on Live and feeding back; fixes go to **Preview first** and are released to Live in batches, not one at a time. Keep appending here. Live is on **v5.25** (`index.html` at `10391d6`); anything below marked *Preview* is not on Live yet.
+
+| Rev | What | Reported | State |
+| --- | --- | --- | --- |
+| v5.25a | **Stale create-draft validation.** `lpCreateDraft()` wrote `_lpCreateErrs` once and nothing recomputed it, so "Enter a training title.", "Select a delivery type." and "Select a category." stayed on screen after the fields were filled. Each field now clears its own message on input/change via `_lpCreateErrClear()`. The node is removed in place, not by re-rendering, because re-rendering per keystroke steals focus from the input. The delivery-type select already re-rendered on change, so it clears first or the stale message returns | 11 Dec, Live | **Preview** |
+| v5.25a | **Default Training Checklist removed from Create Training.** `const checklist=ilt` → `ilt&&!isNew`. Still shown when editing an existing program, which is where it is needed: publishing an instructor-led program requires a checklist, and that check is unchanged | 11 Dec, Live | **Preview** |
+
+**Before the next release to Live:** record the pre-release SHA, copy `preview/index.html` to `index.html` unchanged, and mark the rows above as released with the date.
+
+---
+
 ## 1a. Trainer Checklist — pre-training rebuild (10 Dec 2026)
 
 Approved by the owner in session on 10 Dec 2026. Built in Preview. **Both migrations were applied on 11 Dec 2026** via the Supabase SQL Editor and verified by read-back: 3 roster columns, 1 stamping trigger, template now 7 pre / 5 post items, title unchanged.
