@@ -1573,6 +1573,28 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
     .lp-design-activities td{vertical-align:top}
     .lp-design-activities .lp-ttopic{display:block;overflow-wrap:anywhere}
     .lp-design-during-evals{margin-top:16px}
+    .lp-obj-card .lp-design-body{padding-top:4px}
+    .lp-obj-label{display:block;font-size:12.5px;font-weight:700;color:var(--text2);margin-bottom:6px}
+    .lp-obj-tlo{margin:0;font-size:14px;line-height:1.6;color:var(--text)}
+    .lp-obj-list{margin:0;padding-left:22px;display:grid;gap:8px}
+    .lp-obj-list li{display:flex;align-items:center;gap:8px}
+    .lp-obj-list.lp-obj-read li{display:list-item;font-size:13.5px;line-height:1.6;color:var(--text)}
+    .lp-obj-list input{flex:1;min-width:0}
+    .lp-obj-chip{display:inline-block;margin-top:5px;padding:2px 7px;border-radius:4px;background:var(--pri-lt);color:var(--pri);font-size:10.5px;font-weight:700;letter-spacing:.02em}
+    .lp-obj-chip--none{background:var(--bg);color:var(--text3);font-weight:600}
+    .lp-obj-sel{margin-top:5px;font-size:11.5px;padding:3px 6px;height:auto}
+    .lp-cov-warn{margin:0 0 10px;font-size:12.5px;color:var(--amber);background:var(--amber-lt);border:1px solid #fde68a;border-radius:var(--r-sm);padding:8px 10px;line-height:1.55}
+    .lp-cov-ok{margin:0 0 10px;font-size:12.5px;color:var(--green);background:var(--green-lt);border:1px solid #bbf7d0;border-radius:var(--r-sm);padding:8px 10px}
+    .lp-cov-list{display:grid;gap:2px}
+    .lp-cov-row{display:grid;grid-template-columns:62px 1fr 34% 92px;gap:10px;align-items:start;padding:9px 0;border-top:1px solid var(--border)}
+    .lp-cov-row .lp-obj-chip{margin-top:1px}
+    .lp-cov-text{font-size:12.5px;color:var(--text);line-height:1.5}
+    .lp-cov-by{font-size:12px;color:var(--text2);line-height:1.5}
+    .lp-cov-by em{color:var(--amber);font-style:normal}
+    .lp-cov-badge{font-size:11px;font-weight:600;padding:3px 8px;border-radius:var(--r-sm);text-align:center}
+    .lp-cov-badge.is-ok{background:var(--green-lt);color:var(--green)}
+    .lp-cov-badge.is-gap{background:var(--amber-lt);color:var(--amber)}
+    .lp-cov-extra{margin-top:10px;font-size:12px;color:var(--text3);line-height:1.5}
     .lp-rowmenu-wrap{position:relative;display:inline-block}
     .lp-rowmenu{display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:60;min-width:176px;background:var(--white);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--sh-lg);padding:4px}
     .lp-rowmenu-wrap.open .lp-rowmenu{display:block}
@@ -4148,6 +4170,10 @@ const _FIELD_MAPS = {
     createdAt:'created_at', updatedAt:'updated_at',
     confirmedAt:'confirmed_at', confirmedBy:'confirmed_by', deliveryFinalizedAt:'delivery_finalized_at',
     deliveryFinalizedBy:'delivery_finalized_by', checklistScheduleHistory:'checklist_schedule_history',
+    // Roster confirmation (2026-12-10, per Sandra): rosterConfirmedOn is the trainer's claimed
+    // date that the confirmed trainee list arrived; rosterConfirmedAt/By are server-stamped by
+    // trg_zz_stamp_roster_confirmation and are never client-writable.
+    rosterConfirmedOn:'roster_confirmed_on', rosterConfirmedAt:'roster_confirmed_at', rosterConfirmedBy:'roster_confirmed_by',
     // Phase 5 (Training Implementations) foundation columns -- additive, existing Training
     // Sessions module/UI does not read or write these yet.
     deliveryType:'delivery_type', coFacilitatorId:'co_facilitator_id', audience:'audience',
@@ -6565,6 +6591,134 @@ function _lpDesignDueValue(phase,r){
 /* v5.21b (2026-12-05): editable in ordinary edit mode as well as the guided wizard. Scope still
    decides what may change (a minor revision or a details-only edit must not rewrite the design),
    and inside the wizard it still only applies on the Training Design step. */
+
+/* ══════════════════════════════════════════════════════════════════════════════════════════════
+   v5.22 (2026-12-05, per Sandra): Learning Objectives on Training Design.
+
+   REFERENCE ONLY, deliberately. A Terminal Learning Objective and its Enabling Learning Objectives
+   say what the training is for -- "a snapshot of what this journey is all about" -- so a trainer or
+   a reviewer opening the program can see the intent before the activities. They are NOT linked to
+   evaluations yet; the owner's call, and it keeps this small.
+
+   Each objective still gets a stable `id` it never shows. Nothing reads it today. It exists so that
+   linking an evaluation to the objective it measures is a later addition rather than a rebuild --
+   the same reason evaluation items carry a seriesId.
+
+   Stored as a `training_objectives` entry in the program's existing `components` jsonb, beside the
+   phase plan. No migration.
+   ══════════════════════════════════════════════════════════════════════════════════════════════ */
+function _lpObjectives(p){
+  return (p?.components||[]).find(c=>c?.type==='training_objectives')||null;
+}
+function _lpEnsureObjectives(p){
+  let o=_lpObjectives(p);
+  if(!o){ o={type:'training_objectives',tlo:'',elos:[]}; p.components=[...(p.components||[]),o]; }
+  if(!Array.isArray(o.elos)) o.elos=[];
+  return o;
+}
+function _lpNewObjectiveId(){
+  try { return crypto.randomUUID(); } catch { return 'elo-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+}
+function _lpObjectivesHtml(p,editing){
+  const esc=Utils.esc, o=_lpObjectives(p), tlo=(o?.tlo||'').trim(), elos=(o?.elos||[]);
+  const filled=elos.filter(e=>(e.text||'').trim());
+  if(!editing&&!tlo&&!filled.length) return '';
+  const body=editing?`
+    <label class="lp-obj-label" for="lp-tlo">Terminal Learning Objective <span class="lp-muted">· what a learner can do by the end</span></label>
+    <textarea id="lp-tlo" class="form-control" rows="2" maxlength="600" placeholder="By the end of this training, participants will be able to…" oninput="lpObjectiveField('tlo',null,this.value)">${esc(o?.tlo||'')}</textarea>
+    <div class="lp-obj-label" style="margin-top:14px">Enabling Learning Objectives <span class="lp-muted">· the steps that get them there</span></div>
+    <ol class="lp-obj-list">${elos.map((e,i)=>`<li>
+      <input id="lp-elo-${i}" class="form-control" maxlength="400" value="${esc(e.text||'')}" aria-label="Enabling objective ${i+1}" placeholder="Participants will be able to…" oninput="lpObjectiveField('elo',${i},this.value)">
+      <button type="button" class="lp-icon-btn" aria-label="Remove objective ${i+1}" title="Remove" onclick="lpObjectiveRemove(${i})">${_lpIc(LP_IC.x)}</button>
+    </li>`).join('')}</ol>
+    <button type="button" class="lp-add-topic" onclick="lpObjectiveAdd()">+ Add Objective</button>`
+  :`
+    ${tlo?`<div class="lp-obj-label">Terminal Learning Objective</div><p class="lp-obj-tlo">${esc(tlo)}</p>`:''}
+    ${filled.length?`<div class="lp-obj-label" style="margin-top:12px">Enabling Learning Objectives</div>
+      <ol class="lp-obj-list lp-obj-read">${filled.map(e=>`<li>${esc(e.text)}</li>`).join('')}</ol>`:''}
+    ${!tlo&&!filled.length?'<p class="lp-muted lp-design-note">No objectives recorded.</p>':''}`;
+  return `<section class="card lp-card lp-design-card lp-obj-card" aria-labelledby="lp-obj-heading">
+    <div class="lp-card-hd lp-design-phase-hd">
+      <div class="lp-design-heading"><span class="lp-design-icon" aria-hidden="true">${_lpIc(LP_IC.checks,18)}</span>
+        <div><h3 id="lp-obj-heading" class="lp-card-t">Learning Objectives</h3>
+        <p class="lp-design-caption lp-muted">What this training is for. Shown to anyone opening the program.</p></div></div>
+    </div>
+    <div class="lp-design-body">${body}</div>
+  </section>`;
+}
+function _lpEloOptions(p){
+  return (_lpObjectives(p)?.elos||[]).map((e,i)=>({id:e.id,no:i+1,text:(e.text||'').trim()})).filter(e=>e.text);
+}
+function _lpEloLabel(p,id){
+  const e=_lpEloOptions(p).find(x=>x.id===id);
+  return e?`ELO ${String(e.no).padStart(2,'0')}`:'';
+}
+function _lpObjectiveCell(phase,r,i,editing){
+  const p=_lpCur(), esc=Utils.esc;
+  if(!_lpDesignRowLevel(r)) return '';                 // an ordinary activity measures nothing
+  const opts=_lpEloOptions(p), current=r.item.objectiveId||'';
+  if(!editing){
+    const label=_lpEloLabel(p,current);
+    return label?`<span class="lp-obj-chip" title="Measures this objective">${label}</span>`
+                :'<span class="lp-obj-chip lp-obj-chip--none" title="Measures no stated objective">Program-wide</span>';
+  }
+  if(!opts.length) return '<span class="lp-obj-chip lp-obj-chip--none" title="Add objectives above to link this">No objectives yet</span>';
+  return `<select class="form-control lp-obj-sel" aria-label="Objective measured, row ${i+1}" title="Which objective this measures" onchange="lpDesignRowField('${phase}','${r.src}',${r.i},'objectiveId',this.value)">
+    <option value="">Program-wide</option>
+    ${opts.map(e=>`<option value="${esc(e.id)}"${e.id===current?' selected':''}>ELO ${String(e.no).padStart(2,'0')} &middot; ${esc(e.text.length>52?e.text.slice(0,52)+'…':e.text)}</option>`).join('')}
+  </select>`;
+}
+/* Coverage: does every objective have something that checks it? Advisory, never a publish blocker
+   -- an objective with no evidence is usually a design flaw and occasionally a deliberate choice. */
+function _lpObjectiveCoverage(p){
+  const elos=_lpEloOptions(p);
+  const evals=LP_DESIGN_PHASE_ORDER.flatMap(ph=>_lpDesignRows(p,ph)).filter(r=>_lpDesignRowLevel(r));
+  return {
+    elos:elos.map(e=>({...e,evals:evals.filter(r=>r.item.objectiveId===e.id)})),
+    unlinked:evals.filter(r=>!r.item.objectiveId),
+    total:evals.length
+  };
+}
+function _lpCoverageHtml(p){
+  const esc=Utils.esc, c=_lpObjectiveCoverage(p);
+  if(!c.elos.length&&!c.total) return '';
+  const gaps=c.elos.filter(e=>!e.evals.length).length;
+  const head=!c.elos.length
+    ? '<p class="lp-muted" style="font-size:12.5px;margin:0">No enabling objectives recorded, so there is nothing to check against. Add them in Training Design.</p>'
+    : gaps
+      ? `<p class="lp-cov-warn">${gaps} objective${gaps===1?' is':'s are'} taught but never measured. You can still publish &mdash; this is a design question, not a rule.</p>`
+      : '<p class="lp-cov-ok">Every objective has something that checks it.</p>';
+  const rows=c.elos.map(e=>`<div class="lp-cov-row">
+    <span class="lp-obj-chip">ELO ${String(e.no).padStart(2,'0')}</span>
+    <span class="lp-cov-text">${esc(e.text)}</span>
+    <span class="lp-cov-by">${e.evals.length?e.evals.map(r=>esc(_lpDesignRowTitle(r)||'Untitled')).join(', '):'<em>Nothing measures this</em>'}</span>
+    <span class="${e.evals.length?'lp-cov-badge is-ok':'lp-cov-badge is-gap'}">${e.evals.length?'Covered':'No evidence'}</span>
+  </div>`).join('');
+  const extra=c.unlinked.length?`<div class="lp-cov-extra">${c.unlinked.length} evaluation${c.unlinked.length===1?'':'s'} measure${c.unlinked.length===1?'s':''} no stated objective &mdash; often right, worth a glance.</div>`:'';
+  return `<div class="card lp-card"><div class="lp-card-hd"><span class="lp-card-t">Objective coverage</span></div>
+    ${head}${rows?`<div class="lp-cov-list">${rows}</div>`:''}${extra}</div>`;
+}
+function lpObjectiveField(kind,i,value){
+  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
+  const o=_lpEnsureObjectives(p);
+  if(kind==='tlo'){ o.tlo=value; return; }
+  if(!o.elos[i]) return;
+  o.elos[i].text=value;                 // no re-render: typing must not lose the cursor
+}
+function lpObjectiveAdd(){
+  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
+  const o=_lpEnsureObjectives(p);
+  o.elos.push({id:_lpNewObjectiveId(),text:''});
+  renderLearningPrograms();
+  document.getElementById('lp-elo-'+(o.elos.length-1))?.focus();
+}
+function lpObjectiveRemove(i){
+  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
+  const o=_lpEnsureObjectives(p);
+  o.elos.splice(i,1);
+  renderLearningPrograms();
+}
+
 function _lpDesignGuard(p){
   return !!p&&_lpEditMode&&['full','smart'].includes(_lpEditScope)&&(!_lpWizOn(p)||_lpWiz.step==='curr');
 }
@@ -6637,7 +6791,7 @@ function _lpDesignRowHtml(p,phase,r,i,editing,slt){
   const cell=key=>{
     switch(key){
       case 'n': return `<td class="lp-tnum">${i+1}</td>`;
-      case 'title': return `<td>${editing&&!fixed?`<input id="lp-design-${phase}-${r.src}-${r.i}" class="form-control" aria-label="Activity name, row ${i+1}" value="${esc(title)}" placeholder="${r.src==='l4'?'What the training should move':'Enter an activity name'}" maxlength="200" oninput="lpDesignRowField('${phase}','${r.src}',${r.i},'${_lpDesignTitleField(r.src)}',this.value)">`:`<span class="lp-ttopic">${esc(title||'—')}</span>`}</td>`;
+      case 'title': return `<td>${editing&&!fixed?`<input id="lp-design-${phase}-${r.src}-${r.i}" class="form-control" aria-label="Activity name, row ${i+1}" value="${esc(title)}" placeholder="${r.src==='l4'?'What the training should move':'Enter an activity name'}" maxlength="200" oninput="lpDesignRowField('${phase}','${r.src}',${r.i},'${_lpDesignTitleField(r.src)}',this.value)">`:`<span class="lp-ttopic">${esc(title||'—')}</span>`}${_lpObjectiveCell(phase,r,i,editing)}</td>`;
       case 'level': return `<td>${_lpDesignLevelCell(phase,r,i,editing)}</td>`;
       case 'method': return `<td>${_lpDesignMethodCell(phase,r,i,editing,slt)}</td>`;
       case 'evaluator': return `<td>${_lpDesignEvaluatorCell(phase,r,i,editing)}</td>`;
@@ -6897,6 +7051,8 @@ function _lpLoadAgendaPlanning(p){
     a.design={evaluation:evaluation||'',criteria:criteria||'',...(levelDetails?{levelDetails}:{})};
   });
 }
+/* v5.22: objectives live in the same `components` array as the phase plan, so every helper that
+   rebuilds components has to carry them through untouched. */
 function _lpAgendaPlanningComponents(p,agenda){
   const plan=_lpPhasePlan(p);
   const keys=_lpAgendaPlanningKeys(agenda), planning=_lpAgendaPlanning(p);
@@ -9283,7 +9439,7 @@ function _lpDetailHtml(p){
     <div class="lp-eval-summary"><div class="lp-eval-chips">${lvChip('L1',ec.l1,...LV.L1)}${lvChip('L2',ec.l2.enabled,...LV.L2)}${lvChip('L3',ec.l3.enabled,...LV.L3)}${lvChip('L4',ec.l4.enabled,...LV.L4)}</div>
       <span class="lp-tl2-cap">Hover an item for details</span>${tlHtml}</div>
   </div>`;
-  const design=()=>_lpDesignSummary(p,sltCur)+_lpDesignPhaseHtml(p,'pre',designEdit)+agenda+_lpDesignPhaseHtml(p,'post',designEdit);
+  const design=()=>_lpObjectivesHtml(p,designEdit)+_lpDesignSummary(p,sltCur)+_lpDesignPhaseHtml(p,'pre',designEdit)+agenda+_lpDesignPhaseHtml(p,'post',designEdit);
   let body;
   if(_lpTab==='impl') body=_lpImplementationsHtml(p);
   else if(_lpTab==='audit') body=_lpAuditHtml(p);
@@ -9597,6 +9753,7 @@ function _lpWizReviewHtml(p,summary){
   const comp=_lpReqOn()?`<div class="lp-qd-row"><span>Compliance</span><span>${_lpReqChip(r)}</span></div>`:'';
   return `<div class="lp-wz-rvgrid"><div class="card lp-card"><div class="lp-card-hd"><span class="lp-card-t">Readiness</span></div>${rows}</div>
     <div style="display:flex;flex-direction:column;gap:12px"><div class="card lp-card"><div class="lp-card-hd"><span class="lp-card-t">${pend?'Review decision':'Publishing'}</span></div><div style="font-size:13px;margin-bottom:10px">${how}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${acts}</div></div>
+    ${_lpCoverageHtml(p)}
     <div class="card lp-card"><div class="lp-card-hd"><span class="lp-card-t">At a glance</span></div>${_lpMetaReady()?_lpOwnershipFields(_lpTeamDraft||p,ed&&!!_lpTeamDraft):''}${aud}${comp}</div>${summary}</div></div>`;
 }
 /* New training can be saved with its title, delivery type and category. */
@@ -10449,7 +10606,8 @@ async function lpSaveDraft(afterCreate){
   const strict=p.status==='active';
   const keepPlanning=x=>({...(x.phase?{phase:x.phase}:{}),...(x.title?{title:String(x.title).trim()}:{}),
     ...(x.minutes!==''&&x.minutes!=null?{minutes:Number(x.minutes)||null}:{}),...(x.required?{required:true}:{}),
-    ...(x.daysBefore!==''&&x.daysBefore!=null?{daysBefore:x.daysBefore}:{}),...(x.methods?.length?{methods:x.methods}:{})});
+    ...(x.daysBefore!==''&&x.daysBefore!=null?{daysBefore:x.daysBefore}:{}),...(x.methods?.length?{methods:x.methods}:{}),
+    ...(x.objectiveId?{objectiveId:x.objectiveId}:{})});
   const assessments=[];
   if(ec.l2.enabled) for(const [i,a] of (p.assessments||[]).entries()){
     const name=(a.name||'').trim(), score=a.passingScore;
@@ -18297,6 +18455,55 @@ function _tdcklTemplateItemKind(title,it){
     'complete & submit training report':'report'})[task]||'';
 }
 
+// Roster-dependent items (2026-12-10, per Sandra): items a trainer physically cannot do until the
+// confirmed trainee list exists. Judging them against the session date marks the trainer late for
+// a delay the requesting department owns, so when the recorded roster date falls after the item's
+// target, the timing reads "Late roster" instead of "Overdue". Matched by task text, the same way
+// _tdcklTemplateItemKind matches the automatically-tracked rows -- renaming one of these items in
+// the template silently drops it out of this treatment.
+const TDCKL_ROSTER_TASKS=new Set(['participant roster confirmed','participants enrolled in lms',
+  'materials & attendance sheet ready to headcount']);
+function _tdcklIsRosterItem(it){ return TDCKL_ROSTER_TASKS.has((it&&it.task||'').trim().toLowerCase()); }
+function _tdcklRosterDate(s){ return s&&Object.hasOwn(s,'rosterConfirmedOn')?(s.rosterConfirmedOn||''):''; }
+
+// The schedule milestone as a read-only checklist row (2026-12-10, per Sandra: "I still want to
+// put it there as something that's automatic"). The template item was removed on 2026-11-27 and
+// the database strips it from new checklists, so there is no stored item to render -- this
+// synthesises one for display only, inside _tdcklBoardHtml. It is deliberately NOT added to
+// _tdcklItemsWithStatus, so report closeout, the Overview widget and every other consumer of that
+// function are unaffected.
+function _tdcklScheduleAutoItem(s){
+  if(!_tdcklUsesVerifiedWorkflow(s)) return null;
+  const at=s.confirmedAt||null;
+  return {task:'Training Implementation Created & Confirmed in LEAP',
+    description:'Recorded automatically when this session was confirmed as Scheduled. No trainer action is required.',
+    phase:'pre', mandatory:true, timelineDays:0, notes:[], custom:false,
+    _i:null, _auto:true, _kind:'schedule', _target:null,
+    _status:at?'completed':'not_started',
+    _timing:at?'On time':'Pending',
+    _automaticEvent:at?{action:'auto',at,actorId:s.confirmedBy||null,dueOn:null,result:'on_time'}:null};
+}
+
+// Roster received control (2026-12-10). Only rendered once roster_confirmed_on exists on the
+// session row, so this stays inert until migration 20261210134600 is applied.
+function _tdcklRosterControlHtml(s){
+  if(!_tdcklUsesVerifiedWorkflow(s)||!Object.hasOwn(s,'rosterConfirmedOn')) return '';
+  const locked=_tdcklPhaseLocked(s,'pre');
+  const entered=s.rosterConfirmedAt?`<span style="color:var(--text3)">recorded ${Utils.esc(_tdcklWhen(s.rosterConfirmedAt))}</span>`:'';
+  return `<div style="font-size:11.5px;color:var(--text3);margin-top:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+    <label for="tdckl-roster-on">Roster received:</label>
+    <input type="date" id="tdckl-roster-on" class="form-control" style="font-size:11px;padding:3px 5px;width:138px" value="${Utils.esc(s.rosterConfirmedOn||'')}" max="${_todayStr()}" ${locked?'disabled':''} onchange="_tdcklSetRosterDate('${s.id}',this.value)">
+    ${entered}
+  </div>`;
+}
+async function _tdcklSetRosterDate(sessionId,val){
+  try{
+    await TrSessionDB.update(sessionId,{rosterConfirmedOn:val||null});
+    renderTrainingDetail();
+    toast(val?'Roster received date saved.':'Roster received date cleared.','success');
+  }catch(e){ /* error already surfaced */ }
+}
+
 function _tdcklItemsWithStatus(s,row){
   const verified=_tdcklUsesVerifiedWorkflow(s);
   const report=verified?TrainingReportsDB.all().find(r=>r.sessionId===s.id):null;
@@ -18339,6 +18546,14 @@ function _tdcklItemsWithStatus(s,row){
       const overdue=it.deadlineMissed||target&&_todayStr()>target;
       task._timing=overdue?'Overdue':'Pending';
       task._status=overdue?'pending':'not_started';
+    }
+    // Late roster (2026-12-10): a roster-dependent item whose confirmed list arrived after its
+    // target was never actionable in time, so it reads Late roster rather than Overdue/Late and
+    // the delay sits with the requesting department. Timing only -- the item's status and the
+    // stored deadlineMissed flag are left exactly as they are.
+    if(_tdcklIsRosterItem(task)&&['Overdue','Late'].includes(task._timing)){
+      const rosterOn=_tdcklRosterDate(s);
+      if(rosterOn&&task._target&&rosterOn>task._target) task._timing='Late roster';
     }
     return [task];
   });
@@ -18425,7 +18640,7 @@ function _tdcklOpenHistory(rowId,itemIndex){
 
 function _tdcklTimingHtml(it){
   const timing=it._timing;
-  const color=['Late','Overdue','Deadline missed'].includes(timing)?'#854d0e':timing==='On time'?'#166534':'var(--text2)';
+  const color=['Late','Overdue','Deadline missed','Late roster'].includes(timing)?'#854d0e':timing==='On time'?'#166534':'var(--text2)';
   return `<span class="tdckl-timing" style="color:${color}">${Utils.esc(timing||'—')}</span>`;
 }
 
@@ -18976,7 +19191,8 @@ function _tdcklSessionDatesLabel(s){
 
 function _tdcklBoardHtml(s,row){
   const verified=_tdcklUsesVerifiedWorkflow(s);
-  const withStatus=_tdcklItemsWithStatus(s,row);
+  const autoSchedule=_tdcklScheduleAutoItem(s);
+  const withStatus=autoSchedule?[autoSchedule,..._tdcklItemsWithStatus(s,row)]:_tdcklItemsWithStatus(s,row);
   const overallApplicable=withStatus.filter(it=>it._status!=='na').length;
   const overallCompleted=withStatus.filter(it=>it._status==='completed').length;
   const overallPct=overallApplicable>0?Math.round((overallCompleted/overallApplicable)*100):0;
@@ -18997,16 +19213,16 @@ function _tdcklBoardHtml(s,row){
       const noteBubble=_tdcklNoteBubbleHtml(row.id,it._i,(it.notes||[]).length);
       const remove=locked||(verified&&(!it.custom||it.completionEvents?.length||it.completedOn||it.isNA||it.notes?.length))?'':`<button class="btn btn-sm btn-ghost" style="color:var(--red);padding:2px 5px" title="Remove item" aria-label="Remove checklist item" onclick="_tdcklDeleteItem('${row.id}',${it._i})">✕</button>`;
       return `<tr>
-        <td style="font-size:11px;color:var(--text3);padding:6px 4px;white-space:nowrap;vertical-align:top">${it._i+1}</td>
-        <td style="font-size:12.5px;padding:6px 4px;vertical-align:top">${Utils.esc(it.task)}${mandatoryMark}${infoIcon}${noteBubble}${verified?remove:''}</td>
-        <td style="font-size:11px;color:var(--text3);padding:6px 4px;white-space:nowrap;vertical-align:top">${verified&&it._target?Utils.esc(Utils.formatDate(it._target)):_tdcklTargetDateLabel(s,it.phase||'pre',it.timelineDays)}</td>
+        <td style="font-size:11px;color:var(--text3);padding:6px 4px;white-space:nowrap;vertical-align:top">${it._auto?'&mdash;':it._i+1}</td>
+        <td style="font-size:12.5px;padding:6px 4px;vertical-align:top">${Utils.esc(it.task)}${mandatoryMark}${infoIcon}${it._auto?'':noteBubble}${verified&&!it._auto?remove:''}</td>
+        <td style="font-size:11px;color:var(--text3);padding:6px 4px;white-space:nowrap;vertical-align:top">${it._auto?'&mdash;':(verified&&it._target?Utils.esc(Utils.formatDate(it._target)):_tdcklTargetDateLabel(s,it.phase||'pre',it.timelineDays))}</td>
         ${verified?`<td class="tdckl-completion-date">${_tdcklCompletionDate(it)}</td>`:''}
         <td style="padding:6px 4px;vertical-align:top">
           ${verified?_tdcklVerifiedStatusHtml(row,it,locked):`<span>${iconHtml}</span>`}
         </td>
         ${verified?`
           <td style="padding:6px 4px;vertical-align:top">${_tdcklTimingHtml(it)}</td>
-          <td style="padding:6px 4px;vertical-align:top">${_tdcklActionsHtml(s,row,it,locked)}</td>
+          <td style="padding:6px 4px;vertical-align:top">${it._auto?'':_tdcklActionsHtml(s,row,it,locked)}</td>
         `:`
           <td style="padding:6px 4px;vertical-align:top;white-space:nowrap"><input type="date" class="form-control" style="font-size:11px;padding:3px 5px;width:118px" value="${completedOnVal}" ${(it.isNA||locked)?'disabled':''} onchange="_tdcklSetCompletedOn('${row.id}',${it._i},this.value)"></td>
           <td style="padding:6px 2px;vertical-align:top">${remove}</td>
@@ -19062,6 +19278,7 @@ function _tdcklBoardHtml(s,row){
       <div>
         <div style="font-weight:700;font-size:14.5px">Checklist <span style="font-weight:400;color:var(--text3);font-size:12px">— ${Utils.esc(row.templateTitle||'')}</span></div>
         <div style="font-size:11.5px;color:var(--text3);margin-top:2px">Session Date${s.endDate&&s.endDate!==s.trainingDate?'s':''}: ${_tdcklSessionDatesLabel(s)}</div>
+        ${_tdcklRosterControlHtml(s)}
       </div>
       ${verified?'':_tdcklLegendHtml()}
     </div>
