@@ -7327,7 +7327,7 @@ const LP_REQ_MINOR=['ownerId','notes','completionDefinition'];
 const LP_REQ_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const LP_REQ_REQUIRED_FROM='2026-11-18'; // new programs created from this date must answer "Required?" before publishing
 let _lpReqEdit=null, _lpReqHist=false;
-function _lpReqOn(){ return window.LEAP_CHANNEL==='preview'; }
+function _lpReqOn(){ return true; } // v5.25 (2026-12-11, per Sandra): released to Live. Was LEAP_CHANNEL==='preview'. Gates the Learning Requirements step AND, through _lpAudOn(), the Target Audience job-level and department selectors. Released together with _lpRevOn() because LP_WIZ always renders a Learning Requirements step, which would be empty without it.
 function _lpReqFor(fid){ return (Cache.data[Store.LP_REQS]||[]).find(r=>r.programFamilyId===fid)||null; }
 function _lpReqLabel(r){ return r?`r${r.ruleNo}.${r.ruleRev}`:''; }
 function _lpReqLevels(){ return (Cache.data[Store.COMP_LEVELS]||[]).filter(x=>x.isActive!==false).sort((a,b)=>(a.sortOrder||0)-(b.sortOrder||0)); }
@@ -9600,7 +9600,7 @@ function _lpActivateBtn(p){
    Draft -> Submit for Review (any author; locked while in review) -> approver: Approve & Publish, or Return with a note.
    Approvers = admins + "Program approver" switch (User Management). The database enforces it (migration 20261119090000).
    Drafts open in a 5-step guided view; every step is clickable (no locks); strict checks only at Submit / Publish. */
-function _lpRevOn(){ return window.LEAP_CHANNEL==='preview'; }
+function _lpRevOn(){ return true; } // v5.25 (2026-12-11, per Sandra): released to Live. Was LEAP_CHANNEL==='preview'. Gates the guided Create Training wizard and the review/publish workflow. The database rules behind that workflow have been enforced on Live since 5 Dec, so until now Live required approver-only publishing while showing no review interface.
 function _lpCanApprove(){ return !!(Auth.isAdmin||Auth.user?.lpApprover); }
 function _lpInReview(p){ return _lpRevOn()&&!!p&&p.status==='draft'&&p.reviewStatus==='pending'; }
 function _lpApproverNames(){ return (Cache.data.profiles||[]).filter(u=>u.isActive!==false&&(u.isAdmin||u.lpApprover)).map(u=>u.firstName).filter(Boolean).join(', ')||'an approver'; }
