@@ -1411,6 +1411,63 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
 .lp-fac-dialog legend,.lp-training-contact-fields legend{font-weight:650;padding:0 5px}
 .lp-fac-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media(max-width:480px){.lp-fac-fields{grid-template-columns:minmax(0,1fr)}}
+/* v5.25b (2026-12-11, per Sandra): Add Contributor / Add Facilitator modal rebuild. Replaces the
+   generic fieldset-and-radio look with the app's own modal language: header with icon, title and
+   description, a two-option path selector, a searchable people picker, selectable contribution
+   cards, a single owner toggle, and a right-aligned footer with consistently sized buttons.
+   Widths follow the UI standard: ~560px for an existing contact, ~880px two-column for a new one. */
+.lp-modal{inset:0;margin:auto;width:min(560px,calc(100% - 32px));padding:0;border:1px solid var(--border);border-radius:14px;background:var(--white);color:var(--text);box-shadow:0 18px 48px #0f172a33}
+.lp-modal.is-wide{width:min(880px,calc(100% - 32px))}
+.lp-modal::backdrop{background:#0f172a59}
+.lp-mo-hd{display:flex;align-items:flex-start;gap:12px;padding:20px 22px 14px}
+.lp-mo-ic{flex:0 0 40px;height:40px;border-radius:10px;background:#eff6ff;color:#2563eb;display:flex;align-items:center;justify-content:center}
+.lp-mo-ht{flex:1;min-width:0}
+.lp-mo-t{font-family:var(--font-heading,inherit);font-size:17px;font-weight:650;margin:0}
+.lp-mo-sub{font-size:12.5px;color:var(--text-muted,#64748b);margin-top:2px}
+.lp-mo-x{flex:0 0 auto;border:0;background:transparent;color:var(--text-muted,#64748b);cursor:pointer;border-radius:8px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;line-height:1}
+.lp-mo-x:hover{background:#f1f5f9;color:var(--text)}
+.lp-mo-bd{padding:0 22px 4px;display:grid;gap:16px;max-height:min(70vh,620px);overflow:auto}
+.lp-mo-ft{display:flex;justify-content:flex-end;gap:8px;padding:16px 22px 20px;margin-top:4px;border-top:1px solid var(--border-lt)}
+.lp-mo-ft .btn{padding:9px 18px;font-size:13.5px}
+.lp-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lp-seg button{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 12px;border:1.5px solid var(--border);background:#f8fafc;color:var(--text-muted,#64748b);border-radius:10px;font-size:13px;font-weight:600;cursor:pointer}
+.lp-seg button[aria-selected=true]{background:#eff6ff;border-color:#2563eb;color:#1d4ed8}
+.lpsdd{position:relative}
+.lpsdd-trig{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:8px 12px;border:1.5px solid var(--border);border-radius:10px;background:var(--white);font-size:13.5px;text-align:left;cursor:pointer;color:var(--text)}
+.lpsdd-trig .ph{color:var(--text-muted,#94a3b8)}
+.lpsdd-trig .car{margin-left:auto;color:var(--text-muted,#94a3b8);font-size:11px}
+.lpsdd-panel{display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:70;background:var(--white);border:1.5px solid var(--border);border-radius:10px;box-shadow:0 10px 28px #0f172a26;overflow:hidden}
+.lpsdd.open .lpsdd-panel{display:block}
+.lpsdd-srch{padding:8px 8px 4px}
+.lpsdd-list{max-height:240px;overflow:auto;padding:4px 6px 6px}
+.lpsdd-grp{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted,#94a3b8);padding:8px 8px 4px}
+.lpsdd-opt{display:block;width:100%;padding:8px;border:0;background:transparent;border-radius:8px;font-size:13.5px;text-align:left;cursor:pointer;color:var(--text)}
+.lpsdd-opt:hover,.lpsdd-opt.is-on{background:#eff6ff;color:#1d4ed8}
+.lpsdd-foot{border-top:1px solid var(--border-lt);padding:6px}
+.lpsdd-foot .lpsdd-opt{color:#1d4ed8;font-weight:600}
+.lpsdd-empty{padding:12px 8px;font-size:13px;color:var(--text-muted,#64748b)}
+.lp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.lp-card-opt{display:flex;align-items:center;gap:9px;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;font-size:13.5px;cursor:pointer;background:var(--white)}
+.lp-card-opt:has(input:checked){border-color:#2563eb;background:#eff6ff;color:#1d4ed8}
+.lp-card-opt input{margin:0}
+.lp-switch-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #bbf7d0;background:#f0fdf4;border-radius:10px}
+.lp-switch-tx{flex:1;min-width:0}
+.lp-switch-tx b{display:block;font-size:13.5px;color:#14532d}
+.lp-switch-tx span{font-size:12px;color:#3f6212}
+.lp-switch{position:relative;flex:0 0 42px;height:24px}
+.lp-switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:2}
+.lp-switch i{position:absolute;inset:0;background:#cbd5e1;border-radius:999px;transition:background .15s}
+.lp-switch i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;background:#fff;border-radius:50%;transition:transform .15s}
+.lp-switch input:checked+i{background:#2563eb}
+.lp-switch input:checked+i::after{transform:translateX(18px)}
+.lp-fld{display:grid;gap:6px}
+.lp-fld>label,.lp-mo-lbl{font-size:12.5px;font-weight:600}
+.lp-mo-lbl .req,.lp-fld .req{color:#dc2626}
+.lp-mo-hint{font-size:12px;color:var(--text-muted,#64748b)}
+.lp-mo-sec{display:grid;gap:10px}
+.lp-mo-2col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:620px){.lp-mo-2col{grid-template-columns:minmax(0,1fr)}.lp-seg{grid-template-columns:1fr}}
+.lp-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .lp-wz-miss{border:1px solid #fde68a;background:#fffbeb;color:#78350f;border-radius:8px;padding:8px 12px;font-size:12.5px}.lp-wz-foot{display:flex;align-items:center;gap:8px;padding:12px 0 4px;border-top:1px solid var(--border-lt);flex-wrap:wrap}.lp-wz-rv{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border-lt)}.lp-wz-rv:last-child{border-bottom:0}.lp-wz-rvgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start}.lp-rev-banner{border-radius:8px;padding:10px 14px;font-size:13px;margin:10px 0}.lp-rev-banner.is-pending{background:#faf5ff;color:#6b21a8;border:1px solid #e9d5ff}.lp-rev-banner.is-returned{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}.lp-pv-only{display:none}html.is-preview .lp-pv-only{display:block}@media (max-width:900px){.lp-wz-rvgrid{grid-template-columns:1fr}}.lp-aud-v{display:flex;gap:10px;font-size:13px;margin-top:6px}.lp-aud-k{flex:0 0 92px;color:var(--text-muted,#64748b);font-size:12px}.lp-aud-f{margin:8px 0 6px}.lp-req-aud{font-size:13px;margin:4px 0}.cmp-note-warn{background:#fffbeb;color:#78350f}.cmp-csv-row{display:flex;gap:8px;align-items:center;margin:4px 0 10px;flex-wrap:wrap}.cmp-banner.tone-warn{background:#fffbeb;color:#78350f}.cmp-banner{border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:14px}.cmp-steps{margin:8px 0 0;padding-left:18px;font-size:13px;display:grid;gap:6px}.cmp-plan-acts{display:flex;gap:8px;align-items:center;margin-top:12px}.cmp-in{width:90px;text-align:right;display:inline-block;padding:5px 8px}.cmp-ov{position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:900;display:flex;justify-content:flex-end}.cmp-dr{width:min(560px,100%);height:100%;background:#fff;display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(15,23,42,.15)}.cmp-dr-h{padding:16px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:12px}.cmp-dr-t{font-family:var(--font-heading,inherit);font-weight:600;font-size:16px}.cmp-dr-b{padding:16px 18px;overflow:auto;flex:1}.cmp-dr-f{padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;background:#fafbfd}.cmp-f{margin-bottom:12px}.cmp-l{display:block;font-weight:600;font-size:12.5px;margin-bottom:5px}.cmp-f2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cmp-utbl td,.cmp-utbl th{padding:7px 8px}.cmp-kic.tone-ok,.cmp-banner.tone-ok{background:#f0fdf4;color:#15803d}.cmp-kic.tone-info{background:#eff6ff;color:#2563eb}.cmp-kic.tone-warn{background:#fffbeb;color:#b45309}.cmp-kic.tone-bad{background:#fef2f2;color:#b91c1c}.cmp-kic.tone-purple{background:#f5f3ff;color:#6d28d9}.cmp-kic.tone-neutral,.cmp-banner.tone-neutral{background:#f1f5f9;color:#475569}.lp-req-row{display:grid;grid-template-columns:170px 1fr;gap:12px;padding:6px 0;border-bottom:1px solid var(--border-lt);font-size:13px}.lp-req-row>span:first-child{color:var(--text-muted,#64748b)}.lp-req-empty{font-size:13px;padding:2px 0 6px}.lp-req-foot{font-size:11.5px;color:var(--text-muted,#64748b);margin-top:8px}.lp-req-acts{display:flex;gap:8px;align-items:center;margin-top:10px}.lp-req-hist{margin-top:10px;border-top:1px solid var(--border-lt)}.lp-req-hrow{display:grid;grid-template-columns:110px 1fr auto;gap:10px;padding:6px 0;font-size:12px;border-bottom:1px solid var(--border-lt)}.lp-req-f{margin-bottom:12px}.lp-req-l{font-weight:600;font-size:12.5px;margin-bottom:6px}.lp-req-opts{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:4px}.lp-req-opt{display:inline-flex;align-items:center;gap:6px;font-size:13px}.lp-req-sub{font-size:12px;font-weight:600;margin:8px 0 4px}.lp-req-checks{max-height:180px;overflow:auto}.lp-req-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:800px){.lp-req-grid{grid-template-columns:1fr}.lp-req-row{grid-template-columns:1fr}}.lp-req-inl{display:flex;gap:8px;align-items:center;margin-top:6px}.lp-req-inl .form-control{max-width:140px}.lp-req-info{background:#f5f3ff;color:#4c1d95;border-radius:8px;padding:10px 12px;font-size:12.5px;margin-bottom:12px}.lp-req-tag{font-size:10.5px;margin-left:6px;font-weight:500}.lp-req-chips{margin-left:8px;font-weight:400}.lp-acc-body{padding:0 16px 16px}.lp-acc[open]>summary{border-bottom:1px solid var(--border-lt);margin-bottom:12px}.lp-team-grid-2{grid-template-columns:1fr 1fr!important}.lp-aud-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:800px){.lp-aud-grid{grid-template-columns:1fr}}
 .lp-sum-row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--border-lt);font-size:13px}.lp-sum-row:last-child{border-bottom:0}.lp-sum-l{color:#64748b}.lp-sum-v{text-align:right}
 /* v5.19s (2026-11-16, per Sandra): create form + readiness strip */
@@ -9309,7 +9366,8 @@ function _lpDetailHtml(p){
   const contribAdd=manage?`<div class="lp-addrow" style="flex-wrap:wrap"><select id="lp-add-person" aria-label="Contributor from roster"><option value="">Select from roster…</option>${contribOptions}</select><input id="lp-add-start" class="form-control" type="date" value="${esc(defStart)}" ${contribMin} title="Assignment start date" style="width:150px"><button class="btn btn-primary btn-sm" onclick="lpContribAdd()">+ Add Contributor</button></div>`:'';
   const setupContrib=()=>{
     const rows=[...csCur,...(_lpShowPastContrib?csPast:[])];
-    const smeOptions=manageSmes?LndContactDB.all().filter(contact=>_lpIsDirectorySme(contact)&&!linkedSmes.some(link=>link.contactId===contact.id)).sort((a,b)=>a.fullName.localeCompare(b.fullName)).map(contact=>`<option value="sme:${esc(contact.id)}">${esc(contact.fullName)}</option>`).join(''):'';
+    const smeList=manageSmes?LndContactDB.all().filter(contact=>_lpIsDirectorySme(contact)&&!linkedSmes.some(link=>link.contactId===contact.id)).sort((a,b)=>a.fullName.localeCompare(b.fullName)):[];
+    const smeOptions=smeList.map(contact=>`<option value="sme:${esc(contact.id)}">${esc(contact.fullName)}</option>`).join('');
     const smeRows=linkedSmes.filter(link=>!link.profileId||!csCur.some(c=>c.profileId===link.profileId)).map(link=>{
       const person=_lpPerson(link), profile=link.profileId?DB.byId(link.profileId):null;
       const title=profile?person.sub:LndContactDB.byId(link.contactId)?.position;
@@ -9321,17 +9379,46 @@ function _lpDetailHtml(p){
     return `<section class="card lp-card lp-wz-team-card">${_lpTeamCardHeading('Training Contributors','People who design, develop, or provide subject expertise for this training.',LP_IC.users,add)}
       ${rows.length||smeRows?`<div class="lp-wz-team-table"><table class="dash-tbl"><thead><tr>${['Name','Role / Designation','Department','Contributions','Training Owner','Effective From','Status','Actions'].map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows.map(c=>cRow(c,_lpContribCurrent(c),true)).join('')}${smeRows}</tbody></table></div>`:'<p class="lp-muted">No current contributors.</p>'}
       ${csPast.length?`<button type="button" class="lp-link-btn" onclick="_lpShowPastContrib=!_lpShowPastContrib;renderLearningPrograms()">${_lpShowPastContrib?'Hide':'Show'} past contributors (${csPast.length})</button>`:''}
-      ${manage?`<dialog id="lp-contributor-dialog" class="lp-team-add-dialog" aria-labelledby="lp-contributor-dialog-title" oncancel="if(this.querySelector('[type=submit]').disabled)event.preventDefault()"><form data-role="sme" onsubmit="event.preventDefault();lpContribAdd()">
-        <h4 class="lp-card-t" id="lp-contributor-dialog-title">Add Contributor</h4>
-        <div><label class="form-label" for="lp-add-person">Contributor or SME</label><select id="lp-add-person" name="person" class="form-control" required autofocus onchange="lpContribSelectPerson(this)"><option value="">Select a person</option><optgroup label="Learning &amp; Development">${contribOptions}</optgroup>${smeOptions?`<optgroup label="Directory SMEs">${smeOptions}</optgroup>`:''}${manageSmes?'<option value="__new_sme__">+ Add new SME</option>':''}</select></div>
-        ${manageSmes?_lpTrainingContactFields('lp-sme',false):''}
-        <fieldset data-roster-contribution class="hidden" disabled>
-        <div><label class="form-label" for="lp-add-start">Effective From</label><input id="lp-add-start" class="form-control" type="date" value="${esc(defStart)}" ${contribMin} required></div>
-        <fieldset class="lp-contrib-add-types"><legend>Contributions</legend>${LP_DESIGN_CONTRIBUTIONS.map(([key,label])=>`<label class="lp-contrib-owner"><input type="checkbox" name="lp-add-contrib-type" value="${key}"> ${label}</label>`).join('')}</fieldset>
-        <fieldset class="lp-contrib-add-types"><legend>Training Owner</legend><label class="lp-contrib-owner"><input type="radio" name="lp-add-contrib-owner" value="yes"> Yes</label><label class="lp-contrib-owner"><input type="radio" name="lp-add-contrib-owner" value="no" checked> No</label></fieldset>
-        </fieldset>
-        <p data-sme-contribution class="lp-muted hidden">Contribution: SME</p><p class="lp-field-err hidden" role="alert"></p>
-        <div class="lp-wz-foot"><button type="button" class="btn btn-secondary btn-sm" onclick="this.closest('dialog').close()">Cancel</button><button type="submit" class="btn btn-primary btn-sm">Add Contributor</button></div>
+      ${manage?`<dialog id="lp-contributor-dialog" class="lp-modal" aria-labelledby="lp-contributor-dialog-title" oncancel="if(this.querySelector('[type=submit]').disabled)event.preventDefault()"><form data-role="sme" onsubmit="event.preventDefault();lpContribAdd()">
+        <div class="lp-mo-hd">
+          <span class="lp-mo-ic">${_lpIc(LP_IC.users,20)}</span>
+          <span class="lp-mo-ht"><h4 class="lp-mo-t" id="lp-contributor-dialog-title">Add Contributor</h4><div class="lp-mo-sub">Add a contributor and their role in this training.</div></span>
+          <button type="button" class="lp-mo-x" aria-label="Close" onclick="this.closest('dialog').close()">${_lpIc('<path d="M6 6l12 12M18 6 6 18"/>',18)}</button>
+        </div>
+        <div class="lp-mo-bd">
+          ${manageSmes?`<div class="lp-seg" role="tablist" aria-label="How to add this contributor">
+            <button type="button" data-seg="list" role="tab" aria-selected="true" onclick="lpContribMode('list')">${_lpIc(LP_IC.users,16)} Select from Contact List</button>
+            <button type="button" data-seg="new" role="tab" aria-selected="false" onclick="lpContribMode('new')">+ Add New Contact</button>
+          </div>`:''}
+          <div data-pick-block class="lp-fld">
+            <label class="lp-mo-lbl" id="lp-add-person-lbl">Contributor or SME <span class="req">*</span></label>
+            <select id="lp-add-person" name="person" class="lp-sr" data-person tabindex="-1" aria-hidden="true" onchange="lpContribSelectPerson(this)"><option value="">Select a person</option><optgroup label="Learning &amp; Development">${contribOptions}</optgroup>${smeOptions?`<optgroup label="Directory SMEs">${smeOptions}</optgroup>`:''}${manageSmes?'<option value="__new_sme__">+ Add new SME</option>':''}</select>
+            ${_lpsddHtml('lp-add-person-pick','lp-add-person',[
+              {label:'Learning & Development',items:cands.map(u=>({value:u.id,label:_lpName(u.id)}))},
+              {label:'Contact Directory',items:smeList.map(c=>({value:'sme:'+c.id,label:c.fullName+(c.organization?' · '+c.organization:'')}))}
+            ],{placeholder:'Select a person',footer:manageSmes?{label:'+ Add new contact',onclick:"lpContribMode('new')"}:null})}
+          </div>
+          ${manageSmes?_lpTrainingContactFields('lp-sme',false):''}
+          <fieldset data-roster-contribution class="lp-mo-sec hidden" disabled>
+            <div class="lp-fld">
+              <span class="lp-mo-lbl">Contributions <span class="req">*</span></span>
+              <span class="lp-mo-hint">Select one or more applicable roles.</span>
+              <div class="lp-cards">${LP_DESIGN_CONTRIBUTIONS.map(([key,label])=>`<label class="lp-card-opt"><input type="checkbox" name="lp-add-contrib-type" value="${key}"> ${label}</label>`).join('')}</div>
+            </div>
+            <div class="lp-fld" style="max-width:220px">
+              <label class="lp-mo-lbl" for="lp-add-start">Effective From <span class="req">*</span></label>
+              <input id="lp-add-start" class="form-control" type="date" value="${esc(defStart)}" ${contribMin} required>
+            </div>
+            <div class="lp-switch-row">
+              <span class="lp-switch-tx"><b>Training Owner</b><span>Marks the one person responsible for keeping this training current.</span></span>
+              <span class="lp-switch"><input type="checkbox" id="lp-add-owner" aria-label="Training Owner" onchange="document.getElementsByName('lp-add-contrib-owner')[this.checked?0:1].checked=true"><i></i></span>
+            </div>
+            <span class="lp-sr"><input type="radio" name="lp-add-contrib-owner" value="yes" tabindex="-1"><input type="radio" name="lp-add-contrib-owner" value="no" checked tabindex="-1"></span>
+          </fieldset>
+          <p data-sme-contribution class="lp-mo-hint hidden">This person is added as a Subject Matter Expert.</p>
+          <p class="lp-field-err hidden" role="alert"></p>
+        </div>
+        <div class="lp-mo-ft"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button><button type="submit" class="btn btn-primary">Add Contributor</button></div>
       </form></dialog>${_lpContributorEditDialog()}`:''}</section>`;
   };
   const contrib=`<div class="card lp-card lp-side-card"><div class="lp-card-hd"><span class="lp-card-t">Program Contributors ${helpTip('Tag what each person did on this program: ID work and/or Development (one person can have both; several people can share one). Learning Content Rating credits ID work; Learning Material Rating credits Development. Each person is credited for sessions delivered while their assignment is active. Use End for handovers so past credit is kept.')}</span></div>
@@ -10034,6 +10121,81 @@ window.addEventListener('beforeunload',e=>{ if(typeof _lpDraft!=='undefined'&&(_
 /* Contributor assignments (v5.00): add / end / main / admin date correction / same-day remove. */
 function _lpContribList(p){ return (p.contributors||[]).map(c=>({...c})); }
 function _lpCanManageContrib(p){ return !!p&&lpCanEdit()&&p.status!=='inactive'&&(!_lpEditMode||['full','details','smart'].includes(_lpEditScope)); }
+/* v5.25b (2026-12-11, per Sandra): single-select searchable people picker, per UI standard B1.
+   Deliberately a thin layer over a real <select>, which stays in the DOM as the source of truth:
+   every existing reader (lpContribAdd, lpContribSelectPerson, form validation) keeps working
+   untouched, and the picker only mirrors the value and dispatches change. The alternative -
+   replacing the select - would have meant rewriting the submit path for a visual change. */
+function _lpsddHtml(id,selectId,groups,{placeholder='Select a person',footer=null}={}){
+  const esc=Utils.esc;
+  const body=groups.filter(g=>g.items.length).map(g=>`<div class="lpsdd-grp">${esc(g.label)}</div>${g.items.map(it=>
+    `<button type="button" class="lpsdd-opt" data-v="${esc(it.value)}" data-s="${esc((it.label||'').toLowerCase())}" onclick="_lpsddPick('${id}','${esc(it.value)}')">${esc(it.label)}</button>`).join('')}`).join('');
+  return `<div class="lpsdd" id="${id}">
+    <button type="button" class="lpsdd-trig" id="${id}-trig" aria-haspopup="listbox" aria-expanded="false" onclick="_lpsddToggle('${id}')" data-select="${esc(selectId)}">
+      <span class="ph" id="${id}-txt">${esc(placeholder)}</span><span class="car">&#9662;</span></button>
+    <div class="lpsdd-panel" role="listbox">
+      <div class="lpsdd-srch"><input type="search" class="form-control" id="${id}-q" placeholder="Search people" autocomplete="off" oninput="_lpsddFilter('${id}',this.value)" onkeydown="_lpsddKey(event,'${id}')"></div>
+      <div class="lpsdd-list" id="${id}-list">${body||'<div class="lpsdd-empty">No one available to add.</div>'}</div>
+      ${footer?`<div class="lpsdd-foot"><button type="button" class="lpsdd-opt" onclick="${footer.onclick}">${esc(footer.label)}</button></div>`:''}
+    </div></div>`;
+}
+function _lpsddToggle(id){
+  const el=document.getElementById(id); if(!el) return;
+  const open=el.classList.contains('open');
+  document.querySelectorAll('.lpsdd.open').forEach(x=>{x.classList.remove('open');x.querySelector('.lpsdd-trig')?.setAttribute('aria-expanded','false');});
+  if(open) return;
+  el.classList.add('open');
+  el.querySelector('.lpsdd-trig')?.setAttribute('aria-expanded','true');
+  const q=document.getElementById(id+'-q');
+  if(q){ q.value=''; _lpsddFilter(id,''); setTimeout(()=>q.focus(),20); }
+}
+function _lpsddFilter(id,v){
+  const needle=(v||'').trim().toLowerCase(), list=document.getElementById(id+'-list'); if(!list) return;
+  list.querySelectorAll('.lpsdd-opt').forEach(o=>{ o.style.display=(!needle||(o.dataset.s||'').includes(needle))?'':'none'; });
+  list.querySelectorAll('.lpsdd-grp').forEach(g=>{
+    let n=g.nextElementSibling, any=false;
+    while(n&&!n.classList.contains('lpsdd-grp')){ if(n.classList.contains('lpsdd-opt')&&n.style.display!=='none') any=true; n=n.nextElementSibling; }
+    g.style.display=any?'':'none';
+  });
+}
+function _lpsddKey(e,id){
+  if(e.key==='Escape'){ e.preventDefault(); _lpsddToggle(id); document.getElementById(id+'-trig')?.focus(); return; }
+  if(e.key!=='Enter') return;
+  e.preventDefault();
+  const first=[...document.querySelectorAll('#'+id+'-list .lpsdd-opt')].find(o=>o.style.display!=='none');
+  if(first) _lpsddPick(id,first.dataset.v);
+}
+function _lpsddPick(id,value){
+  const wrap=document.getElementById(id); if(!wrap) return;
+  const sel=document.getElementById(wrap.querySelector('.lpsdd-trig').dataset.select);
+  const opt=[...wrap.querySelectorAll('.lpsdd-opt')].find(o=>o.dataset.v===value);
+  const txt=document.getElementById(id+'-txt');
+  if(txt){ txt.textContent=opt?opt.textContent:value; txt.classList.remove('ph'); }
+  wrap.querySelectorAll('.lpsdd-opt').forEach(o=>o.classList.toggle('is-on',o.dataset.v===value));
+  wrap.classList.remove('open');
+  wrap.querySelector('.lpsdd-trig')?.setAttribute('aria-expanded','false');
+  if(sel){ sel.value=value; sel.dispatchEvent(new Event('change',{bubbles:true})); }
+}
+if(!window.__lpsddBound){
+  window.__lpsddBound=true;
+  document.addEventListener('click',e=>{ if(!e.target.closest('.lpsdd')) document.querySelectorAll('.lpsdd.open').forEach(x=>{x.classList.remove('open');x.querySelector('.lpsdd-trig')?.setAttribute('aria-expanded','false');}); });
+}
+/* Two-option path selector. 'list' picks someone who already exists; 'new' creates a contact.
+   The underlying select still carries __new_sme__, so the submit path is unchanged - this only
+   makes the choice visible instead of hiding it at the bottom of a dropdown. */
+function lpContribMode(mode,dialogId){
+  const dlg=document.getElementById(dialogId||'lp-contributor-dialog'); if(!dlg) return;
+  const form=dlg.querySelector('form'), sel=form.querySelector('select[data-person]');
+  dlg.classList.toggle('is-wide',mode==='new');
+  form.querySelectorAll('[data-seg]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.seg===mode)));
+  form.querySelector('[data-pick-block]')?.classList.toggle('hidden',mode==='new');
+  if(sel){ sel.value=mode==='new'?'__new_sme__':''; sel.dispatchEvent(new Event('change',{bubbles:true})); }
+  if(mode==='list'){
+    const trig=form.querySelector('.lpsdd-trig'), txt=form.querySelector('.lpsdd-trig .ph,[id$="-txt"]');
+    if(txt){ txt.textContent='Select a person'; txt.classList.add('ph'); }
+    setTimeout(()=>trig?.focus(),20);
+  }
+}
 function lpContribSelectPerson(picker){
   const form=picker.form;
   const createSme=picker.value==='__new_sme__';
