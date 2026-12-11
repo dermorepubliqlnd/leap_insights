@@ -115,6 +115,20 @@ Both are live in the shared database, so the new template applies to any session
 
 **Second finding, 11 Dec 2026 — a program's Default Trainer Checklist never reaches sessions that already exist.** `public.validate_learning_program_delivery_dates()` (trigger `zzz_validate_learning_program_delivery_dates`) pins `checklist_template_id` on any UPDATE of a program-selected session whose `program_id` is unchanged: `new.checklist_template_id := old.checklist_template_id`. So changing a program's default checklist only affects sessions created afterwards, and a direct fix to an existing session is silently discarded — which is why `20261211093000` had to use `session_replication_role = replica`. Working as written, but it is not obvious from the UI, and anyone expecting a program-level change to repair sessions already on the calendar will be wrong.
 
+**Channel-gate inventory (11 Dec 2026)** — what Preview shows and Live does not. All of it is one file; `window.LEAP_CHANNEL` is set on line 9 from the URL path, and these helpers key off it. Nothing here is a bug or a cache problem, and no amount of refreshing changes it.
+
+| Gate | Held back from Live |
+| --- | --- |
+| `_lpRevOn()` | Guided Create Training wizard (`_lpWizOn`), review and publish workflow (`_lpInReview`, review banner, Submit for review), the **For Review** tab, In Review / Returned status badges, the approver checkbox in User Management |
+| `_lpReqOn()` | Learning Requirements — step 4 of that wizard |
+| `_cmpOn()` plus `Perms.canView` | Compliance module |
+| `Perms.canView` | QA Calibration |
+| `Perms.canView`, `_kbIsPreview` | Knowledge Base |
+
+The database rules behind the review workflow were released and are enforced on Live as of 5 Dec, so Live currently **enforces approver-only publishing without showing the review interface**. That asymmetry is the strongest argument for releasing the `_lpRevOn()` gate first and on its own.
+
+Releasing them is a **sequencing decision, not a fix**. The recommended order in section 2 still stands: Learning Programs redesign first, then Compliance once a real cycle has been run on Preview, then the December work. Each gate should be released on its own, with Live verified in between — not flipped together.
+
 **Open, not built:**
 
 - **Issue raised.** Deferred by the owner to a second pass. A per-item action with a reason, routed to the owner of the gap (program owner, admin/IT, or the requesting department), showing the item as *Issue raised* rather than Overdue while open, and **not** excusing the deadline. Two kinds were discussed: *blocked* (nothing to act on — clock stops) and *dependency* (chasing is the job — clock runs), with the template deciding which an item may be, not the trainer. This replaces the retired waiver; waivers are not to be reinstated.
