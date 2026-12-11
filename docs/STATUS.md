@@ -93,6 +93,16 @@ The owner is testing on Live and feeding back; fixes go to **Preview first** and
 | v5.25a | **Stale create-draft validation.** `lpCreateDraft()` wrote `_lpCreateErrs` once and nothing recomputed it, so "Enter a training title.", "Select a delivery type." and "Select a category." stayed on screen after the fields were filled. Each field now clears its own message on input/change via `_lpCreateErrClear()`. The node is removed in place, not by re-rendering, because re-rendering per keystroke steals focus from the input. The delivery-type select already re-rendered on change, so it clears first or the stale message returns | 11 Dec, Live | **Preview** |
 | v5.25a | **Default Training Checklist removed from Create Training.** `const checklist=ilt` → `ilt&&!isNew`. Still shown when editing an existing program, which is where it is needed: publishing an instructor-led program requires a checklist, and that check is unchanged | 11 Dec, Live | **Preview** |
 
+| v5.25b | **Add Contributor modal rebuilt** to the UI standards: header with icon, title, description and close; a two-option path selector (Select from Contact List / Add New Contact) so creating a contact is visible instead of hidden at the bottom of a dropdown; searchable people picker (`_lpsddHtml`, standard B1) grouped L&D / Contact Directory with "+ Add new contact" pinned under a divider; contributions as selectable cards; training owner as one toggle with a short explanation; right-aligned footer with consistent button sizes; 560px, widening to 880px for a new contact. **No behaviour change** — the picker is a thin layer over the existing `<select>`, which stays in the DOM as the source of truth, and the toggle drives the original radio pair, kept visually hidden | 11 Dec, design review | **Preview** |
+| v5.25b | **Picker panel clipping.** The panel is absolutely positioned and was cut off twice: first by `.lp-mo-bd`'s scrolling, then by Chrome's user-agent `overflow:auto` on `<dialog>`. Both now overflow while a picker is open | 11 Dec, found in testing | **Preview** |
+
+**Still open on this design, needs the owner's decision** — the spec asks for things LEAP does not have:
+
+- **Five contribution options (ID, Develop, SME, Reviewer, Other).** LEAP has three: `LP_CONTRIBUTIONS = design, development, sme`. Adding Reviewer and Other changes what feeds QA rating credit — Learning Content Rating credits ID work, Learning Material Rating credits Development — so it is a scoring decision, not a form one.
+- **Contribution roles for a new (directory) contact.** Contributions live on a roster assignment in `learning_programs.contributors`, tied to a `profileId`. Directory contacts are linked through `lp_people` with `role='sme'` and carry no contribution field, so this needs a schema change.
+- **Auto-populated contact details on the existing-contact path** (full name, contact type, organization, position, email). Directory contacts hold all of these; roster profiles do not have Organization.
+- **Add Facilitator** has not been rebuilt yet — same pattern to apply, plus accreditation status, date, optional expiry and optional notes on **both** paths.
+
 **Before the next release to Live:** record the pre-release SHA, copy `preview/index.html` to `index.html` unchanged, and mark the rows above as released with the date.
 
 ---
