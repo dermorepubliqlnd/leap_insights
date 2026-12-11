@@ -36,6 +36,24 @@ Recent:
 
 ---
 
+## 1b. Release to Live — v5.24 (11 Dec 2026)
+
+`preview/index.html` copied to root `index.html` unchanged, at the owner's explicit instruction. Pre-release Live file: **`a36dc29`** — roll back with `git checkout a36dc29 -- index.html`.
+
+Shipped together, because a release is a whole-file copy:
+
+| | |
+| --- | --- |
+| v5.24 | Trainer Checklist pre-training rebuild — automatic schedule row, Roster received date, Late roster timing |
+| v5.23 | Objective linking on evaluation rows and the Review & Publish coverage card |
+| v5.22 | Learning Objectives on Training Design |
+
+The owner was told before the copy that v5.23's objective-linking path had never been exercised (noted 5 Dec) and accepted it reaching Live untested: it is advisory and cannot block publishing, and the release went out on a Friday evening.
+
+**Verification is incomplete.** All four inline script blocks pass `node --check`, and the released file is byte-identical to the Preview file whose behaviour was verified against the same shared database earlier the same day. Live loaded far enough to hydrate its data store on the first check. But the Live tab then signed out, and Chrome stopped responding to navigation, so **the checklist board was never confirmed rendering on Live by eye**. The owner was asked to hard-refresh and confirm. If anything is wrong, roll back to `a36dc29` — the checklist template change is data, not code, and is unaffected either way.
+
+---
+
 ## 1a. Trainer Checklist — pre-training rebuild (10 Dec 2026)
 
 Approved by the owner in session on 10 Dec 2026. Built in Preview. **Both migrations were applied on 11 Dec 2026** via the Supabase SQL Editor and verified by read-back: 3 roster columns, 1 stamping trigger, template now 7 pre / 5 post items, title unchanged.
