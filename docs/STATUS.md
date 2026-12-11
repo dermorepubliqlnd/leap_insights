@@ -60,7 +60,8 @@ Raised by the owner while reviewing Live on 11 Dec 2026. **Do not fix these with
 
 | # | Where | What | Raised |
 | --- | --- | --- | --- |
-| 1 | Create Training → step 1 → **Target Audience** card | The audience selectors for **level and department** are gone; the card now shows only Prerequisites. Live and Preview are byte-identical as of v5.24, so this is **not a release regression** — it came in with the December Create Training rework and is present on both channels. Worth checking against the Target Audience publish check released on 5 Dec: if that check still requires an audience the form no longer lets you set, publishing a new ILT program could be blocked outright. `learning_programs` still carries `audience_ids`, `audience_all_levels` and `audience_all_departments` | 11 Dec 2026 |
+| 1 | Create Training → step 1 → **Target Audience** card | Level and department selectors appeared missing on Live. **Cause identified 11 Dec: see row 2 — the guided wizard is channel-gated, so Live renders the non-wizard form instead.** Not a cache problem and not a release regression | 11 Dec 2026 |
+| 2 | **The whole guided Create Training wizard is Preview-only, by code** | `_lpRevOn()` returns `window.LEAP_CHANNEL==='preview'`, and `_lpWizOn()` is built on it, so the five-step wizard (Training Details → Contributors & Facilitators → Training Design → Learning Requirements → Review & Publish) never renders on Live. Live falls back to the older single-page program form. This is the same gate that controls the **review and publish workflow** — `_lpInReview`, the review banner, approver routing. The matching database rules were released and enforced on Live on 5 Dec, so **only the front-end gate is left**. Turning it on for Live is a one-line change to `_lpRevOn()`, but it switches on the review workflow at the same time, so it needs deciding and testing together, not flipping quietly | 11 Dec 2026 |
 
 ---
 
