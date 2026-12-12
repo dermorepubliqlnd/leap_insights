@@ -1416,8 +1416,9 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
    description, a two-option path selector, a searchable people picker, selectable contribution
    cards, a single owner toggle, and a right-aligned footer with consistently sized buttons.
    Widths follow the UI standard: ~560px for an existing contact, ~880px two-column for a new one. */
-.lp-modal{inset:0;margin:auto;width:min(560px,calc(100% - 32px));padding:0;border:1px solid var(--border);border-radius:14px;background:var(--white);color:var(--text);box-shadow:0 18px 48px #0f172a33;overflow:visible}
-.lp-modal.is-wide{width:min(880px,calc(100% - 32px))}
+.lp-modal{inset:0;margin:auto;width:min(600px,calc(100% - 32px));padding:0;border:1px solid var(--border);border-radius:14px;background:var(--white);color:var(--text);box-shadow:0 18px 48px #0f172a33;overflow:visible}
+/* v5.25c (2026-12-12, per Sandra): one width for both routes - the modal no longer widens when
+   adding a new contact, so it does not resize as the person switches path. */
 .lp-modal::backdrop{background:#0f172a59}
 .lp-mo-hd{display:flex;align-items:flex-start;gap:12px;padding:20px 22px 14px}
 .lp-mo-ic{flex:0 0 40px;height:40px;border-radius:10px;background:#eff6ff;color:#2563eb;display:flex;align-items:center;justify-content:center}
@@ -8486,50 +8487,86 @@ function _lpFacilitatorDialog(fid){
   const option=(kind,id,name,detail)=>`<option value="${kind}:${esc(id)}">${esc(name)}${detail?' · '+esc(detail):''}</option>`;
   const roster=DB.all().filter(u=>u.isActive&&!linked.some(r=>r.profileId===u.id)).map(u=>option('profile',u.id,_lpName(u.id)));
   const contacts=LndContactDB.all().filter(c=>c.isActive&&!linked.some(r=>r.contactId===c.id)).map(c=>option('contact',c.id,c.fullName,c.organization));
-  return `<dialog id="lp-facilitator-dialog" class="lp-team-add-dialog lp-fac-dialog" aria-labelledby="lp-fac-title" oncancel="if(this.querySelector('[type=submit]').disabled)event.preventDefault()"><form data-role="facilitator" onsubmit="event.preventDefault();lpAddTrainingPerson(this)">
-    <h4 class="lp-card-t" id="lp-fac-title">Add Facilitator</h4>
-    <div><label class="form-label" for="lp-fac-person">Facilitator</label><select id="lp-fac-person" name="person" class="form-control" required autofocus onchange="lpTrainingPersonSource(this.form)">
-      <option value="">Select a person</option><optgroup label="Learning &amp; Development">${roster.join('')}</optgroup><optgroup label="Contact directory">${contacts.join('')}</optgroup><option value="__new_facilitator__">+ Add new facilitator</option>
-    </select></div>
-    ${_lpTrainingContactFields('lp-fac',true)}
-    <div data-fac-date class="hidden"><label class="form-label" for="lp-fac-on">Accreditation date</label><input type="date" class="form-control" name="accreditedOn" id="lp-fac-on" disabled></div>
-    <fieldset data-fac-source="new" class="hidden" disabled><legend>Training Accreditation</legend>
-      <div><label class="form-label" for="lp-fac-status">Accreditation status</label><select class="form-control" id="lp-fac-status" name="status" required><option value="">Choose status</option>${LP_ACCRED.map(([key,label])=>`<option value="${key}">${key==='expired'?'Expired':label}</option>`).join('')}</select></div>
-      <div><label class="form-label" for="lp-fac-expiry">Expiry date</label><input type="date" class="form-control" name="expiresOn" id="lp-fac-expiry"></div>
-      <div><label class="form-label" for="lp-fac-notes">Accreditation notes</label><textarea class="form-control" id="lp-fac-notes" name="notes" rows="2" maxlength="500"></textarea></div>
-    </fieldset>
-    <p class="lp-field-err hidden" role="alert"></p>
-    <div class="lp-wz-foot"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button><button type="submit" class="btn btn-primary">Add Facilitator</button></div>
+  /* v5.25c (2026-12-12, per Sandra): same modal language as Add Contributor, and the accreditation
+     block now applies to BOTH paths - an existing person used to be recorded as 'accredited' with
+     no expiry or notes, so the same facilitator carried different data depending on where they
+     were picked from. */
+  const facPick=_lpsddHtml('lp-fac-person-pick','lp-fac-person',[
+    {label:'Learning & Development',items:DB.all().filter(u=>u.isActive&&!linked.some(r=>r.profileId===u.id)).map(u=>({value:'profile:'+u.id,label:_lpName(u.id)}))},
+    {label:'Contact Directory',items:LndContactDB.all().filter(c=>c.isActive&&!linked.some(r=>r.contactId===c.id)).map(c=>({value:'contact:'+c.id,label:c.fullName+(c.organization?' · '+c.organization:'')}))}
+  ],{placeholder:'Select a person',footer:{label:'+ Add new contact',onclick:"lpPersonMode('new','lp-facilitator-dialog')"}});
+  return `<dialog id="lp-facilitator-dialog" class="lp-modal" aria-labelledby="lp-fac-title" oncancel="if(this.querySelector('[type=submit]').disabled)event.preventDefault()"><form data-role="facilitator" onsubmit="event.preventDefault();lpAddTrainingPerson(this)">
+    <div class="lp-mo-hd">
+      <span class="lp-mo-ic">${_lpIc(LP_IC.users,20)}</span>
+      <span class="lp-mo-ht"><h4 class="lp-mo-t" id="lp-fac-title">Add Facilitator</h4><div class="lp-mo-sub">Select an existing person or add a new contact, then record their accreditation.</div></span>
+      <button type="button" class="lp-mo-x" aria-label="Close" onclick="this.closest('dialog').close()">${_lpIc('<path d="M6 6l12 12M18 6 6 18"/>',18)}</button>
+    </div>
+    <div class="lp-mo-bd">
+      <div class="lp-seg" role="tablist" aria-label="How to add this facilitator">
+        <button type="button" data-seg="list" role="tab" aria-selected="true" onclick="lpPersonMode('list','lp-facilitator-dialog')">${_lpIc(LP_IC.users,16)} Select from Contact List</button>
+        <button type="button" data-seg="new" role="tab" aria-selected="false" onclick="lpPersonMode('new','lp-facilitator-dialog')">+ Add New Contact</button>
+      </div>
+      <div data-pick-block class="lp-fld">
+        <label class="lp-mo-lbl">Facilitator <span class="req">*</span></label>
+        <select id="lp-fac-person" name="person" class="lp-sr" data-person data-new-value="__new_facilitator__" tabindex="-1" aria-hidden="true" onchange="lpTrainingPersonSource(this.form)">
+          <option value="">Select a person</option><optgroup label="Learning &amp; Development">${roster.join('')}</optgroup><optgroup label="Contact directory">${contacts.join('')}</optgroup><option value="__new_facilitator__">+ Add new facilitator</option>
+        </select>
+        ${facPick}
+      </div>
+      ${_lpTrainingContactFields('lp-fac',true)}
+      <fieldset data-fac-accred class="lp-mo-sec hidden" disabled>
+        <span class="lp-mo-lbl">Training accreditation</span>
+        <div class="lp-mo-2col">
+          <div class="lp-fld"><label class="lp-mo-lbl" for="lp-fac-status">Accreditation status <span class="req">*</span></label><select class="form-control" id="lp-fac-status" name="status"><option value="">Choose status</option>${LP_ACCRED.map(([key,label])=>`<option value="${key}">${key==='expired'?'Expired':label}</option>`).join('')}</select></div>
+          <div class="lp-fld"><label class="lp-mo-lbl" for="lp-fac-on">Accreditation date <span class="req">*</span></label><input type="date" class="form-control" name="accreditedOn" id="lp-fac-on"></div>
+          <div class="lp-fld"><label class="lp-mo-lbl" for="lp-fac-expiry">Expiry date</label><input type="date" class="form-control" name="expiresOn" id="lp-fac-expiry"><span class="lp-mo-hint">Optional</span></div>
+        </div>
+        <div class="lp-fld"><label class="lp-mo-lbl" for="lp-fac-notes">Accreditation notes</label><textarea class="form-control" id="lp-fac-notes" name="notes" rows="2" maxlength="500" placeholder="e.g. Certification name, provider, or reference number"></textarea></div>
+      </fieldset>
+      <p class="lp-field-err hidden" role="alert"></p>
+    </div>
+    <div class="lp-mo-ft"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button><button type="submit" class="btn btn-primary">Add Facilitator</button></div>
   </form></dialog>`;
 }
 function lpTrainingPersonSource(form){
   const selection=form.elements.person.value, newContact=selection==='__new_facilitator__';
-  form.elements.accreditedOn.disabled=!selection;
-  form.elements.accreditedOn.required=!!selection&&!newContact;
-  form.querySelector('[data-fac-date]').classList.toggle('hidden',!selection);
-  form.querySelectorAll('[data-new-contact],[data-fac-source=new]').forEach(group=>{
+  // v5.25c: accreditation applies to both paths, so the block follows the selection, not the path.
+  const accred=form.querySelector('[data-fac-accred]');
+  if(accred){
+    accred.disabled=!selection;
+    accred.classList.toggle('hidden',!selection);
+    form.elements.accreditedOn.required=!!selection;
+    form.elements.status.required=!!selection;
+  }
+  form.querySelectorAll('[data-new-contact]').forEach(group=>{
     group.disabled=!newContact;
     group.classList.toggle('hidden',!newContact);
   });
   form.querySelector('[role=alert]').classList.add('hidden');
 }
 async function lpAddTrainingPerson(form){
-  const p=_lpCur(), dialog=form.closest('dialog'), submit=form.querySelector('[type=submit]'), cancel=form.querySelector('.lp-wz-foot [type=button]');
+  const p=_lpCur(), dialog=form.closest('dialog'), submit=form.querySelector('[type=submit]');
+  // v5.25c: the rebuilt modals use .lp-mo-ft; the older ones still use .lp-wz-foot. Accept either,
+  // and tolerate neither - this threw when adding a new SME from the rebuilt Add Contributor.
+  const cancel=form.querySelector('.lp-mo-ft [type=button],.lp-wz-foot [type=button]');
   const role=form.dataset.role, facilitator=role==='facilitator';
   if(!_lpWizOn(p)||_lpInReview(p)||!_lpCanEditTeam(p)||submit.disabled||!['facilitator','sme'].includes(role)) return;
   const field=name=>(form.elements.namedItem(name)?.value||'').trim();
   const alert=form.querySelector('[role=alert]');
   const fail=message=>{ alert.textContent=message; alert.classList.remove('hidden'); };
   const newContact=!facilitator||field('person')==='__new_facilitator__';
-  const accreditationStatus=facilitator?(newContact?field('status'):'accredited'):null;
-  const accreditedOn=field('accreditedOn')||null, expiresOn=newContact?field('expiresOn')||null:null;
-  if(facilitator&&!newContact&&!accreditedOn) return fail('Choose the accreditation date.');
+  // v5.25c (2026-12-12, per Sandra): accreditation is captured the same way wherever the
+  // facilitator came from. Previously an existing person was silently recorded as 'accredited'
+  // with no expiry or notes, so the same facilitator carried different data depending on the path.
+  const accreditationStatus=facilitator?field('status'):null;
+  const accreditedOn=field('accreditedOn')||null, expiresOn=field('expiresOn')||null;
+  if(facilitator&&!accreditedOn) return fail('Choose the accreditation date.');
   if(facilitator&&!LP_ACCRED.some(([key])=>key===accreditationStatus)) return fail('Choose an accreditation status.');
   if(accreditedOn&&expiresOn&&expiresOn<accreditedOn) return fail('Expiry date cannot be before the accreditation date.');
-  const accreditation=facilitator?{accreditationStatus,accreditedOn,expiresOn,notes:newContact?field('notes')||null:null}:undefined;
+  const accreditation=facilitator?{accreditationStatus,accreditedOn,expiresOn,notes:field('notes')||null}:undefined;
   let [kind,id]=newContact?['contact',dialog.dataset.savedContact]:field('person').split(':');
   if(!newContact&&(!id||(kind!=='contact'&&!(facilitator&&kind==='profile')))) return fail(facilitator?'Select an existing person.':'Select a directory contact.');
-  alert.classList.add('hidden'); submit.disabled=true; cancel.disabled=true;
+  alert.classList.add('hidden'); submit.disabled=true; if(cancel) cancel.disabled=true;
   try{
     if(newContact&&!id){
       const result=await _lpSaveContactRecord('',{fullName:field('fullName'),contactType:field('contactType'),organization:field('organization')||null,position:field('position')||null,email:field('email')||null,notes:null});
@@ -8541,7 +8578,7 @@ async function lpAddTrainingPerson(form){
     const {error}=await _lpPeopleInsert(p,role,kind,id,accreditation);
     if(error) return fail((dialog.dataset.savedContact?'The contact was saved. You can retry adding them to this training. ':'')+(error.message||'Unable to add this person.'));
     dialog.close(); renderLearningPrograms(); toast(facilitator?'Facilitator added.':'SME added.','success');
-  }finally{ submit.disabled=false; cancel.disabled=false; }
+  }finally{ submit.disabled=false; if(cancel) cancel.disabled=false; }
 }
 async function _lpPeopleUpdate(id,patch,summary){
   const p=_lpCur(); if(!_lpCanEditTeam(p)) return null;
@@ -9390,16 +9427,16 @@ function _lpDetailHtml(p){
         </div>
         <div class="lp-mo-bd">
           ${manageSmes?`<div class="lp-seg" role="tablist" aria-label="How to add this contributor">
-            <button type="button" data-seg="list" role="tab" aria-selected="true" onclick="lpContribMode('list')">${_lpIc(LP_IC.users,16)} Select from Contact List</button>
-            <button type="button" data-seg="new" role="tab" aria-selected="false" onclick="lpContribMode('new')">+ Add New Contact</button>
+            <button type="button" data-seg="list" role="tab" aria-selected="true" onclick="lpPersonMode('list','lp-contributor-dialog')">${_lpIc(LP_IC.users,16)} Select from Contact List</button>
+            <button type="button" data-seg="new" role="tab" aria-selected="false" onclick="lpPersonMode('new','lp-contributor-dialog')">+ Add New Contact</button>
           </div>`:''}
           <div data-pick-block class="lp-fld">
             <label class="lp-mo-lbl" id="lp-add-person-lbl">Contributor or SME <span class="req">*</span></label>
-            <select id="lp-add-person" name="person" class="lp-sr" data-person tabindex="-1" aria-hidden="true" onchange="lpContribSelectPerson(this)"><option value="">Select a person</option><optgroup label="Learning &amp; Development">${contribOptions}</optgroup>${smeOptions?`<optgroup label="Directory SMEs">${smeOptions}</optgroup>`:''}${manageSmes?'<option value="__new_sme__">+ Add new SME</option>':''}</select>
+            <select id="lp-add-person" name="person" class="lp-sr" data-person data-new-value="__new_sme__" tabindex="-1" aria-hidden="true" onchange="lpContribSelectPerson(this)"><option value="">Select a person</option><optgroup label="Learning &amp; Development">${contribOptions}</optgroup>${smeOptions?`<optgroup label="Directory SMEs">${smeOptions}</optgroup>`:''}${manageSmes?'<option value="__new_sme__">+ Add new SME</option>':''}</select>
             ${_lpsddHtml('lp-add-person-pick','lp-add-person',[
               {label:'Learning & Development',items:cands.map(u=>({value:u.id,label:_lpName(u.id)}))},
               {label:'Contact Directory',items:smeList.map(c=>({value:'sme:'+c.id,label:c.fullName+(c.organization?' · '+c.organization:'')}))}
-            ],{placeholder:'Select a person',footer:manageSmes?{label:'+ Add new contact',onclick:"lpContribMode('new')"}:null})}
+            ],{placeholder:'Select a person',footer:manageSmes?{label:'+ Add new contact',onclick:"lpPersonMode('new','lp-contributor-dialog')"}:null})}
           </div>
           ${manageSmes?_lpTrainingContactFields('lp-sme',false):''}
           <fieldset data-roster-contribution class="lp-mo-sec hidden" disabled>
@@ -10186,17 +10223,17 @@ if(!window.__lpsddBound){
 /* Two-option path selector. 'list' picks someone who already exists; 'new' creates a contact.
    The underlying select still carries __new_sme__, so the submit path is unchanged - this only
    makes the choice visible instead of hiding it at the bottom of a dropdown. */
-function lpContribMode(mode,dialogId){
+function lpPersonMode(mode,dialogId){
   const dlg=document.getElementById(dialogId||'lp-contributor-dialog'); if(!dlg) return;
   const form=dlg.querySelector('form'), sel=form.querySelector('select[data-person]');
-  dlg.classList.toggle('is-wide',mode==='new');
+  const txt=form.querySelector('[id$="-txt"]');
   form.querySelectorAll('[data-seg]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.seg===mode)));
   form.querySelector('[data-pick-block]')?.classList.toggle('hidden',mode==='new');
-  if(sel){ sel.value=mode==='new'?'__new_sme__':''; sel.dispatchEvent(new Event('change',{bubbles:true})); }
+  if(sel){ sel.value=mode==='new'?(sel.dataset.newValue||'__new_sme__'):''; sel.dispatchEvent(new Event('change',{bubbles:true})); }
   if(mode==='list'){
-    const trig=form.querySelector('.lpsdd-trig'), txt=form.querySelector('.lpsdd-trig .ph,[id$="-txt"]');
     if(txt){ txt.textContent='Select a person'; txt.classList.add('ph'); }
-    setTimeout(()=>trig?.focus(),20);
+    form.querySelectorAll('.lpsdd-opt').forEach(o=>o.classList.remove('is-on'));
+    setTimeout(()=>form.querySelector('.lpsdd-trig')?.focus(),20);
   }
 }
 function lpContribSelectPerson(picker){
