@@ -1648,8 +1648,12 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
     .lp-design-caption{margin:2px 0 0;font-size:12px}
     .lp-design-card[data-lp-design-phase]{padding:0}
     .lp-design-card .lp-design-phase-hd{flex-wrap:wrap;margin:0;padding:12px 16px;border-radius:15px 15px 0 0;background:#e9f1fc}
-    .lp-design-card[data-lp-design-phase="pre"] .lp-design-phase-hd{background:#eeeafd}
-    .lp-design-card[data-lp-design-phase="post"] .lp-design-phase-hd{background:#e5f5ef}
+    /* v5.27b (2026-12-14, per Sandra): section tints match the allocation bar, so a colour means
+       the same thing in the summary and in the section it points at. Pre amber, In-Training blue,
+       Post purple. These are SECTION colours and are deliberately unrelated to the Kirkpatrick
+       level chips, which keep their own palette. */
+    .lp-design-card[data-lp-design-phase="pre"] .lp-design-phase-hd{background:#fdf1dd}
+    .lp-design-card[data-lp-design-phase="post"] .lp-design-phase-hd{background:#eeeafd}
     .lp-design-phase-hd:has(.lp-design-toggle[aria-expanded="false"]){border-radius:15px}
     .lp-design-phase-hd .lp-design-icon{background:var(--surface,#fff)}
     .lp-design-toggle{flex:none}
@@ -7022,7 +7026,7 @@ function _lpDesignRowHtml(p,phase,r,i,editing,slt){
   </div></td>`:'';
   return `<tr>${cols.filter(([k])=>!(slt&&k==='method')).map(([k])=>cell(k)).join('')}${actions}</tr>`;
 }
-const LP_DESIGN_PHASE_LABELS={pre:'Pre-Training',during:'During Session',post:'Post-Training'};
+const LP_DESIGN_PHASE_LABELS={pre:'Pre-Training',during:'In-Training',post:'Post-Training'};
 function _lpDesignAddBar(phase,editing){
   if(!editing||phase==='during') return '';
   return `<div class="lp-design-addbar">
@@ -9690,7 +9694,7 @@ function _lpDetailHtml(p){
       ${collapsed&&!oneList?'':`<div class="lp-part-body"><div class="lp-tbl-scroll"><table class="${phasedDesign?'lp-design-activities lp-design-tbl--during':'lp-topic-tbl'+(edRev?' lp-topic-tbl-edit':'')}">${thead}<tbody>${rows||empty}</tbody></table></div>${edFull?`<div class="lp-part-foot"><button type="button" class="lp-add-topic" onclick="lpAgendaAdd(${part})">+ Add ${sltCur?'Module':'Topic'}</button></div>`:''}</div>`}
     </section>`;
   }).join('');
-  const agendaTitle=sltCur?(phasedDesign?'Self-Led Modules':'Modules'):(phasedDesign?'During Session Agenda':'Curriculum &amp; Agenda');
+  const agendaTitle=sltCur?(phasedDesign?'Self-Led Modules':'Modules'):(phasedDesign?'In-Training Agenda':'Curriculum &amp; Agenda');
   const agendaDetail=sltCur?'List the course modules in order with an estimated time for each. The total is used for training hours.':phasedDesign?'Add topics and breaks in delivery order. Their combined time is used for scheduling.':'Organize topics in facilitation order. Session dates and timing are assigned later in Training Calendar; actual delivery changes are recorded on the session.';
   const agendaCollapsed=phasedDesign&&_lpDesignCollapsed.has(_lpDesignPhaseKey(p,'during'));
   const agenda=`<div class="card lp-card lp-agenda-card lp-cur-card${phasedDesign?' lp-design-card':''}"${phasedDesign?' data-lp-design-phase="during"':''}>
@@ -9744,7 +9748,7 @@ function _lpDetailHtml(p){
     <div class="lp-eval-summary"><div class="lp-eval-chips">${lvChip('L1',ec.l1,...LV.L1)}${lvChip('L2',ec.l2.enabled,...LV.L2)}${lvChip('L3',ec.l3.enabled,...LV.L3)}${lvChip('L4',ec.l4.enabled,...LV.L4)}</div>
       <span class="lp-tl2-cap">Hover an item for details</span>${tlHtml}</div>
   </div>`;
-  const design=()=>_lpObjectivesHtml(p,designEdit)+_lpDesignSummary(p,sltCur)+_lpDesignPhaseHtml(p,'pre',designEdit)+agenda+_lpDesignPhaseHtml(p,'post',designEdit);
+  const design=()=>_lpDesignSummary(p,sltCur)+_lpObjectivesHtml(p,designEdit)+_lpDesignPhaseHtml(p,'pre',designEdit)+agenda+_lpDesignPhaseHtml(p,'post',designEdit);
   let body;
   if(_lpTab==='impl') body=_lpImplementationsHtml(p);
   else if(_lpTab==='audit') body=_lpAuditHtml(p);
