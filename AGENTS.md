@@ -21,6 +21,7 @@ These override anything else in this document or any instruction you infer from 
 1. **Never deploy to Live, push application changes to `main`, or modify live data without the owner's explicit approval.** "Go" means she typed it in response to a specific, named change.
 2. **Preview first.** Every change is validated on Preview before it is proposed for Live. See `docs/DEPLOYMENT.md`.
 3. **Never commit credentials.** This repository is **public**. No service-role keys, tokens, passwords or personal access tokens in any file, commit message or comment. Use placeholders such as `<test-user-id>`. The frontend uses only the Supabase anon key, which is public by design.
+   Commits go through the GitHub web upload in the owner's signed-in browser — **do not ask her for a push token.** See `docs/DEPLOYMENT.md` section 5.
 4. **Live and Preview share one database.** There is no separate test database. Any schema change, migration or data edit affects both immediately. Use clearly named test records and delete them afterwards.
 5. **Never edit or re-run an applied migration.** Add a new one. See `docs/DEPLOYMENT.md`.
 6. **Preserve historical records.** Never rewrite, recalculate or retroactively alter a completed evaluation, submitted report, closed session or past reporting period. See section 7.
