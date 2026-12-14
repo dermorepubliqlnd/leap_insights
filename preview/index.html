@@ -1618,21 +1618,30 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
     .lp-design-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px;margin-bottom:16px}
     .lp-design-summary .lp-kpi{background:var(--surface,#fff)}
     .lp-design-summary .lp-kpi:last-child{background:var(--pri-lt,#eff6ff)}
-    /* v5.27: allocation of planned learning time. */
-    .lp-alloc{border:1px solid var(--border-lt);border-radius:10px;padding:12px 14px;margin-bottom:16px;background:var(--surface,#fff)}
-    .lp-alloc-hd{font-size:12px;font-weight:600;color:var(--text2);margin-bottom:8px}
-    .lp-alloc-bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:#e2e8f0}
+    /* v5.27a: Design Summary as one horizontal band, to the mockup. */
+    .lp-dsum{display:flex;align-items:center;gap:18px;flex-wrap:wrap;border:1px solid var(--border-lt);border-radius:12px;background:var(--surface,#fff);padding:12px 16px;margin-bottom:16px}
+    .lp-dsum-ttl{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600;color:var(--text1);flex-shrink:0}
+    .lp-dsum-tiles{display:flex;gap:12px;flex-wrap:wrap}
+    .lp-dsum-kpi{background:var(--surface,#fff);border:1px solid var(--border-lt);border-radius:10px;padding:8px 14px;display:flex;align-items:center;gap:10px}
+    .lp-dsum-kpi .lp-kpi-v{font-size:21px;font-weight:700;line-height:1.15}
+    .lp-dsum-kpi .lp-kpi-l{font-size:11.5px;color:var(--text3);display:flex;align-items:center;gap:4px}
+    .lp-dsum-i{display:inline-flex;color:var(--text3);cursor:help}
+    .lp-dsum-alloc{flex:1;min-width:300px;display:flex;align-items:center;gap:16px;border-left:1px solid var(--border-lt);padding-left:18px}
+    .lp-alloc-hd{font-size:13px;font-weight:600;color:var(--text1);flex-shrink:0}
+    .lp-alloc-bar{display:flex;flex:1;min-width:120px;height:13px;border-radius:999px;overflow:hidden;background:#e2e8f0}
     .lp-alloc-seg{height:100%}
-    .lp-alloc-seg.is-pre{background:#f59e0b}.lp-alloc-seg.is-during{background:#2563eb}.lp-alloc-seg.is-post{background:#7c3aed}
-    .lp-alloc-legend{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:10px}
-    .lp-alloc-li{display:flex;align-items:center;gap:7px;font-size:12.5px}
-    .lp-alloc-li.is-muted{color:var(--text3)}
-    .lp-alloc-dot{width:9px;height:9px;border-radius:3px;flex-shrink:0}
-    .lp-alloc-dot.is-pre{background:#f59e0b}.lp-alloc-dot.is-during{background:#2563eb}.lp-alloc-dot.is-post{background:#7c3aed}.lp-alloc-dot.is-break{background:#cbd5e1}
-    .lp-alloc-lb{color:var(--text2)}
-    .lp-alloc-mn{font-weight:600;font-variant-numeric:tabular-nums}
-    .lp-alloc-pc{color:var(--text3);font-variant-numeric:tabular-nums}
+    .lp-alloc-legend{display:grid;gap:2px 0;flex-shrink:0}
+    .lp-alloc-li{display:grid;grid-template-columns:11px 1fr auto auto;align-items:center;gap:8px;font-size:11.5px;line-height:1.5}
+    .lp-alloc-dot{width:11px;height:11px;border-radius:3px}
+    .lp-alloc-lb{color:var(--text2);white-space:nowrap}
+    .lp-alloc-mn{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+    .lp-alloc-pc{color:var(--text3);font-variant-numeric:tabular-nums;text-align:right;min-width:52px}
     .lp-alloc-empty{margin:0;font-size:12.5px}
+    .lp-alloc-seg.is-pre,.lp-alloc-dot.is-pre{background:#f5b041}
+    .lp-alloc-seg.is-during,.lp-alloc-dot.is-during{background:#2563eb}
+    .lp-alloc-seg.is-post,.lp-alloc-dot.is-post{background:#7c3aed}
+    .lp-alloc-seg.is-break,.lp-alloc-dot.is-break{background:#cbd5e1}
+    @media (max-width:1100px){.lp-dsum-alloc{border-left:0;padding-left:0;border-top:1px solid var(--border-lt);padding-top:12px;flex-basis:100%}}
     .lp-design-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:8px;background:var(--pri-lt,#eff6ff);color:var(--pri)}
     .lp-design-heading,.lp-design-actions{display:flex;gap:10px;align-items:center}
     .lp-design-heading h3{margin:0}
@@ -6570,52 +6579,60 @@ function _lpDesignTime(p){
   const breaks=_lpAgendaBreakMinutes(p.agenda);
   return {pre,during,post,breaks,net:pre+(during-breaks)+post,total:pre+during+post};
 }
-/* v5.27 (2026-12-14, per Sandra): allocation of planned learning time across the three phases.
+/* v5.27a (2026-12-14, per Sandra): Design Summary rebuilt to the mockup - one horizontal band,
+   two tiles, and the allocation bar with its legend beside it.
 
-   The base is NET learning time - pre + (in-training minus breaks) + post - so the three
-   percentages total 100%. Breaks are deliberately NOT a fourth slice: they are scheduled room
-   time, not learning, and giving them a percentage of a base they are excluded from would make
-   the labels disagree with the widths. They are stated beside the bar instead.
+   The percentage base changed with the layout. The brief's SECTION 3 TEXT excludes breaks from
+   the base; the MOCKUP shows Break as a fourth legend row with its own percentage, which only
+   adds up if the base includes it. Sandra chose the mockup, so the base is now total participant
+   time (pre + in-training INCLUDING breaks + post) and all four segments total 100%, so the bar
+   widths and the printed percentages agree. Break is drawn grey to keep it visually apart from
+   the three learning phases.
 
-   This is DISPLAY ONLY. It writes nothing. The program's durationHours / durationMinutes stay
-   derived from the agenda alone, as lpSaveDraft has always done, because a session's
-   durationHours means hours per training day and feeds Training Hours reporting - folding pre and
-   post time into it would overstate hours across every report that reads it. */
+   Still DISPLAY ONLY - it writes nothing. The program's durationHours / durationMinutes stay
+   derived from the agenda alone, because a session's durationHours means hours per training day
+   and feeds Training Hours reporting. */
 function _lpAllocation(time){
-  const base=time.net||0;
-  const pct=v=>base?Math.round((v/base)*1000)/10:0;
   const inRoom=Math.max(0,(time.during||0)-(time.breaks||0));
+  const base=(time.pre||0)+inRoom+(time.post||0)+(time.breaks||0);
+  const pct=v=>base?Math.round((v/base)*1000)/10:0;
   return {base,segs:[
-    {key:'pre',   label:'Pre-training',             mins:time.pre||0, pct:pct(time.pre||0)},
-    {key:'during',label:'In-training (excl. breaks)',mins:inRoom,      pct:pct(inRoom)},
-    {key:'post',  label:'Post-training',            mins:time.post||0, pct:pct(time.post||0)},
-  ],breaks:time.breaks||0};
+    {key:'pre',   label:'Pre-training',              mins:time.pre||0,   pct:pct(time.pre||0)},
+    {key:'during',label:'In-training (excl. breaks)',mins:inRoom,        pct:pct(inRoom)},
+    {key:'post',  label:'Post-training',             mins:time.post||0,  pct:pct(time.post||0)},
+    {key:'break', label:'Break',                     mins:time.breaks||0,pct:pct(time.breaks||0)},
+  ]};
 }
 function _lpAllocationHtml(p){
   const a=_lpAllocation(_lpDesignTime(p));
-  if(!a.base) return '<p class="lp-muted lp-alloc-empty">Add activities to see how learning time is allocated.</p>';
+  if(!a.base) return `<div class="lp-alloc-hd">Allocation Summary</div><p class="lp-muted lp-alloc-empty">Add activities to see how time is allocated.</p>`;
   const bar=a.segs.filter(x=>x.mins>0).map(x=>
     `<span class="lp-alloc-seg is-${x.key}" style="width:${x.pct}%" title="${x.label}: ${_lpDurationText(x.mins)} (${x.pct}%)"></span>`).join('');
-  const legend=a.segs.map(x=>
+  const legend=a.segs.filter(x=>x.mins>0).map(x=>
     `<div class="lp-alloc-li"><span class="lp-alloc-dot is-${x.key}" aria-hidden="true"></span>
       <span class="lp-alloc-lb">${x.label}</span>
       <span class="lp-alloc-mn">${_lpDurationText(x.mins)}</span>
-      <span class="lp-alloc-pc">${x.pct}%</span></div>`).join('');
-  const breaks=a.breaks?`<div class="lp-alloc-li is-muted"><span class="lp-alloc-dot is-break" aria-hidden="true"></span>
-      <span class="lp-alloc-lb">Break</span><span class="lp-alloc-mn">${_lpDurationText(a.breaks)}</span>
-      <span class="lp-alloc-pc">excluded</span></div>`:'';
-  return `<div class="lp-alloc-bar" role="img" aria-label="Learning time allocation: ${a.segs.map(x=>`${x.label} ${x.pct}%`).join(', ')}">${bar}</div>
-    <div class="lp-alloc-legend">${legend}${breaks}</div>`;
+      <span class="lp-alloc-pc">(${x.pct}%)</span></div>`).join('');
+  return `<div class="lp-alloc-hd">Allocation Summary</div>
+    <div class="lp-alloc-bar" role="img" aria-label="Time allocation: ${a.segs.filter(x=>x.mins>0).map(x=>`${x.label} ${x.pct}%`).join(', ')}">${bar}</div>
+    <div class="lp-alloc-legend">${legend}</div>`;
 }
 function _lpDesignSummary(p,slt){
-  const labels={pre:'Pre-Training',during:slt?'Module Duration':'Scheduled Session Duration',post:'Post-Training',net:'Total Learning Time'};
-  const icons={pre:LP_IC.list,during:LP_IC.screen,post:LP_IC.checks,net:LP_IC.clock};
-  const time=_lpDesignTime(p);
-  return `<div class="lp-design-summary">${Object.keys(labels).map(key=>`<div class="lp-kpi">
-    <span class="lp-design-icon" aria-hidden="true">${_lpIc(icons[key],18)}</span>
-    <div><div class="lp-kpi-l">${labels[key]}</div><div class="lp-kpi-v" id="lp-design-time-${key}">${_lpDurationText(time[key])==='—'?'0 min':_lpDurationText(time[key])}</div>${key==='net'&&time.breaks?`<div class="lp-kpi-s">excludes ${_lpDurationText(time.breaks)} of breaks</div>`:''}</div>
-  </div>`).join('')}</div>
-  <div class="lp-alloc" id="lp-alloc-wrap"><div class="lp-alloc-hd">Allocation Summary</div>${_lpAllocationHtml(p)}</div>`;
+  const time=_lpDesignTime(p), esc=Utils.esc;
+  const val=v=>_lpDurationText(v)==='—'?'0 min':_lpDurationText(v);
+  const tile=(key,label,icon,hint)=>`<div class="lp-kpi lp-dsum-kpi">
+    <span class="lp-design-icon" aria-hidden="true">${_lpIc(icon,18)}</span>
+    <div><div class="lp-kpi-l">${esc(label)} <span class="lp-dsum-i" tabindex="0" role="img" aria-label="${esc(hint)}" title="${esc(hint)}">${_lpIc(LP_IC.info,13)}</span></div>
+      <div class="lp-kpi-v" id="lp-design-time-${key}">${val(time[key])}</div></div>
+  </div>`;
+  return `<div class="lp-dsum">
+    <div class="lp-dsum-ttl"><span class="lp-design-icon" aria-hidden="true">${_lpIc(LP_IC.chart||LP_IC.clock,18)}</span><span>Design Summary</span></div>
+    <div class="lp-dsum-tiles">
+      ${tile('during',slt?'Module Duration':'Scheduled Session',LP_IC.screen,'Time the room is booked for: in-training activities plus breaks. This is what a session is scheduled against.')}
+      ${tile('net','Total Learning Time',LP_IC.clock,'All planned learning: pre-training, in-training excluding breaks, and post-training. Planned time, not credited learning hours.')}
+    </div>
+    <div class="lp-dsum-alloc" id="lp-alloc-wrap">${_lpAllocationHtml(p)}</div>
+  </div>`;
 }
 /* v5.21 (2026-12-05): the Post-Training Add/Edit form is retired -- editing happens in the row.
    Its helpers (_lpPostActivityForm / lpOpenPostActivity / lpApplyPostActivity and friends) are removed. */
@@ -10185,7 +10202,7 @@ function lpRefreshDuration(){
     }
     // v5.27: the allocation bar moves with the tiles.
     const alloc=document.getElementById('lp-alloc-wrap');
-    if(alloc) alloc.innerHTML='<div class="lp-alloc-hd">Allocation Summary</div>'+_lpAllocationHtml(p);
+    if(alloc) alloc.innerHTML=_lpAllocationHtml(p);
   }
   const partCount=Number(p?.deliveryParts)||1;
   for(let part=1;part<=partCount;part++){
