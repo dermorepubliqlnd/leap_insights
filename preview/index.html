@@ -7103,9 +7103,36 @@ function _lpAgendaPlanningKeys(agenda){
     return JSON.stringify([signature,position]);
   });
 }
+/* v5.26 (2026-12-14, per Sandra): agenda rows now carry a stable `id`, and an In-Training row's
+   evaluation settings are keyed to that id.
+
+   They used to be keyed ONLY by _lpAgendaPlanningKeys - a content signature of part + topic text +
+   duration + sorted method ids. That signature changes the moment a designer renames a topic,
+   edits its duration, adds a method or moves it to another part, so on the next load the lookup
+   missed and the row's evaluation, criteria and level details were silently orphaned. `design` on
+   the in-memory row hid this within a session; _lpAgendaRow does not persist `design`, so the loss
+   only showed after a reload.
+
+   The id is assigned lazily to any row that lacks one and persisted by _lpAgendaRow, so existing
+   programs pick one up the next time they are saved. The old signature lookup is kept as a
+   fallback so data saved before this change still resolves until that save happens. Do not remove
+   the fallback until every program has been re-saved. */
+function _lpAgendaRowId(){
+  try { return crypto.randomUUID(); } catch { return 'ag-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+}
+function _lpEnsureAgendaIds(p){
+  const agenda=p?.agenda; if(!Array.isArray(agenda)) return [];
+  const seen=new Set();
+  agenda.forEach(a=>{ if(!a||typeof a!=='object') return; if(!a.id||seen.has(a.id)) a.id=_lpAgendaRowId(); seen.add(a.id); });
+  return agenda;
+}
 function _lpAgendaPlanning(p){
-  const saved=new Map((_lpPhasePlan(p)?.during||[]).map(entry=>[entry.key,entry]));
-  return _lpAgendaPlanningKeys(p.agenda||[]).map((key,i)=>p.agenda[i].design||saved.get(key)||{});
+  const agenda=_lpEnsureAgendaIds(p);
+  const during=_lpPhasePlan(p)?.during||[];
+  const byId=new Map(during.filter(entry=>entry&&entry.rowId).map(entry=>[entry.rowId,entry]));
+  const byKey=new Map(during.map(entry=>[entry?.key,entry]));
+  const keys=_lpAgendaPlanningKeys(agenda);
+  return agenda.map((a,i)=>a.design||byId.get(a.id)||byKey.get(keys[i])||{});
 }
 function _lpLoadAgendaPlanning(p){
   const planning=_lpAgendaPlanning(p);
@@ -7121,7 +7148,7 @@ function _lpAgendaPlanningComponents(p,agenda){
   const keys=_lpAgendaPlanningKeys(agenda), planning=_lpAgendaPlanning(p);
   const during=keys.flatMap((key,i)=>{
     const {evaluation,criteria,levelDetails}=planning[i];
-    return evaluation||criteria||levelDetails?[{key,evaluation:evaluation||'',criteria:criteria||'',...(levelDetails?{levelDetails}:{})}]:[];
+    return evaluation||criteria||levelDetails?[{key,...(agenda[i]?.id?{rowId:agenda[i].id}:{}),evaluation:evaluation||'',criteria:criteria||'',...(levelDetails?{levelDetails}:{})}]:[];
   });
   if(!plan&&!during.length) return p.components;
   const components=plan?_lpPhaseComponents(p,plan):[...(p.components||[])];
@@ -9972,7 +9999,7 @@ function lpAgendaAdd(part){
   const p=_lpCur(); if(!p||!_lpEditMode) return;
   const target=Math.min(Math.max(Number(part)||Number(p.deliveryParts)||1,1),Number(p.deliveryParts)||1);
   _lpCollapsedParts.delete(target);
-  p.agenda=[...(p.agenda||[]),{topic:'',duration:'',part:target,design:{}}]; const idx=p.agenda.length-1; renderLearningPrograms();
+  p.agenda=[...(p.agenda||[]),{id:_lpAgendaRowId(),topic:'',duration:'',part:target,design:{}}]; const idx=p.agenda.length-1; renderLearningPrograms();
   requestAnimationFrame(()=>{ const inp=document.querySelector(`.lp-trow input[oninput*="lpEditAgendaItem(${idx},'topic'"]`); inp?.focus(); });
 }
 function lpAgendaPartAdd(){
@@ -10116,7 +10143,7 @@ async function lpAgendaCsvRead(file){
 function lpAgendaCsvApply(){
   const p=_lpCur(); if(!p||!_lpEditMode||!_lpAgendaCsvPreview?.items?.length) return;
   const append=document.getElementById('lp-agenda-csv-mode')?.value==='append';
-  const imported=_lpAgendaCsvPreview.items.map(x=>({part:Number(x.part)||1,topic:x.topic,duration:x.duration,design:{}}));
+  const imported=_lpAgendaCsvPreview.items.map(x=>({id:_lpAgendaRowId(),part:Number(x.part)||1,topic:x.topic,duration:x.duration,design:{}}));
   const next=append?[...(p.agenda||[]),...imported]:imported.slice();
   const total=_lpAgendaMinutes(next);
   if(total===null||!Number.isSafeInteger(total)||total>59999999){toast('Check the existing agenda durations or choose Replace current agenda and parts.','error');return;}
@@ -10735,6 +10762,7 @@ async function _lpSaveScoped(){
   if(!title) return fail('Program Title is required.');
   if(LearningProgramDB.all().some(x=>x.id!==w.id&&x.programFamilyId!==(w.programFamilyId||w.id)&&(x.title||'').trim().toLowerCase()===title.toLowerCase())) return fail('A program with this title already exists.');
   const parts=Number(before.deliveryParts||1), agenda=[];
+  _lpEnsureAgendaIds(w);   // v5.26: stable row ids before the rebuild
   for(const [i,a] of (w.agenda||[]).entries()){
     const minutes=_lpMinutes(a.duration);
     if(!(a.topic||'').trim()) return fail(`Agenda item ${i+1} needs a topic.`);
@@ -10776,6 +10804,7 @@ async function _lpSaveScoped(){
 function _lpAgendaRow(a,minutes,part){
   // v5.04 (2026-10-15, per Sandra): optional learning method ids per topic.
   const row={topic:(a.topic||'').trim(),duration:minutes,part};
+  if(a.id) row.id=a.id;   // v5.26: carried through, never invented here - see _lpEnsureAgendaIds
   const m=[...new Set((a.methods||[]).filter(x=>typeof x==='string'&&x))];
   if(m.length) row.methods=m;
   if(a.required) row.required=true;   // v5.21: planning flag, carried through the rebuild
@@ -10805,6 +10834,7 @@ async function lpSaveDraft(afterCreate){
   }
   const agenda=[];
   const partCount=Number(p.deliveryParts||1);
+  _lpEnsureAgendaIds(p);   // v5.26: stable row ids before the rebuild
   for(const [i,a] of (p.agenda||[]).entries()){
     const minutes=_lpMinutes(a.duration);
     if(!(a.topic||'').trim()) return fail(`Agenda item ${i+1} needs a topic.`);
