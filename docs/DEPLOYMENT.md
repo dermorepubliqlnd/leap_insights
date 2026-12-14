@@ -83,9 +83,31 @@ Full rules: `supabase/README.md`. The essentials:
 
 ## 5. Commit access
 
-The repository is **public**, and agents may not have push credentials. Where that is the case, commits are made through the GitHub web interface in the owner's signed-in browser: navigate to the upload URL for the target folder, attach the file, set the commit message, and commit.
+**Decided 14 Dec 2026 by the owner: the GitHub web interface is the standing route for agent commits. Do not ask her for a personal access token.**
 
-**Never write a personal access token into a file, a command, or a commit.** If a token is ever pasted into a conversation, tell the owner to revoke it immediately.
+Commits are made through the GitHub web upload in the owner's signed-in browser: navigate to the upload URL for the target folder
+(`https://github.com/dermorepubliqlnd/leap_insights/upload/main/<folder>`), attach the file, set the commit message, commit directly to `main`.
+Clone the repository read-only to work from and to verify afterwards — `git show origin/main:<path>` against your local build is the check that the
+right bytes landed.
+
+Why this and not a token: she is the single administrator for LEAP, Supabase and GitHub, on a public repo, with no second person to rotate a leaked
+credential. Two tokens were exposed in two weeks. The application is one file, so almost every push is `preview/index.html` plus a `docs/STATUS.md`
+entry, which the web route handles well. A token would buy very little and carry a standing liability.
+
+Known limits of the route, and they are acceptable:
+
+- **No atomic multi-file commit.** A change spanning code and docs lands as two commits seconds apart. Order them code-then-docs so the log reads sensibly.
+- **Migrations may be refused** by the agent's own safety tooling. That is fine: a migration should pass under the owner's eye before it reaches the
+  repository, and she applies it through the Supabase SQL editor by hand anyway. Leave the SQL in her project folder under `Claude outputs/` and say so
+  in `docs/STATUS.md`, naming the real location rather than a `supabase/migrations/` path that does not exist yet.
+- **Whole-file replacement only.** There is no partial edit, so always build the complete file locally and verify it before uploading.
+
+**If a session genuinely needs a token** — a bulk refactor across many files is the only realistic case — it is a **fine-grained** token, resource owner
+`dermorepubliqlnd`, repository access limited to `leap_insights`, **Repository permissions → Contents: Read and write** and nothing else, expiry 7 days,
+revoked the same day. Never a classic token and never one scoped to all repositories.
+
+**Never write a personal access token into a file, a command, or a commit.** If a token is ever pasted into a conversation, tell the owner to revoke it
+immediately and do not use it — the conversation transcript is itself an exposure.
 
 ---
 
