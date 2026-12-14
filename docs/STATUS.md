@@ -116,6 +116,10 @@ The owner is testing on Live and feeding back; fixes go to **Preview first** and
 
 | v5.25e | **Reverted the v5.25d person-details card** (see the struck row above). The Department rename, the Implementation Settings removal and the directory-SME department fix all stay | 14 Dec, owner | **Preview** |
 
+| v5.26 | **Agenda rows now carry a stable `id`, and In-Training evaluation settings are keyed to it.** They were keyed only by a content signature (part + topic text + duration + sorted method ids), so renaming a topic, changing its duration, adding a method or moving it to another part orphaned that row's evaluation, criteria and level details on the next load. `design` on the in-memory row hid it within a session; `_lpAgendaRow` does not persist `design`, so the loss only appeared after a reload. All four cases verified failing before and passing after, against the real key function. The signature lookup is **kept as a fallback** so data saved before this change still resolves — do not remove it until every program has been re-saved. **No migration**: ids are assigned lazily and persisted on the next save of each program. One consequence worth expecting: the first save of a legacy program legitimately reports "agenda changed", because the stored agenda really does gain ids. `_lpAgendaRow` deliberately does **not** invent an id — `lpSaveScoped` compares the new agenda against `before.agenda` normalised through that same function, and a fresh id per call would report a change on every save | 14 Dec, found in assessment | **Preview** |
+
+**Assessment, 14 Dec:** the owner's Training Design enhancement brief was assessed against this build — see [Training Design Assessment](TRAINING_DESIGN_ASSESSMENT_2026-12-14.md). The v5.26 fix above is item 0 of that assessment and was applied on the owner's instruction to proceed with the best judgement call. Six decisions remain open for her; nothing else from the brief is built.
+
 **Before the next release to Live:** record the pre-release SHA, copy `preview/index.html` to `index.html` unchanged, and mark the rows above as released with the date.
 
 ---
