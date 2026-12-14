@@ -1471,6 +1471,17 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
 /* .lp-mo-sec is used on <fieldset> so the whole group can be disabled in one go; reset the
    element's default border, padding and margin or the browser draws a box around it. */
 .lp-mo-sec{display:grid;gap:10px;border:0;padding:0;margin:0;min-width:0}
+/* v5.27: multiple TLOs, each with its own ELOs. */
+.lp-tlo-block{border:1px solid var(--border-lt);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#fff}
+.lp-tlo-block.lp-tlo-read{border:0;padding:0 0 4px;margin-bottom:10px;background:transparent}
+.lp-tlo-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.lp-tlo-acts{display:flex;gap:2px;align-items:center}
+.lp-tlo-no{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;color:#4338ca;background:#eef2ff;border-radius:999px;padding:2px 8px}
+.lp-elo-hd{margin-top:10px}
+.lp-elo-no{flex-shrink:0;min-width:30px;font-size:11.5px;font-weight:600;color:var(--text3);font-variant-numeric:tabular-nums}
+.lp-obj-list li{display:flex;align-items:center;gap:6px}
+.lp-obj-list.lp-obj-read li{align-items:baseline}
+.lp-add-tlo{margin-top:2px}
 .lp-mo-2col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:620px){.lp-mo-2col{grid-template-columns:minmax(0,1fr)}.lp-seg{grid-template-columns:1fr}}
 .lp-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -1607,6 +1618,21 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
     .lp-design-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px;margin-bottom:16px}
     .lp-design-summary .lp-kpi{background:var(--surface,#fff)}
     .lp-design-summary .lp-kpi:last-child{background:var(--pri-lt,#eff6ff)}
+    /* v5.27: allocation of planned learning time. */
+    .lp-alloc{border:1px solid var(--border-lt);border-radius:10px;padding:12px 14px;margin-bottom:16px;background:var(--surface,#fff)}
+    .lp-alloc-hd{font-size:12px;font-weight:600;color:var(--text2);margin-bottom:8px}
+    .lp-alloc-bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:#e2e8f0}
+    .lp-alloc-seg{height:100%}
+    .lp-alloc-seg.is-pre{background:#f59e0b}.lp-alloc-seg.is-during{background:#2563eb}.lp-alloc-seg.is-post{background:#7c3aed}
+    .lp-alloc-legend{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:10px}
+    .lp-alloc-li{display:flex;align-items:center;gap:7px;font-size:12.5px}
+    .lp-alloc-li.is-muted{color:var(--text3)}
+    .lp-alloc-dot{width:9px;height:9px;border-radius:3px;flex-shrink:0}
+    .lp-alloc-dot.is-pre{background:#f59e0b}.lp-alloc-dot.is-during{background:#2563eb}.lp-alloc-dot.is-post{background:#7c3aed}.lp-alloc-dot.is-break{background:#cbd5e1}
+    .lp-alloc-lb{color:var(--text2)}
+    .lp-alloc-mn{font-weight:600;font-variant-numeric:tabular-nums}
+    .lp-alloc-pc{color:var(--text3);font-variant-numeric:tabular-nums}
+    .lp-alloc-empty{margin:0;font-size:12.5px}
     .lp-design-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:8px;background:var(--pri-lt,#eff6ff);color:var(--pri)}
     .lp-design-heading,.lp-design-actions{display:flex;gap:10px;align-items:center}
     .lp-design-heading h3{margin:0}
@@ -6544,14 +6570,52 @@ function _lpDesignTime(p){
   const breaks=_lpAgendaBreakMinutes(p.agenda);
   return {pre,during,post,breaks,net:pre+(during-breaks)+post,total:pre+during+post};
 }
+/* v5.27 (2026-12-14, per Sandra): allocation of planned learning time across the three phases.
+
+   The base is NET learning time - pre + (in-training minus breaks) + post - so the three
+   percentages total 100%. Breaks are deliberately NOT a fourth slice: they are scheduled room
+   time, not learning, and giving them a percentage of a base they are excluded from would make
+   the labels disagree with the widths. They are stated beside the bar instead.
+
+   This is DISPLAY ONLY. It writes nothing. The program's durationHours / durationMinutes stay
+   derived from the agenda alone, as lpSaveDraft has always done, because a session's
+   durationHours means hours per training day and feeds Training Hours reporting - folding pre and
+   post time into it would overstate hours across every report that reads it. */
+function _lpAllocation(time){
+  const base=time.net||0;
+  const pct=v=>base?Math.round((v/base)*1000)/10:0;
+  const inRoom=Math.max(0,(time.during||0)-(time.breaks||0));
+  return {base,segs:[
+    {key:'pre',   label:'Pre-training',             mins:time.pre||0, pct:pct(time.pre||0)},
+    {key:'during',label:'In-training (excl. breaks)',mins:inRoom,      pct:pct(inRoom)},
+    {key:'post',  label:'Post-training',            mins:time.post||0, pct:pct(time.post||0)},
+  ],breaks:time.breaks||0};
+}
+function _lpAllocationHtml(p){
+  const a=_lpAllocation(_lpDesignTime(p));
+  if(!a.base) return '<p class="lp-muted lp-alloc-empty">Add activities to see how learning time is allocated.</p>';
+  const bar=a.segs.filter(x=>x.mins>0).map(x=>
+    `<span class="lp-alloc-seg is-${x.key}" style="width:${x.pct}%" title="${x.label}: ${_lpDurationText(x.mins)} (${x.pct}%)"></span>`).join('');
+  const legend=a.segs.map(x=>
+    `<div class="lp-alloc-li"><span class="lp-alloc-dot is-${x.key}" aria-hidden="true"></span>
+      <span class="lp-alloc-lb">${x.label}</span>
+      <span class="lp-alloc-mn">${_lpDurationText(x.mins)}</span>
+      <span class="lp-alloc-pc">${x.pct}%</span></div>`).join('');
+  const breaks=a.breaks?`<div class="lp-alloc-li is-muted"><span class="lp-alloc-dot is-break" aria-hidden="true"></span>
+      <span class="lp-alloc-lb">Break</span><span class="lp-alloc-mn">${_lpDurationText(a.breaks)}</span>
+      <span class="lp-alloc-pc">excluded</span></div>`:'';
+  return `<div class="lp-alloc-bar" role="img" aria-label="Learning time allocation: ${a.segs.map(x=>`${x.label} ${x.pct}%`).join(', ')}">${bar}</div>
+    <div class="lp-alloc-legend">${legend}${breaks}</div>`;
+}
 function _lpDesignSummary(p,slt){
-  const labels={pre:'Pre-Training',during:slt?'Module Duration':'Scheduled Session Duration',post:'Post-Training',net:'Net Learning Time'};
+  const labels={pre:'Pre-Training',during:slt?'Module Duration':'Scheduled Session Duration',post:'Post-Training',net:'Total Learning Time'};
   const icons={pre:LP_IC.list,during:LP_IC.screen,post:LP_IC.checks,net:LP_IC.clock};
   const time=_lpDesignTime(p);
   return `<div class="lp-design-summary">${Object.keys(labels).map(key=>`<div class="lp-kpi">
     <span class="lp-design-icon" aria-hidden="true">${_lpIc(icons[key],18)}</span>
     <div><div class="lp-kpi-l">${labels[key]}</div><div class="lp-kpi-v" id="lp-design-time-${key}">${_lpDurationText(time[key])==='—'?'0 min':_lpDurationText(time[key])}</div>${key==='net'&&time.breaks?`<div class="lp-kpi-s">excludes ${_lpDurationText(time.breaks)} of breaks</div>`:''}</div>
-  </div>`).join('')}</div>`;
+  </div>`).join('')}</div>
+  <div class="lp-alloc" id="lp-alloc-wrap"><div class="lp-alloc-hd">Allocation Summary</div>${_lpAllocationHtml(p)}</div>`;
 }
 /* v5.21 (2026-12-05): the Post-Training Add/Edit form is retired -- editing happens in the row.
    Its helpers (_lpPostActivityForm / lpOpenPostActivity / lpApplyPostActivity and friends) are removed. */
@@ -6673,33 +6737,73 @@ function _lpDesignDueValue(phase,r){
 function _lpObjectives(p){
   return (p?.components||[]).find(c=>c?.type==='training_objectives')||null;
 }
+/* v5.27 (2026-12-14, per Sandra): MULTIPLE Terminal Learning Objectives, each with its own
+   Enabling Learning Objectives, numbered TLO n and ELO n.m.
+
+   The old shape was one `tlo` string beside a flat `elos` array. _lpTlos reads either shape
+   without touching stored data, so viewing a legacy program changes nothing; _lpEnsureObjectives
+   converts it in place, and only the edit handlers call that. ELO ids are carried across the
+   conversion unchanged, so every objectiveId already set on an evaluation row still resolves.
+   Numbering is derived from position; the id is permanent, so reordering never breaks a link. */
+function _lpTlos(o){
+  if(!o) return [];
+  if(Array.isArray(o.tlos)) return o.tlos;
+  const legacyText=(o.tlo||'').trim(), legacyElos=Array.isArray(o.elos)?o.elos:[];
+  if(!legacyText&&!legacyElos.length) return [];
+  return [{id:o.tloId||'tlo-legacy',text:o.tlo||'',elos:legacyElos}];
+}
 function _lpEnsureObjectives(p){
   let o=_lpObjectives(p);
-  if(!o){ o={type:'training_objectives',tlo:'',elos:[]}; p.components=[...(p.components||[]),o]; }
-  if(!Array.isArray(o.elos)) o.elos=[];
+  if(!o){ o={type:'training_objectives',tlos:[]}; p.components=[...(p.components||[]),o]; }
+  if(!Array.isArray(o.tlos)){
+    o.tlos=_lpTlos(o).map(t=>({id:t.id&&t.id!=='tlo-legacy'?t.id:_lpNewObjectiveId(),text:t.text||'',
+                               elos:(t.elos||[]).map(e=>({id:e.id||_lpNewObjectiveId(),text:e.text||''}))}));
+    delete o.tlo; delete o.elos;          // converted; the old keys would otherwise shadow it
+  }
+  o.tlos.forEach(t=>{ if(!t.id) t.id=_lpNewObjectiveId(); if(!Array.isArray(t.elos)) t.elos=[];
+                      t.elos.forEach(e=>{ if(!e.id) e.id=_lpNewObjectiveId(); }); });
   return o;
 }
 function _lpNewObjectiveId(){
   try { return crypto.randomUUID(); } catch { return 'elo-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 }
 function _lpObjectivesHtml(p,editing){
-  const esc=Utils.esc, o=_lpObjectives(p), tlo=(o?.tlo||'').trim(), elos=(o?.elos||[]);
-  const filled=elos.filter(e=>(e.text||'').trim());
-  if(!editing&&!tlo&&!filled.length) return '';
+  const esc=Utils.esc, tlos=_lpTlos(_lpObjectives(p));
+  const hasAny=tlos.some(t=>(t.text||'').trim()||(t.elos||[]).some(e=>(e.text||'').trim()));
+  if(!editing&&!hasAny) return '';
+  const mv=(label,on,disabled)=>`<button type="button" class="lp-icon-btn" aria-label="${label}" title="${label}"${disabled?' disabled':''} onclick="${on}">${label.startsWith('Move up')?'&#9650;':'&#9660;'}</button>`;
   const body=editing?`
-    <label class="lp-obj-label" for="lp-tlo">Terminal Learning Objective <span class="lp-muted">· what a learner can do by the end</span></label>
-    <textarea id="lp-tlo" class="form-control" rows="2" maxlength="600" placeholder="By the end of this training, participants will be able to…" oninput="lpObjectiveField('tlo',null,this.value)">${esc(o?.tlo||'')}</textarea>
-    <div class="lp-obj-label" style="margin-top:14px">Enabling Learning Objectives <span class="lp-muted">· the steps that get them there</span></div>
-    <ol class="lp-obj-list">${elos.map((e,i)=>`<li>
-      <input id="lp-elo-${i}" class="form-control" maxlength="400" value="${esc(e.text||'')}" aria-label="Enabling objective ${i+1}" placeholder="Participants will be able to…" oninput="lpObjectiveField('elo',${i},this.value)">
-      <button type="button" class="lp-icon-btn" aria-label="Remove objective ${i+1}" title="Remove" onclick="lpObjectiveRemove(${i})">${_lpIc(LP_IC.x)}</button>
-    </li>`).join('')}</ol>
-    <button type="button" class="lp-add-topic" onclick="lpObjectiveAdd()">+ Add Objective</button>`
+    ${tlos.map((t,ti)=>`<div class="lp-tlo-block">
+      <div class="lp-tlo-hd">
+        <span class="lp-tlo-no">TLO ${ti+1}</span>
+        <span class="lp-tlo-acts">
+          ${mv(`Move up TLO ${ti+1}`,`lpTloMove(${ti},-1)`,ti===0)}
+          ${mv(`Move down TLO ${ti+1}`,`lpTloMove(${ti},1)`,ti===tlos.length-1)}
+          <button type="button" class="lp-icon-btn" aria-label="Remove TLO ${ti+1}" title="Remove this objective and its enabling objectives" onclick="lpTloRemove(${ti})">${_lpIc(LP_IC.x)}</button>
+        </span>
+      </div>
+      <textarea id="lp-tlo-${ti}" class="form-control" rows="2" maxlength="600" aria-label="Terminal objective ${ti+1}" placeholder="By the end of this training, participants will be able to…" oninput="lpObjectiveField('tlo',${ti},null,this.value)">${esc(t.text||'')}</textarea>
+      <div class="lp-obj-label lp-elo-hd">Enabling Learning Objectives <span class="lp-muted">· the steps that get them there</span></div>
+      <ol class="lp-obj-list">${(t.elos||[]).map((e,ei)=>`<li>
+        <span class="lp-elo-no">${ti+1}.${ei+1}</span>
+        <input id="lp-elo-${ti}-${ei}" class="form-control" maxlength="400" value="${esc(e.text||'')}" aria-label="Enabling objective ${ti+1}.${ei+1}" placeholder="Participants will be able to…" oninput="lpObjectiveField('elo',${ti},${ei},this.value)">
+        ${mv(`Move up objective ${ti+1}.${ei+1}`,`lpObjectiveMove(${ti},${ei},-1)`,ei===0)}
+        ${mv(`Move down objective ${ti+1}.${ei+1}`,`lpObjectiveMove(${ti},${ei},1)`,ei===(t.elos||[]).length-1)}
+        <button type="button" class="lp-icon-btn" aria-label="Remove objective ${ti+1}.${ei+1}" title="Remove" onclick="lpObjectiveRemove(${ti},${ei})">${_lpIc(LP_IC.x)}</button>
+      </li>`).join('')}</ol>
+      <button type="button" class="lp-add-topic" onclick="lpObjectiveAdd(${ti})">+ Add Enabling Objective</button>
+    </div>`).join('')}
+    <button type="button" class="lp-add-topic lp-add-tlo" onclick="lpTloAdd()">+ Add Terminal Learning Objective</button>`
   :`
-    ${tlo?`<div class="lp-obj-label">Terminal Learning Objective</div><p class="lp-obj-tlo">${esc(tlo)}</p>`:''}
-    ${filled.length?`<div class="lp-obj-label" style="margin-top:12px">Enabling Learning Objectives</div>
-      <ol class="lp-obj-list lp-obj-read">${filled.map(e=>`<li>${esc(e.text)}</li>`).join('')}</ol>`:''}
-    ${!tlo&&!filled.length?'<p class="lp-muted lp-design-note">No objectives recorded.</p>':''}`;
+    ${tlos.map((t,ti)=>{
+      const filled=(t.elos||[]).filter(e=>(e.text||'').trim());
+      if(!(t.text||'').trim()&&!filled.length) return '';
+      return `<div class="lp-tlo-block lp-tlo-read">
+        ${(t.text||'').trim()?`<p class="lp-obj-tlo"><span class="lp-tlo-no">TLO ${ti+1}</span> ${esc(t.text.trim())}</p>`:''}
+        ${filled.length?`<ol class="lp-obj-list lp-obj-read">${filled.map((e,ei)=>`<li><span class="lp-elo-no">${ti+1}.${ei+1}</span> ${esc(e.text)}</li>`).join('')}</ol>`:''}
+      </div>`;
+    }).join('')}
+    ${!hasAny?'<p class="lp-muted lp-design-note">No objectives recorded.</p>':''}`;
   return `<section class="card lp-card lp-design-card lp-obj-card" aria-labelledby="lp-obj-heading">
     <div class="lp-card-hd lp-design-phase-hd">
       <div class="lp-design-heading"><span class="lp-design-icon" aria-hidden="true">${_lpIc(LP_IC.checks,18)}</span>
@@ -6710,11 +6814,12 @@ function _lpObjectivesHtml(p,editing){
   </section>`;
 }
 function _lpEloOptions(p){
-  return (_lpObjectives(p)?.elos||[]).map((e,i)=>({id:e.id,no:i+1,text:(e.text||'').trim()})).filter(e=>e.text);
+  return _lpTlos(_lpObjectives(p)).flatMap((t,ti)=>(t.elos||[]).map((e,ei)=>
+    ({id:e.id,no:`${ti+1}.${ei+1}`,tloNo:ti+1,text:(e.text||'').trim()}))).filter(e=>e.text);
 }
 function _lpEloLabel(p,id){
   const e=_lpEloOptions(p).find(x=>x.id===id);
-  return e?`ELO ${String(e.no).padStart(2,'0')}`:'';
+  return e?`ELO ${e.no}`:'';
 }
 function _lpObjectiveCell(phase,r,i,editing){
   const p=_lpCur(), esc=Utils.esc;
@@ -6728,7 +6833,7 @@ function _lpObjectiveCell(phase,r,i,editing){
   if(!opts.length) return '<span class="lp-obj-chip lp-obj-chip--none" title="Add objectives above to link this">No objectives yet</span>';
   return `<select class="form-control lp-obj-sel" aria-label="Objective measured, row ${i+1}" title="Which objective this measures" onchange="lpDesignRowField('${phase}','${r.src}',${r.i},'objectiveId',this.value)">
     <option value="">Program-wide</option>
-    ${opts.map(e=>`<option value="${esc(e.id)}"${e.id===current?' selected':''}>ELO ${String(e.no).padStart(2,'0')} &middot; ${esc(e.text.length>52?e.text.slice(0,52)+'…':e.text)}</option>`).join('')}
+    ${opts.map(e=>`<option value="${esc(e.id)}"${e.id===current?' selected':''}>ELO ${e.no} &middot; ${esc(e.text.length>52?e.text.slice(0,52)+'…':e.text)}</option>`).join('')}
   </select>`;
 }
 /* Coverage: does every objective have something that checks it? Advisory, never a publish blocker
@@ -6752,7 +6857,7 @@ function _lpCoverageHtml(p){
       ? `<p class="lp-cov-warn">${gaps} objective${gaps===1?' is':'s are'} taught but never measured. You can still publish &mdash; this is a design question, not a rule.</p>`
       : '<p class="lp-cov-ok">Every objective has something that checks it.</p>';
   const rows=c.elos.map(e=>`<div class="lp-cov-row">
-    <span class="lp-obj-chip">ELO ${String(e.no).padStart(2,'0')}</span>
+    <span class="lp-obj-chip">ELO ${e.no}</span>
     <span class="lp-cov-text">${esc(e.text)}</span>
     <span class="lp-cov-by">${e.evals.length?e.evals.map(r=>esc(_lpDesignRowTitle(r)||'Untitled')).join(', '):'<em>Nothing measures this</em>'}</span>
     <span class="${e.evals.length?'lp-cov-badge is-ok':'lp-cov-badge is-gap'}">${e.evals.length?'Covered':'No evidence'}</span>
@@ -6761,24 +6866,51 @@ function _lpCoverageHtml(p){
   return `<div class="card lp-card"><div class="lp-card-hd"><span class="lp-card-t">Objective coverage</span></div>
     ${head}${rows?`<div class="lp-cov-list">${rows}</div>`:''}${extra}</div>`;
 }
-function lpObjectiveField(kind,i,value){
+function lpObjectiveField(kind,ti,ei,value){
   const p=_lpWorking; if(!_lpDesignGuard(p)) return;
-  const o=_lpEnsureObjectives(p);
-  if(kind==='tlo'){ o.tlo=value; return; }
-  if(!o.elos[i]) return;
-  o.elos[i].text=value;                 // no re-render: typing must not lose the cursor
+  const o=_lpEnsureObjectives(p), t=o.tlos[ti]; if(!t) return;
+  if(kind==='tlo'){ t.text=value; return; }
+  if(!t.elos[ei]) return;
+  t.elos[ei].text=value;                // no re-render: typing must not lose the cursor
 }
-function lpObjectiveAdd(){
+function lpTloAdd(){
   const p=_lpWorking; if(!_lpDesignGuard(p)) return;
   const o=_lpEnsureObjectives(p);
-  o.elos.push({id:_lpNewObjectiveId(),text:''});
+  o.tlos.push({id:_lpNewObjectiveId(),text:'',elos:[]});
   renderLearningPrograms();
-  document.getElementById('lp-elo-'+(o.elos.length-1))?.focus();
+  document.getElementById('lp-tlo-'+(o.tlos.length-1))?.focus();
 }
-function lpObjectiveRemove(i){
+function lpTloRemove(ti){
   const p=_lpWorking; if(!_lpDesignGuard(p)) return;
-  const o=_lpEnsureObjectives(p);
-  o.elos.splice(i,1);
+  const o=_lpEnsureObjectives(p); if(!o.tlos[ti]) return;
+  o.tlos.splice(ti,1);
+  renderLearningPrograms();
+}
+function lpTloMove(ti,delta){
+  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
+  const o=_lpEnsureObjectives(p), to=ti+delta;
+  if(to<0||to>=o.tlos.length) return;
+  [o.tlos[ti],o.tlos[to]]=[o.tlos[to],o.tlos[ti]];
+  renderLearningPrograms();
+}
+function lpObjectiveAdd(ti){
+  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
+  const o=_lpEnsureObjectives(p), t=o.tlos[ti]; if(!t) return;
+  t.elos.push({id:_lpNewObjectiveId(),text:''});
+  renderLearningPrograms();
+  document.getElementById(`lp-elo-${ti}-${t.elos.length-1}`)?.focus();
+}
+function lpObjectiveRemove(ti,ei){
+  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
+  const o=_lpEnsureObjectives(p), t=o.tlos[ti]; if(!t||!t.elos[ei]) return;
+  t.elos.splice(ei,1);
+  renderLearningPrograms();
+}
+function lpObjectiveMove(ti,ei,delta){
+  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
+  const o=_lpEnsureObjectives(p), t=o.tlos[ti]; if(!t) return;
+  const to=ei+delta; if(to<0||to>=t.elos.length) return;
+  [t.elos[ei],t.elos[to]]=[t.elos[to],t.elos[ei]];
   renderLearningPrograms();
 }
 
@@ -10051,6 +10183,9 @@ function lpRefreshDuration(){
       const tile=document.getElementById(`lp-design-time-${key}`);
       if(tile) tile.textContent=value?_lpDurationText(value):'0 min';
     }
+    // v5.27: the allocation bar moves with the tiles.
+    const alloc=document.getElementById('lp-alloc-wrap');
+    if(alloc) alloc.innerHTML='<div class="lp-alloc-hd">Allocation Summary</div>'+_lpAllocationHtml(p);
   }
   const partCount=Number(p?.deliveryParts)||1;
   for(let part=1;part<=partCount;part++){
