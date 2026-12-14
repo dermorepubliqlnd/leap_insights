@@ -6566,8 +6566,18 @@ function lpDesignToggle(phase,expanded){
 function _lpPhasePlan(p){
   return (p?.components||[]).find(c=>c?.type==='training_design_phases')||null;
 }
-function _lpPhaseMinutes(plan,phase){
+/* v5.27c (2026-12-14, per Sandra): count EVERY row in the phase, not just the planning ones.
+
+   A Pre- or Post-Training table is assembled by _lpDesignRows from two places: ordinary planning
+   activities in the phase plan, and evaluation rows that live in `assessments` (L2) and
+   `evaluation_config` (L3/L4) and are pulled into the phase by their `phase` key. This function
+   only ever summed the first kind, so a Pre-Training row with a Kirkpatrick level on it - a
+   baseline assessment, say - showed its duration in the table but contributed ZERO to Total
+   Learning Time and to the allocation bar. Post-Training had the same hole. The Enable
+   Pre-Training switch is a separate thing and still zeroes the phase when it is off. */
+function _lpPhaseMinutes(plan,phase,p){
   if(phase==='pre'&&!plan?.preEnabled) return 0;
+  if(p) return _lpDesignRows(p,phase).reduce((sum,r)=>sum+(_lpMinutes(r.item?.minutes)||0),0);
   return (plan?.[phase]||[]).reduce((sum,item)=>sum+(_lpMinutes(item.minutes)||0),0);
 }
 /* v5.21 (2026-12-05, per Sandra): Break and Lunch stay inside the SCHEDULED session duration --
@@ -6578,7 +6588,7 @@ function _lpAgendaBreakMinutes(agenda){
 }
 function _lpDesignTime(p){
   const plan=_lpPhasePlan(p);
-  const pre=_lpPhaseMinutes(plan,'pre'), post=_lpPhaseMinutes(plan,'post');
+  const pre=_lpPhaseMinutes(plan,'pre',p), post=_lpPhaseMinutes(plan,'post',p);
   const during=_lpAgendaMinutes(p.agenda)||0;
   const breaks=_lpAgendaBreakMinutes(p.agenda);
   return {pre,during,post,breaks,net:pre+(during-breaks)+post,total:pre+during+post};
