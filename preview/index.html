@@ -1471,6 +1471,13 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
 /* .lp-mo-sec is used on <fieldset> so the whole group can be disabled in one go; reset the
    element's default border, padding and margin or the browser draws a box around it. */
 .lp-mo-sec{display:grid;gap:10px;border:0;padding:0;margin:0;min-width:0}
+/* v5.25d (2026-12-14, per Sandra): read-only details for a person who already exists. */
+.lp-pd{border:1px solid var(--border-lt);border-radius:8px;background:var(--bg2,#f8fafc);padding:10px 12px;display:grid;gap:4px}
+.lp-pd-hd{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin-bottom:2px}
+.lp-pd-row{display:flex;gap:12px;font-size:12.5px;line-height:1.5}
+.lp-pd-l{width:116px;flex-shrink:0;color:var(--text3)}
+.lp-pd-v{min-width:0;overflow-wrap:anywhere;color:var(--text1)}
+.lp-pd-v.is-empty{color:var(--text3);font-style:italic}
 .lp-mo-2col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:620px){.lp-mo-2col{grid-template-columns:minmax(0,1fr)}.lp-seg{grid-template-columns:1fr}}
 .lp-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -3932,7 +3939,7 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
       <input type="hidden" id="lpc-id"><input type="hidden" id="lpc-link-role">
       <div class="form-group"><label class="form-label">Full Name <span class="req">*</span></label><input type="text" id="lpc-name" class="form-control" maxlength="120"></div>
       <div class="form-group"><label class="form-label">Contact Type <span class="req">*</span></label><select id="lpc-type" class="form-control"></select></div>
-      <div class="form-group"><label class="form-label">Organization / Department</label><input type="text" id="lpc-org" class="form-control" maxlength="120"></div>
+      <div class="form-group"><label class="form-label">Department</label><input type="text" id="lpc-org" class="form-control" maxlength="120"></div>
       <div class="form-group"><label class="form-label">Position / Designation</label><input type="text" id="lpc-pos" class="form-control" maxlength="120"></div>
       <div class="form-group"><label class="form-label">Email Address</label><input type="email" id="lpc-email" class="form-control" maxlength="160"></div>
       <div class="form-group"><label class="form-label">Notes</label><textarea id="lpc-notes" class="form-control" rows="2" maxlength="500"></textarea></div>
@@ -8296,7 +8303,7 @@ function _lpTeamHtml(p,setupContributors){
       }).join('');
       const add=can?'<button type="button" class="btn btn-secondary" onclick="document.getElementById(\'lp-facilitator-dialog\').showModal()">+ Add Facilitator</button>':'';
       return `${_lpTeamCardHeading('Accredited Facilitators','People qualified to deliver this training.',LP_IC.accreditation,add)}
-        ${tableRows?`<div class="lp-wz-team-table"><table class="dash-tbl"><thead><tr>${['Name','Facilitator Type','Organization / Department','Accreditation Date','Expiry Date','Status','Notes','Actions'].map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table></div>`:'<p class="lp-muted">No facilitators yet.</p>'}
+        ${tableRows?`<div class="lp-wz-team-table"><table class="dash-tbl"><thead><tr>${['Name','Facilitator Type','Department','Accreditation Date','Expiry Date','Status','Notes','Actions'].map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table></div>`:'<p class="lp-muted">No facilitators yet.</p>'}
         ${can?_lpFacilitatorDialog(fid):''}`;
     }
     const list=rows.map(({r,pp})=>`<div class="lp-prow">${_lpPersonAva(pp.name,pp.ext)}<div class="lp-prow-main"><div class="lp-prow-n">${name(pp)}</div><div class="lp-prow-s">${esc(pp.sub)}${fac&&r.expiresOn?` · Expires ${esc(Utils.formatDate(r.expiresOn))}`:''}</div></div>${fac?_lpAccredBadge(r):''}${menu(r)}</div>`).join('');
@@ -8444,7 +8451,7 @@ function lpPeopleView(id){
   const row=(l,v)=>v?`<div style="display:flex;gap:12px;padding:5px 0;border-bottom:1px solid var(--border-lt);font-size:13px"><span style="width:140px;color:var(--text3);flex-shrink:0">${l}</span><span style="min-width:0;overflow-wrap:anywhere">${v}</span></div>`:'';
   let html='';
   if(r.profileId){ const u=DB.byId(r.profileId)||{}; html+=row('Name',esc(`${u.firstName||''} ${u.lastName||''}`.trim()||'Unknown user'))+row('Source','Employee roster')+row('Position',esc(Sel.nameOf(Store.POS,u.positionId)||''))+row('Department',esc(Sel.nameOf(Store.DEPARTMENTS,u.departmentId)||''))+row('Email',esc(u.email||'')); }
-  else { const c=LndContactDB.byId(r.contactId)||{}; html+=row('Name',esc(c.fullName||'Unknown contact'))+row('Source','SME & External Contacts')+row('Contact Type',esc(_lpContactTypeLabel(c.contactType)))+row('Organization',esc(c.organization||''))+row('Position',esc(c.position||''))+row('Email',esc(c.email||''))+row('Notes',esc(c.notes||''))+row('Status',c.isActive===false?'Inactive':'Active'); }
+  else { const c=LndContactDB.byId(r.contactId)||{}; html+=row('Name',esc(c.fullName||'Unknown contact'))+row('Source','SME & External Contacts')+row('Contact Type',esc(_lpContactTypeLabel(c.contactType)))+row('Department',esc(c.organization||''))+row('Position',esc(c.position||''))+row('Email',esc(c.email||''))+row('Notes',esc(c.notes||''))+row('Status',c.isActive===false?'Inactive':'Active'); }
   if(r.role==='facilitator') html+=row('Accreditation',_lpAccredBadge(r))+row('Accredited On',r.accreditedOn?esc(Utils.formatDate(r.accreditedOn)):'—')+row('Expires On',r.expiresOn?esc(Utils.formatDate(r.expiresOn)):'—')+row('Accreditation Notes',esc(r.notes||''));
   confirm$(r.role==='facilitator'?'Facilitator Details':'Contact Details',`<div style="margin-top:-4px">${html}</div>`,'Close',null,true);
 }
@@ -8478,7 +8485,7 @@ function _lpTrainingContactFields(prefix,facilitator){
       <div class="lp-fac-fields">
         <div><label class="form-label" for="${prefix}-name">Full name</label><input class="form-control" id="${prefix}-name" name="fullName" required maxlength="200"></div>
         <div><label class="form-label" for="${prefix}-type">Contact type</label><select class="form-control" id="${prefix}-type" name="contactType">${LP_CONTACT_TYPES.filter(([key])=>facilitator||key.endsWith('_sme')).map(([key,text])=>`<option value="${key}"${key===(facilitator?'external_facilitator':'external_sme')?' selected':''}>${text}</option>`).join('')}</select></div>
-        <div><label class="form-label" for="${prefix}-org">Organization</label><input class="form-control" id="${prefix}-org" name="organization" maxlength="200"></div>
+        <div><label class="form-label" for="${prefix}-org">Department</label><input class="form-control" id="${prefix}-org" name="organization" maxlength="200"></div>
         <div><label class="form-label" for="${prefix}-position">Position</label><input class="form-control" id="${prefix}-position" name="position" maxlength="200"></div>
         <div><label class="form-label" for="${prefix}-email">Email</label><input type="email" class="form-control" id="${prefix}-email" name="email" maxlength="254"></div>
       </div>
@@ -8515,6 +8522,7 @@ function _lpFacilitatorDialog(fid){
         </select>
         ${facPick}
       </div>
+      <div data-person-details class="hidden"></div>
       ${_lpTrainingContactFields('lp-fac',true)}
       <fieldset data-fac-accred class="lp-mo-sec hidden" disabled>
         <span class="lp-mo-lbl">Training accreditation</span>
@@ -8544,6 +8552,7 @@ function lpTrainingPersonSource(form){
     group.disabled=!newContact;
     group.classList.toggle('hidden',!newContact);
   });
+  _lpRenderPersonDetails(form);
   form.querySelector('[role=alert]').classList.add('hidden');
 }
 async function lpAddTrainingPerson(form){
@@ -8682,7 +8691,7 @@ function renderLpSettingsPane(){
     <div class="sec-hdr" style="margin-top:22px"><div><strong style="font-size:14px">SME &amp; External Contacts</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">People without LEAP accounts who can be selected as SMEs or accredited facilitators on Learning Programs. Contacts never get app access. Linked contacts can be deactivated but not deleted.</div></div>${lpCanEdit()?'<button class="btn btn-primary btn-sm" onclick="lpContactOpen()">+ Add Contact</button>':''}</div>
     <div class="card" style="padding:12px 16px">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-        <input type="search" class="form-control" style="max-width:280px" placeholder="Search name, organization, email…" value="${Utils.esc(_lpcF.q).replace(/"/g,'&quot;')}" oninput="_lpcF.q=this.value;_lpRenderContactsTable()">
+        <input type="search" class="form-control" style="max-width:280px" placeholder="Search name, department, email…" value="${Utils.esc(_lpcF.q).replace(/"/g,'&quot;')}" oninput="_lpcF.q=this.value;_lpRenderContactsTable()">
         <select class="form-control" style="width:auto" onchange="_lpcF.type=this.value;_lpRenderContactsTable()"><option value="all">All Types</option>${LP_CONTACT_TYPES.map(([v,l])=>`<option value="${v}" ${_lpcF.type===v?'selected':''}>${l}</option>`).join('')}</select>
         <label style="display:flex;align-items:center;gap:6px;font-size:12.5px"><input type="checkbox" ${_lpcF.inactive?'checked':''} onchange="_lpcF.inactive=this.checked;_lpRenderContactsTable()"> Show inactive</label>
       </div>
@@ -8694,7 +8703,7 @@ function _lpContactsTableHtml(){
   const esc=Utils.esc, q=_lpcF.q.trim().toLowerCase();
   const rows=LndContactDB.all().filter(c=>(_lpcF.inactive||c.isActive)&&(_lpcF.type==='all'||c.contactType===_lpcF.type)&&(!q||[c.fullName,c.organization,c.email,c.position].some(v=>(v||'').toLowerCase().includes(q)))).sort((a,b)=>a.fullName.localeCompare(b.fullName));
   if(!rows.length) return `<div class="lp-muted" style="padding:16px 4px;font-size:12.5px">${LndContactDB.all().length?'No contacts match these filters.':'No contacts yet. Add one here, or from a Learning Program (Ownership & Delivery Team → Add SME / Add facilitator).'}</div>`;
-  return `<table class="stg-tbl"><thead><tr><th>Name</th><th>Type</th><th>Organization / Dept</th><th>Position</th><th>Email</th><th style="width:80px">Programs</th><th style="width:80px">Status</th><th style="width:190px">Actions</th></tr></thead><tbody>${rows.map(c=>{ const used=LndContactDB.usage(c.id); return `<tr>
+  return `<table class="stg-tbl"><thead><tr><th>Name</th><th>Type</th><th>Department</th><th>Position</th><th>Email</th><th style="width:80px">Programs</th><th style="width:80px">Status</th><th style="width:190px">Actions</th></tr></thead><tbody>${rows.map(c=>{ const used=LndContactDB.usage(c.id); return `<tr>
     <td><b style="font-size:13px">${esc(c.fullName)}</b>${c.notes?`<div style="font-size:11.5px;color:var(--text3)">${esc(c.notes)}</div>`:''}</td><td style="font-size:12.5px">${esc(_lpContactTypeLabel(c.contactType))}</td><td style="font-size:12.5px">${esc(c.organization||'—')}</td><td style="font-size:12.5px">${esc(c.position||'—')}</td><td style="font-size:12.5px">${esc(c.email||'—')}</td><td style="font-size:12.5px">${used}</td>
     <td>${c.isActive?'<span class="badge" style="background:#dcfce7;color:#15803d">Active</span>':'<span class="badge" style="background:#f1f5f9;color:#64748b">Inactive</span>'}</td>
     <td>${Auth.isAdmin?`<button class="btn btn-ghost btn-xs" onclick="lpContactOpen('${esc(c.id)}')">Edit</button><button class="btn btn-ghost btn-xs" onclick="lpContactToggle('${esc(c.id)}')">${c.isActive?'Deactivate':'Activate'}</button>${used?'':`<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="lpContactDelete('${esc(c.id)}')">Delete</button>`}`:''}</td></tr>`; }).join('')}</tbody></table>`;
@@ -9413,7 +9422,7 @@ function _lpDetailHtml(p){
     const smeRows=linkedSmes.filter(link=>!link.profileId||!csCur.some(c=>c.profileId===link.profileId)).map(link=>{
       const person=_lpPerson(link), profile=link.profileId?DB.byId(link.profileId):null;
       const title=profile?person.sub:LndContactDB.byId(link.contactId)?.position;
-      const department=link.profileId?LP_ROSTER_DEPARTMENT:'—';
+      const department=link.profileId?LP_ROSTER_DEPARTMENT:(LndContactDB.byId(link.contactId)?.organization||'—');
       const id=esc(link.id), actions=_lpTeamRowActions(`lp-sme-actions-${id}`,person.name,[['View details',`lpPeopleView('${id}')`],manageSmes&&['Unlink SME',`lpPeopleRemove('${id}')`]]);
       return `<tr><td><div class="lp-prow">${_lpPersonAva(person.name,person.ext)}<strong>${esc(person.name)}</strong></div></td><td>${esc(title||'Subject Matter Expert')}</td><td>${esc(department||'—')}</td><td><div class="lp-contrib-tags"><span class="badge">SME</span></div></td><td>—</td><td>—</td><td><span class="badge is-${person.inactive?'inactive':'active'}">${person.inactive?'Inactive':'Active'}</span></td><td>${actions}</td></tr>`;
     }).join('');
@@ -9440,6 +9449,7 @@ function _lpDetailHtml(p){
               {label:'Contact Directory',items:smeList.map(c=>({value:'sme:'+c.id,label:c.fullName+(c.organization?' · '+c.organization:'')}))}
             ],{placeholder:'Select a person',footer:manageSmes?{label:'+ Add new contact',onclick:"lpPersonMode('new','lp-contributor-dialog')"}:null})}
           </div>
+          <div data-person-details class="hidden"></div>
           ${manageSmes?_lpTrainingContactFields('lp-sme',false):''}
           <fieldset data-roster-contribution class="lp-mo-sec hidden" disabled>
             <div class="lp-fld">
@@ -9655,7 +9665,7 @@ function _lpActivationIssues(p){ // v5.19s (2026-11-16, per Sandra): all activat
     const levelIssue=_lpAgendaLevelIssue(p);
     if(levelIssue) A('curr',levelIssue);
   }
-  if(_lpProgramTypeValue(p.deliveryType)==='ILT'&&!p.checklistTemplateId) A('delivery','Choose a Default Trainer Checklist before publishing.');
+  if(_lpProgramTypeValue(p.deliveryType)==='ILT'&&!(p.checklistTemplateId||_lpDefaultChecklistId())) A('delivery','More than one trainer checklist is active - choose a Default Trainer Checklist on Program Information before publishing.');
   const ec=_lpEvalConfig(p), evaluationError=_lpEvalError(p); if(evaluationError) A('evals',evaluationError);
   if(ec.l2.enabled) for(const [i,a] of (p.assessments||[]).entries()){
     const name=(a.name||'').trim();
@@ -9774,12 +9784,11 @@ const LP_WIZ=[['details','Training Details','Basic information and audience',['i
   ['review','Review & Publish','Check, then submit or publish',[],'overview']];
 const LP_DETAILS_GUIDE=[
   ['title','Training Title','Enter the official training name, such as Coaching Fundamentals.'],
-  ['screen','Delivery Type','Choose Instructor-led or Self-led. The default checklist applies to Instructor-led training.'],
+  ['screen','Delivery Type','Choose Instructor-led or Self-led. Instructor-led training uses the standard trainer checklist automatically.'],
   ['layers','Category','Classify the training by its primary purpose, such as Onboarding, Leadership, or Professional Development.'],
   ['users','Target Audience','Choose the job levels and departments the training is designed for. Any compliance requirement applies to this audience.'],
   ['checks','Prerequisites','Link any existing training or listed prerequisite that learners should complete first.'],
   ['folder','Training Folder','Link to the shared folder containing the source files and training materials, such as guides, slides, and activities.'],
-  ['clipboard','Default Training Checklist','For Instructor-led training, select the checklist that should apply to sessions created from this program.'],
 ];
 const LP_TEAM_GUIDE=[
   ['users','Training Contributors','Add roster members and select Design, Develop, or SME. A person can have several contributions.'],
@@ -9914,7 +9923,6 @@ function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetail
   const cats=Sel.active(Store.CATEGORIES);
   const currentCategory=p.categoryId&&!cats.some(c=>c.id===p.categoryId)?Sel.byId(Store.CATEGORIES,p.categoryId):null;
   const ilt=p.deliveryType&&_lpProgramTypeValue(p.deliveryType)==='ILT';
-  const checklists=ilt?ChecklistTemplateDB.all().filter(t=>t.isActive||t.id===p.checklistTemplateId).sort((a,b)=>(a.title||'').localeCompare(b.title||'')):[];
   const field=(label,id,input,value,{required=false,error='',hint=''}={})=>`<div class="lp-info-edit">${editing
     ?`<label for="${id}">${label}${required?' <span class="req">*</span>':''}</label>${input}${error}`
     :`<div class="lp-detail-label">${label}</div><div class="lp-detail-value">${value||'Not set'}</div>`}${hint}</div>`;
@@ -9933,13 +9941,12 @@ function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetail
       ${_lpMetaReady()?`<div class="lp-info-edit">${editing?'<label for="lp-pick-prereq">Prerequisites <span class="lp-muted">(optional)</span></label>':'<div class="lp-detail-label">Prerequisites</div>'}<div id="lp-prereq-chips">${_lpPrereqChips(d,editing)}</div>
         ${editing?`<div class="lp-pick"><input type="search" class="form-control" id="lp-pick-prereq" placeholder="Search existing programs or prerequisites" autocomplete="off" oninput="lpPickInput('prereq',this.value)"${isNew?'':` onkeydown="if(event.key==='Enter'){event.preventDefault();lpTeamPrereqAddTyped()}"`}><div class="lp-pick-res" id="lp-pick-res-prereq"></div></div>`:''}</div>`:''}
     `):'';
-  const checklist=ilt&&!isNew?field('Default Training Checklist','lp-d-checklist',`<select id="lp-d-checklist" class="form-control" aria-describedby="lp-training-checklist-hint"${disabled(edDetails)}><option value="">Select a checklist</option>${checklists.map(t=>`<option value="${esc(t.id)}"${t.id===p.checklistTemplateId?' selected':''}>${esc(t.title)}${t.isActive?'':' (inactive)'}</option>`).join('')}</select>`,esc(checklists.find(t=>t.id===p.checklistTemplateId)?.title||''),{hint:'<small id="lp-training-checklist-hint" class="lp-muted">Applied to sessions created from this training.</small>'}):'';
   const resources=(p.learningResources||[]).filter(x=>(x.title||'').trim());
   const resourceSection=!isNew&&_lpV504Ready()?`<details class="lp-create-res"${_lpAccOpen.res?' open':''} ontoggle="_lpAccOpen.res=this.open"><summary>Learning Resources${resources.length?` (${resources.length})`:''}</summary>${_lpResourceListHtml(resources)}</details>`:'';
   const folderUrl=_lpSafeResourceUrl(p.resourceUrl);
   const materials=_lpCreateCard('lp-training-materials','Training Materials','Link to the source files and training materials.',window._ico('folder'),`
     ${field('Training Folder','lp-resource-url',`<input id="lp-resource-url" class="form-control" type="url" value="${esc(p.resourceUrl||'')}" placeholder="https://" aria-describedby="lp-training-folder-hint"${disabled(edDetails)}>${!isNew&&folderUrl?`<a class="lp-resource-link" href="${esc(folderUrl)}" target="_blank" rel="noopener noreferrer">Open training folder ↗</a>`:''}`,folderUrl?`<a class="lp-resource-link" href="${esc(folderUrl)}" target="_blank" rel="noopener noreferrer">Open training folder ↗</a>`:'',{hint:'<small id="lp-training-folder-hint" class="lp-muted">Shared folder containing guides, slide decks, worksheets, and other training materials.</small>'})}
-    ${resourceSection}${checklist?`<section class="lp-create-implementation" aria-labelledby="lp-training-implementation"><h3 id="lp-training-implementation" class="lp-detail-label">Implementation Settings</h3>${checklist}</section>`:''}`);
+    ${resourceSection}`);
   return `<div class="lp-create">${_lpErrorBannerHtml()}${details}${audience}${materials}${isNew?'<div class="lp-muted lp-create-required">* Required to save a draft. The remaining details can be completed before publishing.</div>':''}</div>`;
 }
 function _lpCreateHtml(p){
@@ -10238,6 +10245,37 @@ function lpPersonMode(mode,dialogId){
     setTimeout(()=>form.querySelector('.lpsdd-trig')?.focus(),20);
   }
 }
+/* v5.25d (2026-12-14, per Sandra): the existing-person path now shows the details LEAP already
+   holds, instead of a bare name, so whoever is adding someone can see they picked the right
+   person. Nothing is stored here - it is a read-out of the profile or the directory contact.
+   Roster profiles carry no department of their own and the roster is entirely L&D, so the
+   department is derived from LP_ROSTER_DEPARTMENT rather than held per person. Contact type is
+   omitted for roster people: internal is implied by the group they were picked from. */
+function _lpPersonDetails(value){
+  const v=(value||'').trim();
+  if(!v||v.indexOf('__new_')===0) return null;
+  if(v.indexOf('sme:')===0||v.indexOf('contact:')===0){
+    const c=LndContactDB.byId(v.slice(v.indexOf(':')+1)); if(!c) return null;
+    return {kind:'contact',source:'Contact Directory',name:c.fullName||'',type:_lpContactTypeLabel(c.contactType),
+            department:c.organization||'',position:c.position||'',email:c.email||''};
+  }
+  const u=DB.byId(v.indexOf('profile:')===0?v.slice(8):v); if(!u) return null;
+  return {kind:'roster',source:'Learning & Development',name:`${u.firstName||''} ${u.lastName||''}`.trim(),type:'',
+          department:LP_ROSTER_DEPARTMENT,position:Sel.nameOf(Store.POS,u.positionId)||'',email:u.email||''};
+}
+function _lpPersonDetailsHtml(value){
+  const d=_lpPersonDetails(value); if(!d) return '';
+  const esc=Utils.esc, missing=d.kind==='roster'?'Not set in profile':'Not set on this contact';
+  const row=(label,v)=>`<div class="lp-pd-row"><span class="lp-pd-l">${label}</span><span class="lp-pd-v${v?'':' is-empty'}">${v?esc(v):missing}</span></div>`;
+  return `<div class="lp-pd">${`<div class="lp-pd-hd">${esc(d.source)}</div>`}${row('Name',d.name)}${d.type?row('Contact type',d.type):''}${row('Department',d.department)}${row('Position',d.position)}${row('Email',d.email)}</div>`;
+}
+function _lpRenderPersonDetails(form){
+  const host=form&&form.querySelector('[data-person-details]'); if(!host) return;
+  const sel=form.querySelector('select[data-person]');
+  const html=_lpPersonDetailsHtml(sel?sel.value:'');
+  host.innerHTML=html;
+  host.classList.toggle('hidden',!html);
+}
 function lpContribSelectPerson(picker){
   const form=picker.form;
   const createSme=picker.value==='__new_sme__';
@@ -10249,6 +10287,7 @@ function lpContribSelectPerson(picker){
   form.querySelector('[data-sme-contribution]').classList.toggle('hidden',!sme&&!createSme);
   form.querySelector('[role=alert]').classList.add('hidden');
   form.querySelector('[type=submit]').textContent=sme||createSme?'Add SME':'Add Contributor';
+  _lpRenderPersonDetails(form);
 }
 async function lpContribAdd(){
   const p=_lpCur(); if(!_lpCanManageContrib(p)) return;
@@ -10594,6 +10633,16 @@ function lpCancelDraft(){
 /* v5.19t (2026-11-16, per Sandra; Assessment 04): one Edit button. On an in-use version LEAP sorts the edits:
    free fields (no version change) · minor revision (vN.n) · new draft version (vN+1, current stays live). */
 let _lpRevExtra=null;
+/* v5.25d (2026-12-14, per Sandra): the Default Training Checklist is no longer asked for on the
+   Create Training page - an instructor-led session should get the standard checklist without
+   anyone choosing it. The program still stores one, so sessions and the publish check are
+   unchanged; it is just filled in automatically and stays editable on Program Information.
+   The fallback only fires when exactly ONE active template exists. With two or more there is a
+   real choice to make, so the publish check still asks rather than picking one silently. */
+function _lpDefaultChecklistId(){
+  const active=ChecklistTemplateDB.all().filter(t=>t.isActive);
+  return active.length===1?active[0].id:null;
+}
 function _lpDetailsPatch(w,before,fail){
   const resourceUrl=(w.resourceUrl||'').trim();
   if(!w.categoryId){ fail('Category is required.'); return null; }
@@ -10601,7 +10650,8 @@ function _lpDetailsPatch(w,before,fail){
   if(!_lpSafeResourceUrl(resourceUrl)){ fail('Program Folder needs a full http:// or https:// URL.'); return null; }
   if(!(w.description||'').trim()){ fail('Program Description is required for an active program.'); return null; }
   const ilt=_lpProgramTypeValue(before.deliveryType)==='ILT';
-  if(ilt&&!w.checklistTemplateId){ fail('Choose a Default Trainer Checklist.'); return null; }
+  if(ilt&&!w.checklistTemplateId) w.checklistTemplateId=_lpDefaultChecklistId();
+  if(ilt&&!w.checklistTemplateId){ fail('More than one trainer checklist is active - choose a Default Trainer Checklist on Program Information.'); return null; }
   if(ilt&&w.checklistTemplateId&&!ChecklistTemplateDB.byId(w.checklistTemplateId)){ fail('Select a valid Checklist Template.'); return null; }
   if(w.ownership==='non_ld'&&!w.ownerDepartmentId){ fail('Owning department is required for a Non-L&D program.'); return null; }
   const resErr=_lpResourceError(w); if(resErr){ fail(resErr); return null; }
@@ -10701,7 +10751,8 @@ async function _lpSaveScoped(){
     if(!_lpSafeResourceUrl(resourceUrl)) return fail('Program Folder needs a full http:// or https:// URL.');
     if(!(w.description||'').trim()) return fail('Program Description is required for an active program.');
     const ilt=_lpProgramTypeValue(before.deliveryType)==='ILT';
-    if(ilt&&!w.checklistTemplateId) return fail('Choose a Default Trainer Checklist.');
+    if(ilt&&!w.checklistTemplateId) w.checklistTemplateId=_lpDefaultChecklistId();
+    if(ilt&&!w.checklistTemplateId) return fail('More than one trainer checklist is active - choose a Default Trainer Checklist on Program Information.');
     if(ilt&&w.checklistTemplateId&&!ChecklistTemplateDB.byId(w.checklistTemplateId)) return fail('Select a valid Checklist Template.');
     if(w.ownership==='non_ld'&&!w.ownerDepartmentId) return fail('Owning department is required for a Non-L&D program.');
     const resErr=_lpResourceError(w); if(resErr) return fail(resErr);
@@ -10862,7 +10913,7 @@ async function lpSaveDraft(afterCreate){
   const contributors=(p.contributors||[]).map(c=>({...c}));
   const curC=contributors.filter(c=>_lpContribCurrent(c));
   [...new Set(curC.map(c=>c.role))].forEach(role=>{ const g=curC.filter(c=>c.role===role); if(!g.some(c=>c.primary)) g[0].primary=true; });
-  const patch={title,categoryId:p.categoryId||null,deliveryType:p.deliveryType||null,version:p.version.trim()||'v1',status:p.status,effectiveFrom:p.effectiveFrom,effectiveTo:p.effectiveTo||null,description:p.description.trim(),resourceUrl:resourceUrl||null,checklistTemplateId:_lpProgramTypeValue(p.deliveryType)==='ILT'?(p.checklistTemplateId||null):null,allowedModalities:[],contributors,agenda,deliveryParts:partCount,assessments:ec.l2.enabled?assessments:(p.assessments||[]),evaluationConfig:ec,l3Required:ec.l3.enabled,l3Notes:p.l3Notes||''};
+  const patch={title,categoryId:p.categoryId||null,deliveryType:p.deliveryType||null,version:p.version.trim()||'v1',status:p.status,effectiveFrom:p.effectiveFrom,effectiveTo:p.effectiveTo||null,description:p.description.trim(),resourceUrl:resourceUrl||null,checklistTemplateId:_lpProgramTypeValue(p.deliveryType)==='ILT'?(p.checklistTemplateId||_lpDefaultChecklistId()||null):null,allowedModalities:[],contributors,agenda,deliveryParts:partCount,assessments:ec.l2.enabled?assessments:(p.assessments||[]),evaluationConfig:ec,l3Required:ec.l3.enabled,l3Notes:p.l3Notes||''};
   if(!isNew){
     const components=_lpAgendaPlanningComponents(p,agenda);
     if(components&&JSON.stringify(components)!==JSON.stringify(LearningProgramDB.byId(p.id)?.components)) patch.components=components;
