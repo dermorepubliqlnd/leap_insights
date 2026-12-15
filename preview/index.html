@@ -6543,8 +6543,14 @@ function _lpDesignOptions(options,selected,prompt='None'){
    the timing column is "Timing" everywhere (it said "Days Before" in Pre and "Due" in Post).
 
    Order is hers: Activity -> Method -> Level -> Objectives -> Evaluator -> Measure -> Timing ->
-   Required -> Duration, with Duration last. Method now precedes Level, reversing the v5.21 order,
-   because what the activity IS should be chosen before what it measures.
+   Duration, with Duration last. Method now precedes Level, reversing the v5.21 order, because what
+   the activity IS should be chosen before what it measures.
+
+   v5.31 (2026-12-15, per Sandra): the Required column is gone. Everything planned into a training
+   design is required in practice, so a per-row flag only ever said "yes" and cost a column. The
+   stored `required` value is left untouched on existing rows and still carries when a row changes
+   level, so nothing is lost if a real optional/mandatory distinction is wanted later - it simply
+   is not asked for or shown.
 
    A phase omits a column it cannot use, and the shared ones keep their relative position:
    Evaluator is Post-Training only and Timing has no meaning inside the session. Objectives stays
@@ -6553,15 +6559,15 @@ function _lpDesignOptions(options,selected,prompt='None'){
    no objective link yet, so they show a dash there - wiring to add later, not a reason to drop the
    column and take the selector away from the evaluation rows that already use it. */
 const LP_DESIGN_COLS={
-  pre:[['n','#','44px'],['title','Activity','22%'],['method','Method','16%'],['level','Level','128px'],['obj','Objectives','150px'],['measure','Measure','110px'],['due','Timing','120px'],['req','Required','84px'],['minutes','Duration','100px']],
-  during:[['n','#','44px'],['title','Activity','26%'],['method','Method','16%'],['level','Level','128px'],['obj','Objectives','146px'],['measure','Measure','110px'],['req','Required','84px'],['minutes','Duration','100px']],
-  post:[['n','#','44px'],['title','Activity','18%'],['method','Method','14%'],['level','Level','124px'],['obj','Objectives','146px'],['evaluator','Evaluator','140px'],['measure','Measure','108px'],['due','Timing','118px'],['req','Required','84px'],['minutes','Duration','100px']]
+  pre:[['n','#','44px'],['title','Activity','22%'],['method','Method','16%'],['level','Level','128px'],['obj','Objectives','150px'],['measure','Measure','110px'],['due','Timing','120px'],['minutes','Duration','100px']],
+  during:[['n','#','44px'],['title','Activity','26%'],['method','Method','16%'],['level','Level','128px'],['obj','Objectives','146px'],['measure','Measure','110px'],['minutes','Duration','100px']],
+  post:[['n','#','44px'],['title','Activity','18%'],['method','Method','14%'],['level','Level','124px'],['obj','Objectives','146px'],['evaluator','Evaluator','140px'],['measure','Measure','108px'],['due','Timing','118px'],['minutes','Duration','100px']]
 };
 function _lpDesignColumns(phase,editing,slt){
   const cols=LP_DESIGN_COLS[phase]||LP_DESIGN_COLS.during;
   const use=cols.filter(([key])=>!(slt&&key==='method'));
   return `<colgroup>${use.map(([,,w])=>`<col${w?` style="width:${w}"`:''}>`).join('')}${editing?'<col style="width:46px">':''}</colgroup>
-    <thead><tr>${use.map(([key,label])=>`<th scope="col"${key==='req'||key==='n'?' style="text-align:center"':''}${key==='req'?' title="Marks the activity as required for the learner. A planning note for now — it does not block anything yet."':''}${key==='measure'?' title="Passing percentage for an L2 row, the target for an L4 row, otherwise simply complete when done."':''}>${label}</th>`).join('')}${editing?'<th scope="col" aria-label="Actions"></th>':''}</tr></thead>`;
+    <thead><tr>${use.map(([key,label])=>`<th scope="col"${key==='n'?' style="text-align:center"':''}${key==='measure'?' title="Passing percentage for an L2 row, the target for an L4 row, otherwise simply complete when done."':''}>${label}</th>`).join('')}${editing?'<th scope="col" aria-label="Actions"></th>':''}</tr></thead>`;
 }
 function _lpDesignColCount(phase,editing,slt){
   return (LP_DESIGN_COLS[phase]||LP_DESIGN_COLS.during).filter(([k])=>!(slt&&k==='method')).length+(editing?1:0);
@@ -7072,7 +7078,6 @@ function _lpDesignRowHtml(p,phase,r,i,editing,slt){
       case 'evaluator': return `<td>${_lpDesignEvaluatorCell(phase,r,i,editing)}</td>`;
       case 'measure': return `<td>${_lpDesignMeasureCell(phase,r,i,editing)}</td>`;
       case 'due': return `<td>${_lpDesignDueCell(phase,r,i,editing)}</td>`;
-      case 'req': return `<td style="text-align:center">${editing?`<input type="checkbox" aria-label="Required, row ${i+1}" title="Required for the learner. A planning note for now — it does not block anything yet." ${r.item.required?'checked':''} onchange="lpDesignRowField('${phase}','${r.src}',${r.i},'required',this.checked)">`:(r.item.required?'<span class="lp-req-yes" title="Required">Yes</span>':'<span class="lp-muted">&mdash;</span>')}</td>`;
       case 'minutes': return `<td>${editing?`<div class="lp-min-wrap"><input class="form-control" type="number" min="1" max="599999" step="1" aria-label="Duration in minutes, row ${i+1}" value="${esc(r.item.minutes??'')}" oninput="lpDesignRowField('${phase}','${r.src}',${r.i},'minutes',this.value)"><span>min</span></div>`:_lpDurationText(r.item.minutes)}</td>`;
       default: return '<td></td>';
     }
@@ -9740,8 +9745,7 @@ function _lpDetailHtml(p){
         ${sltCur?'':`<td>${_lpMethodCell(a,i,edRev,'during',designEdit)}</td>`}
         <td id="lp-design-during-cell-${i}">${_lpAgendaLevelHtml(a,agendaPlanning[i],i,designEdit)}</td>
         <td><span class="lp-muted" title="Agenda topics do not carry an objective link yet">&mdash;</span></td>
-        <td>${_lpAgendaBreakRow(a)?'<span class="lp-muted" title="A break is scheduled time, not learning">Break</span>':'<span class="lp-muted" title="The topic is met when it is delivered">Complete</span>'}</td>
-        <td style="text-align:center">${designEdit?`<input type="checkbox" aria-label="Required, agenda row ${i+1}" ${a.required?'checked':''} onchange="lpEditAgendaItem(${i},'required',this.checked)">`:(a.required?'<span class="lp-req-yes" title="Required">Yes</span>':'<span class="lp-muted">—</span>')}</td>`:''}
+        <td>${_lpAgendaBreakRow(a)?'<span class="lp-muted" title="A break is scheduled time, not learning">Break</span>':'<span class="lp-muted" title="The topic is met when it is delivered">Complete</span>'}</td>`:''}
       <td>${edRev?`<div class="lp-min-wrap">${tin(i,'duration',_lpMinutes(a.duration)??'','0','number','min="1" step="1"')}<span>min</span></div>`:esc(_lpDurationText(_lpMinutes(a.duration)))}</td>
       ${edFull?`<td class="lp-tact"><div class="lp-rowmenu-wrap" onclick="event.stopPropagation()">
         <button type="button" class="lp-icon-btn" aria-haspopup="true" aria-label="Actions for row ${k+1}" title="Row actions" onclick="lpDesignRowMenu(this)">&#8942;</button>
