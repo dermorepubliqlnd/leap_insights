@@ -6538,10 +6538,24 @@ function _lpDesignOptions(options,selected,prompt='None'){
    Level sits right after the activity so the Method list can offer what is valid for that level --
    a pre-training test is L2, a pre-training self-assessment is L3 baseline, and only the level
    tells them apart. Level is OPTIONAL: an ordinary discussion leaves it blank. */
+/* v5.30 (2026-12-15, per Sandra, UI review point 4): one column vocabulary and one order for all
+   three phases. The name column is "Activity" everywhere (it said "Agenda" in In-Training), and
+   the timing column is "Timing" everywhere (it said "Days Before" in Pre and "Due" in Post).
+
+   Order is hers: Activity -> Method -> Level -> Objectives -> Evaluator -> Measure -> Timing ->
+   Required -> Duration, with Duration last. Method now precedes Level, reversing the v5.21 order,
+   because what the activity IS should be chosen before what it measures.
+
+   A phase omits a column it cannot use, and the shared ones keep their relative position:
+   Evaluator is Post-Training only and Timing has no meaning inside the session. Objectives stays
+   in In-Training: the "Evaluations during the session" sub-table renders through this same row
+   builder with phase 'during' and those rows do carry an objectiveId. Ordinary agenda topics have
+   no objective link yet, so they show a dash there - wiring to add later, not a reason to drop the
+   column and take the selector away from the evaluation rows that already use it. */
 const LP_DESIGN_COLS={
-  pre:[['n','#','44px'],['title','Activity','26%'],['level','Level','136px'],['method','Method','18%'],['measure','Measure','116px'],['due','Days Before','128px'],['req','Required','88px'],['minutes','Duration','104px']],
-  during:[['n','#','44px'],['title','Agenda','30%'],['level','Level','136px'],['method','Method','18%'],['measure','Measure','116px'],['req','Required','88px'],['minutes','Duration','104px']],
-  post:[['n','#','44px'],['title','Activity','21%'],['level','Level','136px'],['method','Method','16%'],['evaluator','Evaluator','148px'],['measure','Measure','116px'],['due','Due','128px'],['req','Required','88px'],['minutes','Duration','104px']]
+  pre:[['n','#','44px'],['title','Activity','22%'],['method','Method','16%'],['level','Level','128px'],['obj','Objectives','150px'],['measure','Measure','110px'],['due','Timing','120px'],['req','Required','84px'],['minutes','Duration','100px']],
+  during:[['n','#','44px'],['title','Activity','26%'],['method','Method','16%'],['level','Level','128px'],['obj','Objectives','146px'],['measure','Measure','110px'],['req','Required','84px'],['minutes','Duration','100px']],
+  post:[['n','#','44px'],['title','Activity','18%'],['method','Method','14%'],['level','Level','124px'],['obj','Objectives','146px'],['evaluator','Evaluator','140px'],['measure','Measure','108px'],['due','Timing','118px'],['req','Required','84px'],['minutes','Duration','100px']]
 };
 function _lpDesignColumns(phase,editing,slt){
   const cols=LP_DESIGN_COLS[phase]||LP_DESIGN_COLS.during;
@@ -7051,7 +7065,8 @@ function _lpDesignRowHtml(p,phase,r,i,editing,slt){
   const cell=key=>{
     switch(key){
       case 'n': return `<td class="lp-tnum">${i+1}</td>`;
-      case 'title': return `<td>${editing&&!fixed?`<input id="lp-design-${phase}-${r.src}-${r.i}" class="form-control" aria-label="Activity name, row ${i+1}" value="${esc(title)}" placeholder="${r.src==='l4'?'What the training should move':'Enter an activity name'}" maxlength="200" oninput="lpDesignRowField('${phase}','${r.src}',${r.i},'${_lpDesignTitleField(r.src)}',this.value)">`:`<span class="lp-ttopic">${esc(title||'—')}</span>`}${_lpObjectiveCell(phase,r,i,editing)}</td>`;
+      case 'title': return `<td>${editing&&!fixed?`<input id="lp-design-${phase}-${r.src}-${r.i}" class="form-control" aria-label="Activity name, row ${i+1}" value="${esc(title)}" placeholder="${r.src==='l4'?'What the training should move':'Enter an activity name'}" maxlength="200" oninput="lpDesignRowField('${phase}','${r.src}',${r.i},'${_lpDesignTitleField(r.src)}',this.value)">`:`<span class="lp-ttopic">${esc(title||'—')}</span>`}</td>`;
+      case 'obj': return `<td>${_lpObjectiveCell(phase,r,i,editing)||'<span class="lp-muted">&mdash;</span>'}</td>`;
       case 'level': return `<td>${_lpDesignLevelCell(phase,r,i,editing)}</td>`;
       case 'method': return `<td>${_lpDesignMethodCell(phase,r,i,editing,slt)}</td>`;
       case 'evaluator': return `<td>${_lpDesignEvaluatorCell(phase,r,i,editing)}</td>`;
@@ -7074,7 +7089,7 @@ const LP_DESIGN_PHASE_LABELS={pre:'Pre-Training',during:'In-Training',post:'Post
 function _lpDesignAddBar(phase,editing){
   if(!editing||phase==='during') return '';
   return `<div class="lp-design-addbar">
-    <button type="button" class="lp-add-topic" id="lp-design-add-${phase}" onclick="lpDesignAddActivity('${phase}')">+ Add Row</button>
+    <button type="button" class="lp-add-topic" id="lp-design-add-${phase}" onclick="lpDesignAddActivity('${phase}')">+ Add activity</button>
     <span class="lp-muted" style="font-size:11.5px">Set the Level on the row to make it an evaluation.</span>
   </div>`;
 }
@@ -9722,12 +9737,16 @@ function _lpDetailHtml(p){
       <td>${edRev?tin(i,'topic',a.topic,sltCur?'Module title':'Topic or activity','text','maxlength="250"'):`<span class="lp-ttopic">${esc(a.topic||'—')}</span>`}</td>
       ${sltCur||phasedDesign?'':`<td>${_lpMethodCell(a,i,edRev)}</td>`}
       ${phasedDesign?`
-        <td id="lp-design-during-cell-${i}">${_lpAgendaLevelHtml(a,agendaPlanning[i],i,designEdit)}</td>
         ${sltCur?'':`<td>${_lpMethodCell(a,i,edRev,'during',designEdit)}</td>`}
+        <td id="lp-design-during-cell-${i}">${_lpAgendaLevelHtml(a,agendaPlanning[i],i,designEdit)}</td>
+        <td><span class="lp-muted" title="Agenda topics do not carry an objective link yet">&mdash;</span></td>
         <td>${_lpAgendaBreakRow(a)?'<span class="lp-muted" title="A break is scheduled time, not learning">Break</span>':'<span class="lp-muted" title="The topic is met when it is delivered">Complete</span>'}</td>
         <td style="text-align:center">${designEdit?`<input type="checkbox" aria-label="Required, agenda row ${i+1}" ${a.required?'checked':''} onchange="lpEditAgendaItem(${i},'required',this.checked)">`:(a.required?'<span class="lp-req-yes" title="Required">Yes</span>':'<span class="lp-muted">—</span>')}</td>`:''}
       <td>${edRev?`<div class="lp-min-wrap">${tin(i,'duration',_lpMinutes(a.duration)??'','0','number','min="1" step="1"')}<span>min</span></div>`:esc(_lpDurationText(_lpMinutes(a.duration)))}</td>
-      ${edFull?`<td class="lp-tact">${edFull?`<button class="lp-icon-btn" title="Remove topic" aria-label="Remove topic" onclick="lpAgendaRemove(${i})">${_lpIc(LP_IC.x)}</button>`:''}</td>`:''}
+      ${edFull?`<td class="lp-tact"><div class="lp-rowmenu-wrap" onclick="event.stopPropagation()">
+        <button type="button" class="lp-icon-btn" aria-haspopup="true" aria-label="Actions for row ${k+1}" title="Row actions" onclick="lpDesignRowMenu(this)">&#8942;</button>
+        <div class="lp-rowmenu"><button type="button" class="lp-rowmenu-danger" onclick="lpAgendaRemove(${i})">Remove row</button></div>
+      </div></td>`:''}
     </tr>`).join('');
     const cols=phasedDesign?_lpDesignColCount('during',edFull,sltCur):(edRev?1:0)+(sltCur?3:4)+(edFull?1:0);
     const thead=phasedDesign?_lpDesignColumns('during',edFull,sltCur):`<colgroup>${edRev?'<col style="width:26px">':''}<col style="width:34px"><col style="width:${sltCur?'auto':edRev?'40%':'44%'}">${sltCur?'':'<col>'}<col style="width:${edRev?'110px':'120px'}">${edFull?'<col style="width:44px">':''}</colgroup>
@@ -9740,7 +9759,7 @@ function _lpDetailHtml(p){
         <span id="lp-part-duration-${part}" class="lp-agenda-part-duration">${esc(_lpDurationText(partTotals[pi])==='—'?'0 min':_lpDurationText(partTotals[pi]))}</span>
         ${edFull&&partCount>1?`<button type="button" class="btn btn-ghost btn-xs" onclick="lpAgendaPartMove(${part},-1)" ${part===1?'disabled':''} title="Move part up" aria-label="Move part up">↑</button><button type="button" class="btn btn-ghost btn-xs" onclick="lpAgendaPartMove(${part},1)" ${part===partCount?'disabled':''} title="Move part down" aria-label="Move part down">↓</button><button type="button" class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="lpAgendaPartRemove(${part})" title="${indexed.length?'Remove this part and its topics':'Remove this delivery part'}">Remove part</button>`:''}
       </div>`}
-      ${collapsed&&!oneList?'':`<div class="lp-part-body"><div class="lp-tbl-scroll"><table class="${phasedDesign?'lp-design-activities lp-design-tbl--during':'lp-topic-tbl'+(edRev?' lp-topic-tbl-edit':'')}">${thead}<tbody>${rows||empty}</tbody></table></div>${edFull?`<div class="lp-part-foot"><button type="button" class="lp-add-topic" onclick="lpAgendaAdd(${part})">+ Add ${sltCur?'Module':'Topic'}</button></div>`:''}</div>`}
+      ${collapsed&&!oneList?'':`<div class="lp-part-body"><div class="lp-tbl-scroll"><table class="${phasedDesign?'lp-design-activities lp-design-tbl--during':'lp-topic-tbl'+(edRev?' lp-topic-tbl-edit':'')}">${thead}<tbody>${rows||empty}</tbody></table></div>${edFull?`<div class="lp-part-foot"><button type="button" class="lp-add-topic" onclick="lpAgendaAdd(${part})">+ Add ${sltCur?'Module':'activity'}</button></div>`:''}</div>`}
     </section>`;
   }).join('');
   const agendaTitle=sltCur?(phasedDesign?'Self-Led Modules':'Modules'):(phasedDesign?'In-Training Agenda':'Curriculum &amp; Agenda');
