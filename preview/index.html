@@ -1471,17 +1471,26 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
 /* .lp-mo-sec is used on <fieldset> so the whole group can be disabled in one go; reset the
    element's default border, padding and margin or the browser draws a box around it. */
 .lp-mo-sec{display:grid;gap:10px;border:0;padding:0;margin:0;min-width:0}
-/* v5.27: multiple TLOs, each with its own ELOs. */
-.lp-tlo-block{border:1px solid var(--border-lt);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#fff}
-.lp-tlo-block.lp-tlo-read{border:0;padding:0 0 4px;margin-bottom:10px;background:transparent}
-.lp-tlo-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
-.lp-tlo-acts{display:flex;gap:2px;align-items:center}
-.lp-tlo-no{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;color:#4338ca;background:#eef2ff;border-radius:999px;padding:2px 8px}
-.lp-elo-hd{margin-top:10px}
-.lp-elo-no{flex-shrink:0;min-width:30px;font-size:11.5px;font-weight:600;color:var(--text3);font-variant-numeric:tabular-nums}
-.lp-obj-list li{display:flex;align-items:center;gap:6px}
-.lp-obj-list.lp-obj-read li{align-items:baseline}
-.lp-add-tlo{margin-top:2px}
+/* v5.28: compact hierarchical objectives editor. One row per objective. */
+.lp-obj-edit,.lp-obj-read{display:flex;flex-direction:column;gap:6px}
+.lp-obj-row{display:flex;align-items:center;gap:8px;min-width:0}
+.lp-obj-row .lp-obj-inp{flex:1;min-width:0;height:34px;padding:4px 10px;font-size:13.5px}
+.lp-obj-row.is-elo .lp-obj-inp{height:32px;font-size:13px}
+.lp-tlo-no{flex-shrink:0;display:inline-block;font-size:11px;font-weight:700;letter-spacing:.03em;color:#4338ca;background:#eef2ff;border-radius:999px;padding:3px 9px;min-width:52px;text-align:center}
+.lp-elo-no{flex-shrink:0;font-size:11.5px;font-weight:600;color:var(--text3);min-width:56px;font-variant-numeric:tabular-nums}
+.lp-elo-group{display:flex;flex-direction:column;gap:6px;margin:0 0 10px 26px;padding-left:14px;border-left:2px solid var(--border-lt)}
+.lp-obj-acts{display:flex;gap:1px;flex-shrink:0}
+.lp-obj-act{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--text3);cursor:pointer;font-size:9px;line-height:1}
+.lp-obj-act:hover:not(:disabled){background:var(--bg2,#f1f5f9);color:var(--text1)}
+.lp-obj-act:disabled{opacity:.3;cursor:default}
+.lp-obj-add{align-self:flex-start;border:0;background:transparent;color:var(--pri,#2563eb);font-size:12.5px;font-weight:600;padding:3px 2px;cursor:pointer}
+.lp-obj-add:hover{text-decoration:underline}
+.lp-obj-add.is-tlo{margin-top:2px}
+.lp-obj-count{font-size:11.5px;color:var(--text3);white-space:nowrap;margin-right:4px}
+.lp-obj-rblock{margin-bottom:10px}
+.lp-obj-rtlo{margin:0 0 6px;font-size:13.5px;font-weight:600;color:var(--text1)}
+.lp-obj-relo{margin:0 0 4px;font-size:13px;color:var(--text2)}
+.lp-obj-read .lp-elo-group{margin-bottom:0}
 .lp-mo-2col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:620px){.lp-mo-2col{grid-template-columns:minmax(0,1fr)}.lp-seg{grid-template-columns:1fr}}
 .lp-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -1676,12 +1685,7 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
     .lp-design-activities .lp-ttopic{display:block;overflow-wrap:anywhere}
     .lp-design-during-evals{margin-top:16px}
     .lp-obj-card .lp-design-body{padding-top:4px}
-    .lp-obj-label{display:block;font-size:12.5px;font-weight:700;color:var(--text2);margin-bottom:6px}
-    .lp-obj-tlo{margin:0;font-size:14px;line-height:1.6;color:var(--text)}
-    .lp-obj-list{margin:0;padding-left:22px;display:grid;gap:8px}
-    .lp-obj-list li{display:flex;align-items:center;gap:8px}
-    .lp-obj-list.lp-obj-read li{display:list-item;font-size:13.5px;line-height:1.6;color:var(--text)}
-    .lp-obj-list input{flex:1;min-width:0}
+    /* v5.28: the old objectives layout rules are gone with the layout they styled. */
     .lp-obj-chip{display:inline-block;margin-top:5px;padding:2px 7px;border-radius:4px;background:var(--pri-lt);color:var(--pri);font-size:10.5px;font-weight:700;letter-spacing:.02em}
     .lp-obj-chip--none{background:var(--bg);color:var(--text3);font-weight:600}
     .lp-obj-sel{margin-top:5px;font-size:11.5px;padding:3px 6px;height:auto}
@@ -6798,50 +6802,74 @@ function _lpEnsureObjectives(p){
 function _lpNewObjectiveId(){
   try { return crypto.randomUUID(); } catch { return 'elo-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 }
+/* v5.28 (2026-12-15, per Sandra): compact hierarchical objectives editor.
+
+   The v5.27 version nested a bordered block, a two-row textarea and a repeated section heading per
+   TLO, so two TLOs with two ELOs each filled a screen - her words, and correct. This is one row per
+   objective: a number chip, a single-line field, and its row actions. The ELOs sit in an indented
+   group under their TLO with a left rule, which carries the hierarchy without another box.
+
+   Deliberately NOT taken from the mockup: the per-card View/Edit pills. Edit state belongs to the
+   wizard step, and a second edit control inside one card would be a new interaction with its own
+   state to keep in step. The brief's own section 13 says not to add elements just because the
+   mockup shows them.
+   Deliberately KEPT, though the mockup drops them: the move up/down buttons. Section 4 of the
+   brief asks for reordering, and with numbering derived from position it is the only way to change
+   an objective's number. They are sized to match the delete button so the row stays compact. */
 function _lpObjectivesHtml(p,editing){
   const esc=Utils.esc, tlos=_lpTlos(_lpObjectives(p));
   const hasAny=tlos.some(t=>(t.text||'').trim()||(t.elos||[]).some(e=>(e.text||'').trim()));
   if(!editing&&!hasAny) return '';
-  const mv=(label,on,disabled)=>`<button type="button" class="lp-icon-btn" aria-label="${label}" title="${label}"${disabled?' disabled':''} onclick="${on}">${label.startsWith('Move up')?'&#9650;':'&#9660;'}</button>`;
-  const body=editing?`
-    ${tlos.map((t,ti)=>`<div class="lp-tlo-block">
-      <div class="lp-tlo-hd">
+  const eloCount=tlos.reduce((n,t)=>n+(t.elos||[]).filter(e=>(e.text||'').trim()).length,0);
+  const tloCount=tlos.filter(t=>(t.text||'').trim()).length;
+  const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+  const count=hasAny?`<span class="lp-obj-count">${plural(tloCount,'TLO')} &middot; ${plural(eloCount,'ELO')}</span>`:'';
+  const act=(icon,label,on,disabled)=>`<button type="button" class="lp-obj-act" aria-label="${label}" title="${label}"${disabled?' disabled':''} onclick="${on}">${icon}</button>`;
+  const up='&#9650;', down='&#9660;';
+  const body=editing?`<div class="lp-obj-edit">
+    ${tlos.map((t,ti)=>`
+      <div class="lp-obj-row is-tlo">
         <span class="lp-tlo-no">TLO ${ti+1}</span>
-        <span class="lp-tlo-acts">
-          ${mv(`Move up TLO ${ti+1}`,`lpTloMove(${ti},-1)`,ti===0)}
-          ${mv(`Move down TLO ${ti+1}`,`lpTloMove(${ti},1)`,ti===tlos.length-1)}
-          <button type="button" class="lp-icon-btn" aria-label="Remove TLO ${ti+1}" title="Remove this objective and its enabling objectives" onclick="lpTloRemove(${ti})">${_lpIc(LP_IC.x)}</button>
+        <input id="lp-tlo-${ti}" class="form-control lp-obj-inp" maxlength="600" value="${esc(t.text||'')}" aria-label="Terminal objective ${ti+1}" placeholder="Conduct an effective coaching conversation." oninput="lpObjectiveField('tlo',${ti},null,this.value)">
+        <span class="lp-obj-acts">
+          ${act(up,`Move up TLO ${ti+1}`,`lpTloMove(${ti},-1)`,ti===0)}
+          ${act(down,`Move down TLO ${ti+1}`,`lpTloMove(${ti},1)`,ti===tlos.length-1)}
+          ${act(_lpIc(LP_IC.trash||LP_IC.x,15),`Remove TLO ${ti+1} and its enabling objectives`,`lpTloRemove(${ti})`)}
         </span>
       </div>
-      <textarea id="lp-tlo-${ti}" class="form-control" rows="2" maxlength="600" aria-label="Terminal objective ${ti+1}" placeholder="By the end of this training, participants will be able to…" oninput="lpObjectiveField('tlo',${ti},null,this.value)">${esc(t.text||'')}</textarea>
-      <div class="lp-obj-label lp-elo-hd">Enabling Learning Objectives <span class="lp-muted">· the steps that get them there</span></div>
-      <ol class="lp-obj-list">${(t.elos||[]).map((e,ei)=>`<li>
-        <span class="lp-elo-no">${ti+1}.${ei+1}</span>
-        <input id="lp-elo-${ti}-${ei}" class="form-control" maxlength="400" value="${esc(e.text||'')}" aria-label="Enabling objective ${ti+1}.${ei+1}" placeholder="Participants will be able to…" oninput="lpObjectiveField('elo',${ti},${ei},this.value)">
-        ${mv(`Move up objective ${ti+1}.${ei+1}`,`lpObjectiveMove(${ti},${ei},-1)`,ei===0)}
-        ${mv(`Move down objective ${ti+1}.${ei+1}`,`lpObjectiveMove(${ti},${ei},1)`,ei===(t.elos||[]).length-1)}
-        <button type="button" class="lp-icon-btn" aria-label="Remove objective ${ti+1}.${ei+1}" title="Remove" onclick="lpObjectiveRemove(${ti},${ei})">${_lpIc(LP_IC.x)}</button>
-      </li>`).join('')}</ol>
-      <button type="button" class="lp-add-topic" onclick="lpObjectiveAdd(${ti})">+ Add Enabling Objective</button>
-    </div>`).join('')}
-    <button type="button" class="lp-add-topic lp-add-tlo" onclick="lpTloAdd()">+ Add Terminal Learning Objective</button>`
-  :`
+      <div class="lp-elo-group">
+        ${(t.elos||[]).map((e,ei)=>`<div class="lp-obj-row is-elo">
+          <span class="lp-elo-no">ELO ${ti+1}.${ei+1}</span>
+          <input id="lp-elo-${ti}-${ei}" class="form-control lp-obj-inp" maxlength="400" value="${esc(e.text||'')}" aria-label="Enabling objective ${ti+1}.${ei+1}" placeholder="Participants will be able to…" oninput="lpObjectiveField('elo',${ti},${ei},this.value)">
+          <span class="lp-obj-acts">
+            ${act(up,`Move up objective ${ti+1}.${ei+1}`,`lpObjectiveMove(${ti},${ei},-1)`,ei===0)}
+            ${act(down,`Move down objective ${ti+1}.${ei+1}`,`lpObjectiveMove(${ti},${ei},1)`,ei===(t.elos||[]).length-1)}
+            ${act(_lpIc(LP_IC.x,15),`Remove objective ${ti+1}.${ei+1}`,`lpObjectiveRemove(${ti},${ei})`)}
+          </span>
+        </div>`).join('')}
+        <button type="button" class="lp-obj-add" onclick="lpObjectiveAdd(${ti})">+ Add ELO</button>
+      </div>`).join('')}
+    <button type="button" class="lp-obj-add is-tlo" onclick="lpTloAdd()">+ Add TLO</button>
+  </div>`
+  :`<div class="lp-obj-read">
     ${tlos.map((t,ti)=>{
       const filled=(t.elos||[]).filter(e=>(e.text||'').trim());
       if(!(t.text||'').trim()&&!filled.length) return '';
-      return `<div class="lp-tlo-block lp-tlo-read">
-        ${(t.text||'').trim()?`<p class="lp-obj-tlo"><span class="lp-tlo-no">TLO ${ti+1}</span> ${esc(t.text.trim())}</p>`:''}
-        ${filled.length?`<ol class="lp-obj-list lp-obj-read">${filled.map((e,ei)=>`<li><span class="lp-elo-no">${ti+1}.${ei+1}</span> ${esc(e.text)}</li>`).join('')}</ol>`:''}
+      return `<div class="lp-obj-rblock">
+        ${(t.text||'').trim()?`<p class="lp-obj-rtlo"><span class="lp-tlo-no">TLO ${ti+1}</span> ${esc(t.text.trim())}</p>`:''}
+        ${filled.length?`<div class="lp-elo-group">${filled.map((e,ei)=>`<p class="lp-obj-relo"><span class="lp-elo-no">ELO ${ti+1}.${ei+1}</span> ${esc(e.text)}</p>`).join('')}</div>`:''}
       </div>`;
     }).join('')}
-    ${!hasAny?'<p class="lp-muted lp-design-note">No objectives recorded.</p>':''}`;
+    ${!hasAny?'<p class="lp-muted lp-design-note">No objectives recorded.</p>':''}
+  </div>`;
   return `<section class="card lp-card lp-design-card lp-obj-card" aria-labelledby="lp-obj-heading">
     <div class="lp-card-hd lp-design-phase-hd">
       <div class="lp-design-heading"><span class="lp-design-icon" aria-hidden="true">${_lpIc(LP_IC.checks,18)}</span>
         <div><h3 id="lp-obj-heading" class="lp-card-t">Learning Objectives</h3>
         <p class="lp-design-caption lp-muted">What this training is for. Shown to anyone opening the program.</p></div></div>
+      <div class="lp-design-actions">${count}${_lpDesignToggleHtml(p,'obj','Learning Objectives')}</div>
     </div>
-    <div class="lp-design-body">${body}</div>
+    <div id="lp-design-body-obj" class="lp-design-body"${_lpDesignCollapsed.has(_lpDesignPhaseKey(p,'obj'))?' hidden':''}>${body}</div>
   </section>`;
 }
 function _lpEloOptions(p){
