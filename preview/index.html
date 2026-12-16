@@ -3855,6 +3855,26 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
           </div>
         </div>
       </div>
+      <div id="ms-lm-fields" class="hidden">
+        <div class="perm-box" style="margin-top:8px">
+          <div class="perm-box-title">Evaluation Behaviour</div>
+          <div class="form-group" style="margin-top:6px">
+            <label class="form-label" for="ms-lm-level">Suggested Kirkpatrick level</label>
+            <select id="ms-lm-level" class="form-control">
+              <option value="">None — an ordinary learning activity</option>
+              <option value="l1">L1 — Reaction</option>
+              <option value="l2">L2 — Learning</option>
+              <option value="l3">L3 — Behaviour</option>
+              <option value="l4">L4 — Results</option>
+            </select>
+            <p class="form-hint">Pre-filled on an activity row when this method is chosen. The designer can still change it.</p>
+          </div>
+          <div class="toggle-row" style="padding:6px 0;margin-top:4px">
+            <div class="toggle-info"><div class="toggle-title">Counts as learning time</div><div class="toggle-desc">Turn off for breaks and meals: scheduled time that is not learning</div></div>
+            <label class="switch"><input type="checkbox" id="ms-lm-time" checked><span class="sw-track"></span></label>
+          </div>
+        </div>
+      </div>
       <div id="ms-venue-fields" class="hidden">
         <div class="form-group" style="margin-top:4px">
           <label class="form-label">Venue Type</label>
@@ -4479,7 +4499,11 @@ const _FIELD_MAPS = {
     ownership:'ownership', ownerDepartmentId:'owner_department_id', audienceIds:'audience_ids', audienceAllLevels:'audience_all_levels', audienceLevelIds:'audience_level_ids', audienceAllDepartments:'audience_all_departments', audienceDepartmentIds:'audience_department_ids', reviewStatus:'review_status', reviewSubmittedAt:'review_submitted_at', reviewSubmittedBy:'review_submitted_by', reviewNote:'review_note', reviewDecidedAt:'review_decided_at', reviewDecidedBy:'review_decided_by', reviewSelfApproved:'review_self_approved', prerequisiteProgramIds:'prerequisite_program_ids', prerequisiteItemIds:'prerequisite_item_ids',
     learningResources:'learning_resources' // v5.04 (2026-10-15, per Sandra): resource inventory titles [{id,title,updatedAt}]
   },
-  learning_methods:{ id:'id', name:'name', isActive:'is_active' }, // v5.04: Learning Method list (Settings → Lists)
+  // v5.32 (2026-12-17, per Sandra): a method now carries its own suggested Kirkpatrick level and
+  // whether it counts as learning time, so one list answers both "what is this activity" and
+  // "what does it measure". Both columns are nullable: a method that has neither behaves exactly
+  // as it did before this change.
+  learning_methods:{ id:'id', name:'name', isActive:'is_active', suggestedLevel:'suggested_level', countsAsLearningTime:'counts_as_learning_time' },
   // v5.04: dated L1 targets; programFamilyId null = organization default
   // v5.14e (2026-11-10, per Sandra): SME Facilitation Observation (Basic Facilitation Skills validation form)
   sme_observations:{ id:'id', sessionId:'session_id', smeName:'sme_name', smeDeptRole:'sme_dept_role', assessorId:'assessor_id', assessorRole:'assessor_role', validationDate:'validation_date', validationType:'validation_type', topic:'topic', durationObserved:'duration_observed', setting:'setting', ratings:'ratings', evidence:'evidence', overallAvg:'overall_avg', criticalBelow:'critical_below', criticalUnobserved:'critical_unobserved', recommendedDecision:'recommended_decision', finalDecision:'final_decision', strengths:'strengths', priorityDev:'priority_dev', followUp:'follow_up', followUpFocus:'follow_up_focus', comments:'comments', status:'status', submittedAt:'submitted_at', createdAt:'created_at', updatedAt:'updated_at' },
@@ -8990,11 +9014,35 @@ function _lpAgendaMethods(selected=[]){
 function _lpAgendaMethodName(id){
   return Sel.nameOf(Store.LEARNING_METHODS,id)||LP_AGENDA_BREAKS.find(method=>method.id===id)?.name||'';
 }
+/* v5.32 (2026-12-17, per Sandra): a break is now whatever the Learning Methods list says earns no
+   learning time, rather than two hardcoded ids. LP_AGENDA_BREAKS stays as a fallback for the two
+   presets and for any program saved before an admin set the flag, so nothing changes until the
+   list is filled in. Remove the fallback only once every method carries the flag. */
+function _lpMethodCountsAsLearningTime(id){
+  const m=Sel.byId(Store.LEARNING_METHODS,id);
+  return m?m.countsAsLearningTime!==false:true;   // not in the list, or flag unset -> it counts
+}
 function _lpAgendaBreak(id){
+  // Explicitly flagged as not learning time -> a break, whatever it is called. Anything else
+  // falls through to the old preset match, so a method already in the list that has not been
+  // flagged yet (including lm_break and lm_lunch themselves) behaves exactly as it did before.
+  const m=Sel.byId(Store.LEARNING_METHODS,id);
+  if(m&&m.countsAsLearningTime===false) return {id:m.id,name:m.name,minutes:Number(m.minutes)||15};
   const name=_lpAgendaMethodName(id).trim().toLowerCase();
   return LP_AGENDA_BREAKS.find(method=>method.id===id||method.name.toLowerCase()===name);
 }
 function _lpAgendaBreakRow(a){ return (a?.methods||[]).some(_lpAgendaBreak); }
+/* v5.32 (2026-12-17, per Sandra, UI review point 5): choosing a Method pre-fills the Level from
+   the Learning Methods list. It only ever fills a BLANK level - it never overwrites one a designer
+   has already set, and they can change what it filled. A method with no suggested level leaves the
+   row alone, which is every method until an admin sets one. */
+function _lpMethodSuggestedLevel(ids){
+  for(const id of (ids||[])){
+    const m=Sel.byId(Store.LEARNING_METHODS,id);
+    if(m&&m.suggestedLevel) return m.suggestedLevel;
+  }
+  return '';
+}
 function _lpAgendaRequiresLevel(item){
   const methods=item.methods||[];
   return !methods.some(_lpAgendaBreak)&&methods.some(id=>id==='lm_assessment'||/\b(?:assessments?|evaluations?)\b/i.test(_lpAgendaMethodName(id)));
@@ -9074,6 +9122,15 @@ function lpPhaseTrainingMethod(phase,i,id,on=true){
   if(on) cur.add(id); else cur.delete(id);
   const order=_lpAgendaMethods().map(m=>m.id);
   item.methods=[...cur].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+  // v5.32 point 5: fill a BLANK level from the method. Never overwrite one already set.
+  if(on&&!item.evaluation){
+    const lv=_lpMethodSuggestedLevel(item.methods);
+    if(lv&&!(lv==='l1'&&phase!=='post')){
+      toast(`Set to ${LP_DESIGN_EVALS[lv]||lv.toUpperCase()} from the method. Change it on the row if that is not right.`,'info');
+      lpDesignRowLevelChange(phase,'act',i,lv);
+      return;   // the row has moved stores; lpDesignRowLevelChange has re-rendered
+    }
+  }
   const chips=document.getElementById(`lp-mchips-${phase}-${i}`);
   if(chips){
     chips.innerHTML=_lpMethodChipsEdit(item.methods);
@@ -9102,6 +9159,14 @@ function lpAgendaMethod(i,id,on,inPlace,single=false){
   // keep the list order of Settings → Lists
   const order=_lpAgendaMethods().map(m=>m.id);
   item.methods=[...cur].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+  // v5.32 point 5: fill a BLANK level from the method. Never overwrite one already set.
+  if(on&&!preset&&!item.design?.evaluation){
+    const lv=_lpMethodSuggestedLevel(item.methods);
+    if(lv&&lv!=='l1'){   // L1 is the post-training survey; it never belongs on an agenda row
+      item.design={...item.design,evaluation:lv};
+      toast(`Set to ${LP_DESIGN_EVALS[lv]||lv.toUpperCase()} from the method. Change it on the row if that is not right.`,'info');
+    }
+  }
   if(preset){
     const title=(item.topic||'').trim();
     if(!title||title===previousBreak?.name) item.topic=preset.name;
@@ -13976,10 +14041,14 @@ function renderSelList(tab){
   // sessions' Venue dropdown (see _tdVenueTypeFor). One list, one toggle, instead of two lists.
   const isVenueTab=tab.key===Store.VENUES;
   const typeTh=isVenueTab?'<th style="width:110px">Type</th>':'';
+  // v5.32 (2026-12-17, per Sandra): Learning Methods shows what each method implies, so the whole
+  // mapping is readable at a glance instead of one Edit dialog at a time.
+  const isLmTab=tab.key===Store.LEARNING_METHODS;
+  const lmTh=isLmTab?'<th style="width:132px">Suggested level</th><th style="width:140px">Learning time</th>':'';
   const listHtml=items.length?`<table class="stg-tbl">
     <thead><tr>
       <th style="cursor:pointer;user-select:none" onclick="_settingsSortToggle('${tab.key}')">Name ${sortArrow}</th>
-      ${typeTh}
+      ${typeTh}${lmTh}
       <th style="width:80px">Status</th>
       <th>Actions</th>
     </tr></thead>
@@ -13987,7 +14056,8 @@ function renderSelList(tab){
       const stat=item.isActive?'<span class="badge b-active">Active</span>':'<span class="badge b-inactive">Inactive</span>';
       const rowStyle=item.isActive?'':'opacity:.55';
       const typeTd=isVenueTab?`<td>${item.type==='platform'?'<span class="flag-chip fc-idqa">Platform</span>':'<span class="flag-chip fc-trainer">Physical</span>'}</td>`:'';
-      return `<tr style="${rowStyle}"><td>${Utils.esc(item.name)}${item.isDefault?' <span class="txt-muted txt-sm">(built-in)</span>':''}${(isVenueTab&&_isOtherVenue(item.id))?' <span class="txt-muted txt-sm">(always available)</span>':''}</td>${typeTd}<td>${stat}</td><td>${rowActions(item)}</td></tr>`;
+      const lmTd=isLmTab?`<td>${item.suggestedLevel?_lpDesignLevelBadge(item.suggestedLevel):'<span class="txt-muted txt-sm">None</span>'}</td><td>${item.countsAsLearningTime===false?'<span class="flag-chip fc-trainer">Not learning time</span>':'<span class="txt-muted txt-sm">Counts</span>'}</td>`:'';
+      return `<tr style="${rowStyle}"><td>${Utils.esc(item.name)}${item.isDefault?' <span class="txt-muted txt-sm">(built-in)</span>':''}${(isVenueTab&&_isOtherVenue(item.id))?' <span class="txt-muted txt-sm">(always available)</span>':''}</td>${typeTd}${lmTd}<td>${stat}</td><td>${rowActions(item)}</td></tr>`;
     }).join('')}</tbody></table>`
     :`<div class="empty-state"><div class="empty-ico">📋</div><div class="empty-title">No items yet</div></div>`;
   pane.innerHTML=`<div class="sec-hdr"><div><strong style="font-size:14px">${tab.label}</strong></div>${hdrControls}</div><div class="card" style="padding:0;overflow:hidden">${listHtml}</div>`;
@@ -14003,6 +14073,9 @@ function openAddSel(key,label){
   if(isDeliv){document.getElementById('ms-deliv-id').checked=false;document.getElementById('ms-deliv-cd').checked=false;}
   document.getElementById('ms-venue-fields').classList.toggle('hidden',!isVenue);
   if(isVenue){document.getElementById('ms-venue-type-physical').checked=true;document.getElementById('ms-venue-type-platform').checked=false;}
+  const isLm=key===Store.LEARNING_METHODS;
+  document.getElementById('ms-lm-fields').classList.toggle('hidden',!isLm);
+  if(isLm){document.getElementById('ms-lm-level').value='';document.getElementById('ms-lm-time').checked=true;}
   document.getElementById('ms-save').onclick=saveSel; openModal('sel');
 }
 
@@ -14019,6 +14092,13 @@ function openEditSel(key,id){
   if(isDeliv){document.getElementById('ms-deliv-id').checked=!!item.isID;document.getElementById('ms-deliv-cd').checked=!!item.isCD;}
   document.getElementById('ms-venue-fields').classList.toggle('hidden',!isVenue);
   if(isVenue){const isPlatform=item.type==='platform';document.getElementById('ms-venue-type-physical').checked=!isPlatform;document.getElementById('ms-venue-type-platform').checked=isPlatform;}
+  const isLm=key===Store.LEARNING_METHODS;
+  document.getElementById('ms-lm-fields').classList.toggle('hidden',!isLm);
+  if(isLm){
+    document.getElementById('ms-lm-level').value=item.suggestedLevel||'';
+    // Unset (null) means "counts as learning time": the default every existing method keeps.
+    document.getElementById('ms-lm-time').checked=item.countsAsLearningTime!==false;
+  }
   document.getElementById('ms-save').onclick=saveSel; openModal('sel');
 }
 
@@ -14034,6 +14114,10 @@ async function saveSel(){
   const tab2=STABS.find(t=>t.key===key);
   if(tab2?.isDeliv){data.isID=document.getElementById('ms-deliv-id').checked;data.isCD=document.getElementById('ms-deliv-cd').checked;}
   if(key===Store.VENUES){data.type=document.getElementById('ms-venue-type-platform').checked?'platform':'physical';}
+  if(key===Store.LEARNING_METHODS){
+    data.suggestedLevel=document.getElementById('ms-lm-level').value||null;
+    data.countsAsLearningTime=document.getElementById('ms-lm-time').checked;
+  }
   const saveBtn=document.getElementById('ms-save'); const origTxt=saveBtn?saveBtn.textContent:'';
   if(saveBtn){saveBtn.disabled=true;saveBtn.textContent='Saving…';}
   try{
