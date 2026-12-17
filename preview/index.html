@@ -6501,6 +6501,10 @@ const LP_DESIGN_PHASES={
   post:{title:'Post-Training',detail:'Plan follow-up activities learners do after training.',icon:LP_IC.checks}
 };
 const LP_DESIGN_EVALS={l1:'L1 · Reaction',l2:'L2 · Learning',l3:'L3 · Behavior',l4:'L4 · Results'};
+/* v5.34 (2026-12-17, per Sandra): the design page shows the bare level. The full definition stays
+   in Settings, where an admin is choosing what a level means; on an activity row the designer
+   already knows, and the words cost column width that the table needs. */
+const LP_DESIGN_EVALS_SHORT={l1:'L1',l2:'L2',l3:'L3',l4:'L4'};
 /* v5.21 (2026-12-05, per Sandra): Kirkpatrick tones -- L1 green, L2 blue, L3 purple, L4 yellow.
    Values are the existing --green/--sky/--purple/--amber token pairs; no parallel colours introduced.
    The badge always carries its text label, so colour is never the only indicator. */
@@ -6561,8 +6565,9 @@ function _lpDesignLevelColor(level){
   const tone=Object.hasOwn(LP_DESIGN_LEVEL_TONES,level)?LP_DESIGN_LEVEL_TONES[level]:null;
   return tone?`background-color:${tone[0]};color:${tone[1]}`:'';
 }
-function _lpDesignLevelBadge(level){
-  return Object.hasOwn(LP_DESIGN_EVALS,level)?`<span class="lp-design-level" style="${_lpDesignLevelColor(level)}">${LP_DESIGN_EVALS[level]}</span>`:'';
+function _lpDesignLevelBadge(level,full=false){
+  const label=(full?LP_DESIGN_EVALS:LP_DESIGN_EVALS_SHORT)[level];
+  return Object.hasOwn(LP_DESIGN_EVALS,level)?`<span class="lp-design-level" style="${_lpDesignLevelColor(level)}">${label}</span>`:'';
 }
 function _lpDesignOptions(options,selected,prompt='None'){
   return `<option value="">${prompt}</option>${Object.entries(options).map(([key,label])=>`<option value="${key}"${selected===key?' selected':''}>${label}</option>`).join('')}`;
@@ -7084,7 +7089,7 @@ function _lpDesignMethodCell(phase,r,i,editing,slt){
    reaction survey everywhere downstream in LEAP, so it is offered in Post-Training only; choosing
    it elsewhere is refused with a message rather than silently dropping the row. */
 function _lpDesignLevelChoices(phase,current){
-  const opts={...LP_DESIGN_EVALS};
+  const opts={...LP_DESIGN_EVALS_SHORT};
   if(phase!=='post'&&current!=='l1') delete opts.l1;
   return opts;
 }
@@ -9107,9 +9112,12 @@ function _lpMethodCell(a,i,editable,phase='',allowBreaks=false){
   if(!editable) return wrap(chips);
   // v5.06 (2026-10-15, per Sandra): one multi-select dropdown (checkboxes) instead of adding methods one at a time.
   const forPhase=phase||(allowBreaks?'during':'');
+  // v5.34 (2026-12-17, per Sandra): alphabetical. With 26 methods the Settings list order is no
+  // longer something anyone can hold in their head, so the dropdown sorts by name.
   const opts=(allowBreaks?_lpAgendaMethods(ids):Sel.all(Store.LEARNING_METHODS))
     .filter(m=>m.isActive||ids.includes(m.id))
-    .filter(m=>_lpMethodInPhase(m,forPhase,ids));
+    .filter(m=>_lpMethodInPhase(m,forPhase,ids))
+    .sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   // v5.21 (2026-12-05, per Sandra): checkboxes in every phase. Saved selections stay ticked.
   const change=phaseActivity?`lpPhaseTrainingMethod('${phase}',${i},this.value,this.checked)`:`lpAgendaMethod(${i},this.value,this.checked,true)`;
   const choice='type="checkbox"';
@@ -14085,7 +14093,7 @@ function renderSelList(tab){
       const typeTd=isVenueTab?`<td>${item.type==='platform'?'<span class="flag-chip fc-idqa">Platform</span>':'<span class="flag-chip fc-trainer">Physical</span>'}</td>`:'';
       const lmPhases=Array.isArray(item.applicablePhases)&&item.applicablePhases.length?item.applicablePhases:LP_DESIGN_PHASE_ORDER;
       const lmPhTxt=lmPhases.length===3?'<span class="txt-muted txt-sm">All phases</span>':lmPhases.map(ph=>`<span class="flag-chip fc-trainer" style="margin-right:3px">${LP_DESIGN_PHASE_LABELS[ph]||ph}</span>`).join('');
-      const lmTd=isLmTab?`<td>${item.suggestedLevel?_lpDesignLevelBadge(item.suggestedLevel):'<span class="txt-muted txt-sm">None</span>'}</td><td>${lmPhTxt}</td><td>${item.countsAsLearningTime===false?'<span class="flag-chip fc-trainer">Not learning time</span>':'<span class="txt-muted txt-sm">Counts</span>'}</td>`:'';
+      const lmTd=isLmTab?`<td>${item.suggestedLevel?_lpDesignLevelBadge(item.suggestedLevel,true):'<span class="txt-muted txt-sm">None</span>'}</td><td>${lmPhTxt}</td><td>${item.countsAsLearningTime===false?'<span class="flag-chip fc-trainer">Not learning time</span>':'<span class="txt-muted txt-sm">Counts</span>'}</td>`:'';
       return `<tr style="${rowStyle}"><td>${Utils.esc(item.name)}${item.isDefault?' <span class="txt-muted txt-sm">(built-in)</span>':''}${(isVenueTab&&_isOtherVenue(item.id))?' <span class="txt-muted txt-sm">(always available)</span>':''}</td>${typeTd}${lmTd}<td>${stat}</td><td>${rowActions(item)}</td></tr>`;
     }).join('')}</tbody></table>`
     :`<div class="empty-state"><div class="empty-ico">📋</div><div class="empty-title">No items yet</div></div>`;
