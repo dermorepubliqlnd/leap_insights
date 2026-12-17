@@ -532,14 +532,21 @@
     .lpg-search{width:280px;max-width:100%}
     .lpg-count{font-size:12.5px;color:var(--text3);margin-left:auto}
     .lpg-hint{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;margin-left:5px;border:1px solid var(--border);border-radius:50%;font-size:10px;line-height:1;color:var(--text3);cursor:help;vertical-align:middle}
-    .lpg-tbl tbody td{padding:10px 14px}
-    .lpg-tbl tbody tr.lpg-row-off{opacity:.55}
-    .lpg-tbl tbody tr.lpg-row-edit{background:var(--bg2)}
-    .lpg-tbl tbody tr.lpg-row-edit:hover{background:var(--bg2)}
-    .lpg-tbl tbody tr.lpg-row-edit td{padding:12px 14px;vertical-align:top}
-    .lpg-tbl tbody tr.lpg-row-edit .form-control{height:36px;font-size:13px}
-    .lpg-tbl .lpg-acts{display:flex;gap:6px;flex-wrap:nowrap;white-space:nowrap}
-    .lpg-tbl tbody td:first-child input.form-control{max-width:380px}
+    .lpg-tbl tbody td{padding:8px 14px;vertical-align:middle}
+    .lpg-tbl tbody tr.lpg-row-off{opacity:.6}
+    .lpg-tbl tbody tr.lpg-row-new{background:var(--bg2)}
+    .lpg-tbl tbody tr.lpg-row-new:hover{background:var(--bg2)}
+    .lpg-tbl .form-control{height:34px;font-size:13px;width:100%}
+    .lpg-tbl select.form-control{padding-right:26px}
+    .lpg-checks{display:flex;flex-wrap:wrap;gap:3px 14px}
+    .lpg-checks label{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;white-space:nowrap;cursor:pointer}
+    .lpg-acts{display:flex;gap:4px;flex-wrap:nowrap;white-space:nowrap;align-items:center}
+    .lpg-ic{background:none;border:1px solid transparent;border-radius:7px;padding:5px;cursor:pointer;color:var(--text3);display:inline-flex;align-items:center;justify-content:center}
+    .lpg-ic:hover:not(:disabled){background:var(--bg);border-color:var(--border);color:var(--text)}
+    .lpg-ic:disabled{opacity:.4;cursor:not-allowed}
+    .lpg-ic-off{color:var(--text3)}
+    .lpg-ic-del:hover:not(:disabled){color:var(--red);border-color:var(--red)}
+    .lpg-tbl tbody tr.lpg-saved>td{background:#f0fdf4;transition:background .25s}
     .lpg-tbl tbody tr.lpg-row-err td{padding:0 14px 12px;background:var(--bg2);font-size:12.5px;color:var(--red);border-bottom:1px solid var(--border-lt)}
     .flag-chip{padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
     .fc-trainer{background:#dcfce7;color:#15803d}
@@ -14208,28 +14215,20 @@ function renderSelList(tab){
    ─────────────────────────────────────────────────────────────────────────────────────────── */
 const LIST_PAGE_COLS={};
 LIST_PAGE_COLS[Store.LEARNING_METHODS]=[
-  {id:'name', label:'Method', type:'text', placeholder:'e.g., Role Play',
-   view:it=>`<strong style="font-size:13.5px">${Utils.esc(it.name)}</strong>${it.isDefault?' <span class="txt-muted txt-sm">(built-in)</span>':''}`},
+  {id:'name', label:'Method', width:'300px', type:'text', placeholder:'e.g., Role Play'},
   {id:'suggestedLevel', label:'Suggested level', width:'180px', type:'select', options:LP_DESIGN_EVALS, prompt:'None',
    hint:'Sets the Kirkpatrick level on every Training Design row that uses this method.',
-   dflt:'',
-   view:it=>it.suggestedLevel?_lpDesignLevelBadge(it.suggestedLevel,true):'<span class="txt-muted txt-sm">None</span>'},
+   dflt:''},
   {id:'applicablePhases', label:'Phases', width:'300px', type:'checks', options:LP_DESIGN_PHASE_LABELS, order:LP_DESIGN_PHASE_ORDER,
    hint:'Which phases offer this method in Training Design. Untagged methods are offered everywhere.',
    required:'Choose at least one training phase.',
    dflt:()=>LP_DESIGN_PHASE_ORDER.slice(),
-   get:it=>Array.isArray(it.applicablePhases)&&it.applicablePhases.length?it.applicablePhases.slice():LP_DESIGN_PHASE_ORDER.slice(),
-   view:it=>{
-     const ph=Array.isArray(it.applicablePhases)&&it.applicablePhases.length?it.applicablePhases:LP_DESIGN_PHASE_ORDER;
-     return ph.length===3?'<span class="txt-muted txt-sm">All phases</span>'
-       :LP_DESIGN_PHASE_ORDER.filter(k=>ph.includes(k)).map(k=>`<span class="flag-chip fc-trainer" style="margin-right:3px">${LP_DESIGN_PHASE_LABELS[k]}</span>`).join('');
-   }},
+   get:it=>Array.isArray(it.applicablePhases)&&it.applicablePhases.length?it.applicablePhases.slice():LP_DESIGN_PHASE_ORDER.slice()},
   {id:'countsAsLearningTime', label:'Learning time', width:'170px', type:'bool', trueLabel:'Counts', falseLabel:'Not learning time',
    hint:'Breaks and other non-learning blocks are excluded from learning hours.',
    dflt:true,
    // Unset (null) means it counts: the default every method kept before this flag existed.
-   get:it=>it.countsAsLearningTime!==false,
-   view:it=>it.countsAsLearningTime===false?'<span class="flag-chip fc-trainer">Not learning time</span>':'<span class="txt-muted txt-sm">Counts</span>'}
+   get:it=>it.countsAsLearningTime!==false}
 ];
 
 let _lpgOpen=null;    // STABS.id of the list open as a full page, or null for the Lists index
@@ -14252,14 +14251,11 @@ function closeListPage(){
 function _lpgStartEdit(id){
   const tab=_lpgTab(); if(!tab) return;
   const cols=_lpgCols(tab.key)||[];
-  const item=id==='new'?null:Sel.byId(tab.key,id);
-  if(id!=='new'&&!item) return;
   const draft={};
-  for(const col of cols) draft[col.id]=item?_lpgValue(col,item):_lpgDefault(col);
-  _lpgEdit={id, draft, err:''};
+  for(const col of cols) draft[col.id]=_lpgDefault(col);
+  _lpgEdit={id:'new', draft, err:''};
   renderSettings();
-  // Focus the first field so an added row is typed into straight away.
-  setTimeout(()=>{ const el=document.querySelector('#lpg-tbl .lpg-row-edit input,#lpg-tbl .lpg-row-edit select'); if(el) el.focus(); },0);
+  setTimeout(()=>{ const el=document.querySelector('#lpg-tbl .lpg-row-new input'); if(el) el.focus(); },0);
 }
 function _lpgCancel(){
   const finish=()=>{ _lpgEdit=null; renderSettings(); };
@@ -14268,14 +14264,13 @@ function _lpgCancel(){
 }
 function _lpgDirty(){
   const tab=_lpgTab(); if(!tab||!_lpgEdit||_lpgEdit.saving) return false;
-  const cols=_lpgCols(tab.key)||[];
-  const item=_lpgEdit.id==='new'?null:Sel.byId(tab.key,_lpgEdit.id);
-  return cols.some(col=>{
-    const was=item?_lpgValue(col,item):_lpgDefault(col);
-    return JSON.stringify(was)!==JSON.stringify(_lpgEdit.draft[col.id]);
-  });
+  return (_lpgCols(tab.key)||[]).some(col=>JSON.stringify(_lpgDefault(col))!==JSON.stringify(_lpgEdit.draft[col.id]));
 }
-function _lpgSet(colId,val){ if(_lpgEdit){ _lpgEdit.draft[colId]=val; } }
+function _lpgSet(colId,val){
+  if(!_lpgEdit) return;
+  if(Array.isArray(val)&&val.length===2&&typeof val[1]==='boolean'){ _lpgToggleCheck(colId,val[0],val[1]); return; }
+  _lpgEdit.draft[colId]=val;
+}
 function _lpgToggleCheck(colId,optKey,on){
   if(!_lpgEdit) return;
   const cur=Array.isArray(_lpgEdit.draft[colId])?_lpgEdit.draft[colId].slice():[];
@@ -14283,8 +14278,8 @@ function _lpgToggleCheck(colId,optKey,on){
   _lpgEdit.draft[colId]=next;
 }
 function _lpgKeydown(ev){
-  if(ev.key==='Enter'&&ev.target.tagName!=='SELECT'){ ev.preventDefault(); _lpgSave(); }
-  else if(ev.key==='Escape'){ ev.preventDefault(); _lpgCancel(); }
+  if(ev.key==='Enter'){ if(_lpgEdit){ ev.preventDefault(); _lpgSave(); } else ev.target.blur(); }
+  else if(ev.key==='Escape'&&_lpgEdit){ ev.preventDefault(); _lpgCancel(); }
 }
 
 async function _lpgSave(){
@@ -14321,20 +14316,59 @@ async function _lpgSave(){
   }
 }
 
-function _lpgEditorCell(col){
-  const d=_lpgEdit.draft;
+/* v5.37b (2026-12-17, per Sandra): rows are live, not read-then-Edit. Opening the list is the
+   only click it takes to change something -- every cell on every row is its own control and
+   saves itself, so there is no Edit mode to enter and no Save to remember. Only a brand-new
+   row is a draft with Save/Cancel, since a blank method cannot be written as you type it. */
+const LPG_IC={
+  trash:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  power:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v8"/><path d="M6.8 6.6a8 8 0 1 0 10.4 0"/></svg>'
+};
+
+// One cell's control. `h` is a JS expression template: {v} is replaced by the new value.
+function _lpgCellEditor(col,value,h,disabled){
+  const dis=disabled?' disabled':'';
   if(col.type==='text')
-    return `<input class="form-control" style="width:100%" placeholder="${Utils.esc(col.placeholder||'')}" value="${Utils.esc(String(d[col.id]||''))}" oninput="_lpgSet('${col.id}',this.value)" onkeydown="_lpgKeydown(event)">`;
+    return `<input class="form-control"${dis} placeholder="${Utils.esc(col.placeholder||'')}" value="${Utils.esc(String(value||''))}" onchange="${h.replace('{v}','this.value')}" onkeydown="_lpgKeydown(event)">`;
   if(col.type==='select')
-    return `<select class="form-control" style="width:100%" onchange="_lpgSet('${col.id}',this.value)" onkeydown="_lpgKeydown(event)">${_lpDesignOptions(col.options,d[col.id]||'',col.prompt||'None')}</select>`;
+    return `<select class="form-control"${dis} onchange="${h.replace('{v}','this.value')}">${_lpDesignOptions(col.options,value||'',col.prompt||'None')}</select>`;
   if(col.type==='checks')
-    return `<div style="display:flex;flex-wrap:wrap;gap:4px 12px">${(col.order||[]).map(k=>
-      `<label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;white-space:nowrap"><input type="checkbox" ${(d[col.id]||[]).includes(k)?'checked':''} onchange="_lpgToggleCheck('${col.id}','${k}',this.checked)">${Utils.esc(col.options[k]||k)}</label>`).join('')}</div>`;
+    return `<div class="lpg-checks">${(col.order||[]).map(k=>
+      `<label><input type="checkbox"${dis} ${(value||[]).includes(k)?'checked':''} onchange="${h.replace('{v}',`['${k}',this.checked]`)}">${Utils.esc(col.options[k]||k)}</label>`).join('')}</div>`;
   if(col.type==='bool')
-    return `<select class="form-control" style="width:100%" onchange="_lpgSet('${col.id}',this.value==='1')" onkeydown="_lpgKeydown(event)">
-      <option value="1"${d[col.id]!==false?' selected':''}>${Utils.esc(col.trueLabel||'Yes')}</option>
-      <option value="0"${d[col.id]===false?' selected':''}>${Utils.esc(col.falseLabel||'No')}</option></select>`;
+    return `<label class="switch" title="${Utils.esc(value!==false?(col.trueLabel||'On'):(col.falseLabel||'Off'))}"><input type="checkbox"${dis} ${value!==false?'checked':''} onchange="${h.replace('{v}','this.checked')}"><span class="sw-track"></span></label>`;
   return '';
+}
+
+// A live cell saved one field at a time. Anything rejected re-renders, which puts the stored
+// value back on screen, so what you see is always what the database holds.
+async function _lpgSaveField(id,colId,raw){
+  const tab=_lpgTab(); if(!tab) return;
+  const col=(_lpgCols(tab.key)||[]).find(c=>c.id===colId); if(!col) return;
+  const item=Sel.byId(tab.key,id); if(!item) return;
+  let value;
+  if(col.type==='checks'){
+    const [key,on]=raw;
+    const cur=_lpgValue(col,item);
+    const next=(col.order||[]).filter(k=>k===key?on:cur.includes(k));
+    if(col.required&&!next.length){ toast(col.required,'warning'); renderSettings(); return; }
+    value=next;
+  } else if(col.type==='text'){
+    value=String(raw||'').trim();
+    if(!value){ toast('Name is required.','warning'); renderSettings(); return; }
+    if(Sel.all(tab.key).find(i=>i.name.toLowerCase()===value.toLowerCase()&&i.id!==id)){
+      toast('An item with this name already exists.','warning'); renderSettings(); return;
+    }
+  } else if(col.type==='select'){ value=raw||null; }
+  else { value=!!raw; }
+  if(JSON.stringify(value)===JSON.stringify(_lpgValue(col,item))) return;
+  try{ await Sel.update(tab.key,id,{[colId]:value}); _lpgFlash(id); }
+  catch(e){ renderSettings(); /* error already surfaced */ }
+}
+function _lpgFlash(id){
+  const tr=document.querySelector(`#lpg-tbl tr[data-row="${id}"]`); if(!tr) return;
+  tr.classList.add('lpg-saved');
+  setTimeout(()=>tr.classList.remove('lpg-saved'),1400);
 }
 
 function _lpgVisible(tab){
@@ -14342,31 +14376,29 @@ function _lpgVisible(tab){
   const q=_lpgSearch.trim().toLowerCase();
   return _settingsSortItems(tab.key, Sel.all(tab.key).filter(i=>(showInactive||i.isActive)&&(!q||i.name.toLowerCase().includes(q))));
 }
-function _lpgViewRow(tab,cols,item){
-  const busy=_lpgEdit?'disabled title="Finish the row you are editing first"':'';
+function _lpgRow(tab,cols,item){
+  const draft=!!_lpgEdit; // a new row is open: freeze the saved rows so nothing saves behind it
   const stat=item.isActive?'<span class="badge b-active">Active</span>':'<span class="badge b-inactive">Inactive</span>';
-  const tog=item.isActive
-    ?`<button class="btn btn-sm btn-ghost" ${busy} onclick="toggleSel('${tab.key}','${item.id}')" style="color:var(--text3)">Deactivate</button>`
-    :`<button class="btn btn-sm btn-ghost" ${busy} onclick="toggleSel('${tab.key}','${item.id}')">Activate</button>`;
-  const del=Auth.isAdmin?`<button class="btn btn-sm btn-ghost" ${busy} onclick="deleteSel('${tab.key}','${item.id}')" style="color:var(--red)" title="Permanently delete">Delete</button>`:'';
-  return `<tr class="lpg-row${item.isActive?'':' lpg-row-off'}">
-    ${cols.map(c=>`<td>${c.view?c.view(item):Utils.esc(String(_lpgValue(c,item)||''))}</td>`).join('')}
+  const togLbl=item.isActive?'Deactivate':'Activate';
+  const tog=`<button class="lpg-ic${item.isActive?'':' lpg-ic-off'}" ${draft?'disabled':''} title="${togLbl}" aria-label="${togLbl} ${Utils.esc(item.name)}" onclick="toggleSel('${tab.key}','${item.id}')">${LPG_IC.power}</button>`;
+  const del=Auth.isAdmin?`<button class="lpg-ic lpg-ic-del" ${draft?'disabled':''} title="Delete" aria-label="Delete ${Utils.esc(item.name)}" onclick="deleteSel('${tab.key}','${item.id}')">${LPG_IC.trash}</button>`:'';
+  return `<tr class="lpg-row${item.isActive?'':' lpg-row-off'}" data-row="${item.id}">
+    ${cols.map(c=>`<td>${_lpgCellEditor(c,_lpgValue(c,item),`_lpgSaveField('${item.id}','${c.id}',{v})`,draft)}</td>`).join('')}
     <td>${stat}</td>
-    <td><div class="lpg-acts"><button class="btn btn-sm btn-secondary" ${busy} onclick="_lpgStartEdit('${item.id}')">Edit</button>${tog}${del}</div></td></tr>`;
+    <td><div class="lpg-acts">${tog}${del}</div></td></tr>`;
 }
-function _lpgEditRow(tab,cols,item){
+function _lpgDraftRow(tab,cols){
   const saving=!!_lpgEdit.saving;
-  const stat=(!item||item.isActive)?'<span class="badge b-active">Active</span>':'<span class="badge b-inactive">Inactive</span>';
-  return `<tr class="lpg-row lpg-row-edit">
-    ${cols.map(c=>`<td>${_lpgEditorCell(c)}</td>`).join('')}
-    <td>${stat}</td>
+  return `<tr class="lpg-row lpg-row-new">
+    ${cols.map(c=>`<td>${_lpgCellEditor(c,_lpgEdit.draft[c.id],`_lpgSet('${c.id}',{v})`)}</td>`).join('')}
+    <td><span class="badge b-active">Active</span></td>
     <td><div class="lpg-acts"><button class="btn btn-sm btn-primary" ${saving?'disabled':''} onclick="_lpgSave()">${saving?'Saving&hellip;':'Save'}</button><button class="btn btn-sm btn-ghost" ${saving?'disabled':''} onclick="_lpgCancel()">Cancel</button></div></td></tr>`
     +(_lpgEdit.err?`<tr class="lpg-row-err"><td colspan="${cols.length+2}">${Utils.esc(_lpgEdit.err)}</td></tr>`:'');
 }
 function _lpgBodyHtml(tab,cols){
   const items=_lpgVisible(tab);
-  const newRow=(_lpgEdit&&_lpgEdit.id==='new')?_lpgEditRow(tab,cols,null):'';
-  const rows=items.map(it=>(_lpgEdit&&_lpgEdit.id===it.id)?_lpgEditRow(tab,cols,it):_lpgViewRow(tab,cols,it)).join('');
+  const newRow=_lpgEdit?_lpgDraftRow(tab,cols):'';
+  const rows=items.map(it=>_lpgRow(tab,cols,it)).join('');
   if(!items.length&&!newRow){
     const q=_lpgSearch.trim();
     const msg=q?`No ${Utils.esc(tab.label.toLowerCase())} match &ldquo;${Utils.esc(q)}&rdquo;`:`No ${Utils.esc(tab.label.toLowerCase())} yet`;
@@ -14396,10 +14428,10 @@ function renderListPage(){
   const sing=_lpgSing(tab);
   const busy=_lpgEdit?'disabled title="Finish the row you are editing first"':'';
   const head=`<tr>
-    <th style="cursor:pointer;user-select:none" onclick="_settingsSortToggle('${tab.key}')">${Utils.esc(cols[0].label)} ${asc?'&#9650;':'&#9660;'}</th>
+    <th style="width:${cols[0].width||'auto'};cursor:pointer;user-select:none" onclick="_settingsSortToggle('${tab.key}')">${Utils.esc(cols[0].label)} ${asc?'&#9650;':'&#9660;'}</th>
     ${cols.slice(1).map(c=>`<th style="width:${c.width||'auto'}">${Utils.esc(c.label)}${c.hint?`<span class="lpg-hint" title="${Utils.esc(c.hint)}">?</span>`:''}</th>`).join('')}
     <th style="width:86px">Status</th>
-    <th style="width:250px">Actions</th></tr>`;
+    <th style="width:110px">Actions</th></tr>`;
   pane.innerHTML=`
     <div class="lpg-back"><button class="btn btn-sm btn-ghost" onclick="closeListPage()">&larr; Back to Lists</button></div>
     <div class="sec-hdr" style="align-items:flex-start">
