@@ -537,7 +537,9 @@
     .lpg-tbl tbody tr.lpg-row-edit{background:var(--bg2)}
     .lpg-tbl tbody tr.lpg-row-edit:hover{background:var(--bg2)}
     .lpg-tbl tbody tr.lpg-row-edit td{padding:12px 14px;vertical-align:top}
-    .lpg-tbl tbody tr.lpg-row-edit .form-control{height:34px;font-size:13px}
+    .lpg-tbl tbody tr.lpg-row-edit .form-control{height:36px;font-size:13px}
+    .lpg-tbl .lpg-acts{display:flex;gap:6px;flex-wrap:nowrap;white-space:nowrap}
+    .lpg-tbl tbody td:first-child input.form-control{max-width:380px}
     .lpg-tbl tbody tr.lpg-row-err td{padding:0 14px 12px;background:var(--bg2);font-size:12.5px;color:var(--red);border-bottom:1px solid var(--border-lt)}
     .flag-chip{padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
     .fc-trainer{background:#dcfce7;color:#15803d}
@@ -14212,7 +14214,7 @@ LIST_PAGE_COLS[Store.LEARNING_METHODS]=[
    hint:'Sets the Kirkpatrick level on every Training Design row that uses this method.',
    dflt:'',
    view:it=>it.suggestedLevel?_lpDesignLevelBadge(it.suggestedLevel,true):'<span class="txt-muted txt-sm">None</span>'},
-  {id:'applicablePhases', label:'Phases', width:'250px', type:'checks', options:LP_DESIGN_PHASE_LABELS, order:LP_DESIGN_PHASE_ORDER,
+  {id:'applicablePhases', label:'Phases', width:'300px', type:'checks', options:LP_DESIGN_PHASE_LABELS, order:LP_DESIGN_PHASE_ORDER,
    hint:'Which phases offer this method in Training Design. Untagged methods are offered everywhere.',
    required:'Choose at least one training phase.',
    dflt:()=>LP_DESIGN_PHASE_ORDER.slice(),
@@ -14350,7 +14352,7 @@ function _lpgViewRow(tab,cols,item){
   return `<tr class="lpg-row${item.isActive?'':' lpg-row-off'}">
     ${cols.map(c=>`<td>${c.view?c.view(item):Utils.esc(String(_lpgValue(c,item)||''))}</td>`).join('')}
     <td>${stat}</td>
-    <td><div style="display:flex;gap:5px;flex-wrap:wrap"><button class="btn btn-sm btn-secondary" ${busy} onclick="_lpgStartEdit('${item.id}')">Edit</button>${tog}${del}</div></td></tr>`;
+    <td><div class="lpg-acts"><button class="btn btn-sm btn-secondary" ${busy} onclick="_lpgStartEdit('${item.id}')">Edit</button>${tog}${del}</div></td></tr>`;
 }
 function _lpgEditRow(tab,cols,item){
   const saving=!!_lpgEdit.saving;
@@ -14358,7 +14360,7 @@ function _lpgEditRow(tab,cols,item){
   return `<tr class="lpg-row lpg-row-edit">
     ${cols.map(c=>`<td>${_lpgEditorCell(c)}</td>`).join('')}
     <td>${stat}</td>
-    <td><div style="display:flex;gap:5px"><button class="btn btn-sm btn-primary" ${saving?'disabled':''} onclick="_lpgSave()">${saving?'Saving&hellip;':'Save'}</button><button class="btn btn-sm btn-ghost" ${saving?'disabled':''} onclick="_lpgCancel()">Cancel</button></div></td></tr>`
+    <td><div class="lpg-acts"><button class="btn btn-sm btn-primary" ${saving?'disabled':''} onclick="_lpgSave()">${saving?'Saving&hellip;':'Save'}</button><button class="btn btn-sm btn-ghost" ${saving?'disabled':''} onclick="_lpgCancel()">Cancel</button></div></td></tr>`
     +(_lpgEdit.err?`<tr class="lpg-row-err"><td colspan="${cols.length+2}">${Utils.esc(_lpgEdit.err)}</td></tr>`:'');
 }
 function _lpgBodyHtml(tab,cols){
@@ -14397,7 +14399,7 @@ function renderListPage(){
     <th style="cursor:pointer;user-select:none" onclick="_settingsSortToggle('${tab.key}')">${Utils.esc(cols[0].label)} ${asc?'&#9650;':'&#9660;'}</th>
     ${cols.slice(1).map(c=>`<th style="width:${c.width||'auto'}">${Utils.esc(c.label)}${c.hint?`<span class="lpg-hint" title="${Utils.esc(c.hint)}">?</span>`:''}</th>`).join('')}
     <th style="width:86px">Status</th>
-    <th style="width:210px">Actions</th></tr>`;
+    <th style="width:250px">Actions</th></tr>`;
   pane.innerHTML=`
     <div class="lpg-back"><button class="btn btn-sm btn-ghost" onclick="closeListPage()">&larr; Back to Lists</button></div>
     <div class="sec-hdr" style="align-items:flex-start">
