@@ -1370,6 +1370,7 @@
 .lp-setup-flow{container-type:inline-size;min-width:0}
 .lp-wz-steps{margin:0 0 12px;border-bottom:1px solid var(--border)}
 .lp-wz-steps ol{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;list-style:none}
+.lp-wz-steps[data-steps="4"] ol{grid-template-columns:repeat(4,minmax(0,1fr))}
 .lp-wz-steps li{min-width:0;position:relative}
 .lp-wz-steps li:not(:last-child)::after{content:"";position:absolute;top:19px;left:calc(50% + 19px);width:calc(100% - 30px);height:2px;background:var(--border);pointer-events:none}
 .lp-wz-steps li.is-complete::after{background:var(--green)}
@@ -1404,7 +1405,7 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
 .lp-guide-topics h4{font-size:13px;line-height:1.4;color:var(--text)}
 .lp-guide-topics p{margin:2px 0 0;line-height:1.45}
 .lp-help-icon{display:inline-flex}
-@container(max-width:760px){.lp-wz-steps ol{grid-template-columns:repeat(3,minmax(0,1fr))}.lp-wz-steps li:nth-child(3)::after{display:none}}
+@container(max-width:760px){.lp-wz-steps ol{grid-template-columns:repeat(3,minmax(0,1fr))}.lp-wz-steps li:nth-child(3)::after{display:none}.lp-wz-steps[data-steps="4"] ol{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-wz-steps[data-steps="4"] li:nth-child(3)::after{display:block}.lp-wz-steps[data-steps="4"] li:nth-child(2)::after{display:none}}
 @container(max-width:360px){.lp-wz-steps ol{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-wz-steps li:nth-child(3)::after{display:block}.lp-wz-steps li:nth-child(2n)::after{display:none}}
 .lp-wz-team-table{overflow-x:auto}
 .lp-wz-team-table thead th{background:var(--pri-lt);color:var(--text2)}
@@ -4288,7 +4289,7 @@ const STORE_VER    = 'v3';
 const SUPABASE_URL = 'https://catvpurbyvsnijxpzwoh.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNhdHZwdXJieXZzbmlqeHB6d29oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ2MDM5ODgsImV4cCI6MjEwMDE3OTk4OH0.PQVc0ku3jnb3Z87SUPaP37_20pOZIfpXvQDjnAeHvbc';
 // Preview builds tag every request so database rules can be staged preview-only (2026-10-29, per Sandra).
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, window.LEAP_CHANNEL==='preview'?{global:{headers:{'x-app-channel':'preview'}}}:{});
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, window.LEAP_CHANNEL==='preview'?{global:{headers:{'x-app-channel':'preview','x-leap-compliance-workflow':'v2'}}}:{});
 
 /* ── FIELD MAPPING HELPERS (snake_case columns <-> camelCase app objects) ─────────────────── */
 // Explicit per-table maps are used (rather than a generic snake<->camel converter) because a
@@ -4570,7 +4571,7 @@ const _FIELD_MAPS = {
     id:'id', code:'code', title:'title', categoryId:'category_id', deliveryType:'delivery_type', version:'version', durationHours:'duration_hours', durationMinutes:'duration_minutes', status:'status',
     effectiveFrom:'effective_from', effectiveTo:'effective_to', description:'description', resourceUrl:'resource_url', checklistTemplateId:'checklist_template_id', contributors:'contributors',
     components:'components', agenda:'agenda', deliveryParts:'delivery_parts', allowedModalities:'allowed_modalities', assessments:'assessments', evaluationConfig:'evaluation_config', l3Required:'l3_required', l3Notes:'l3_notes', createdBy:'created_by', updatedBy:'updated_by',
-    programFamilyId:'program_family_id', supersedesProgramId:'supersedes_program_id', retirementReason:'retirement_reason', revision:'revision', revisionHistory:'revision_history', createdAt:'created_at', updatedAt:'updated_at',
+    complianceClassification:'compliance_classification', programFamilyId:'program_family_id', supersedesProgramId:'supersedes_program_id', retirementReason:'retirement_reason', revision:'revision', revisionHistory:'revision_history', createdAt:'created_at', updatedAt:'updated_at',
     // v5.02 (2026-10-14, per Sandra): administrative metadata -- outside the version lock.
     ownership:'ownership', ownerDepartmentId:'owner_department_id', audienceIds:'audience_ids', audienceAllLevels:'audience_all_levels', audienceLevelIds:'audience_level_ids', audienceAllDepartments:'audience_all_departments', audienceDepartmentIds:'audience_department_ids', reviewStatus:'review_status', reviewSubmittedAt:'review_submitted_at', reviewSubmittedBy:'review_submitted_by', reviewNote:'review_note', reviewDecidedAt:'review_decided_at', reviewDecidedBy:'review_decided_by', reviewSelfApproved:'review_self_approved', prerequisiteProgramIds:'prerequisite_program_ids', prerequisiteItemIds:'prerequisite_item_ids',
     learningResources:'learning_resources' // v5.04 (2026-10-15, per Sandra): resource inventory titles [{id,title,updatedAt}]
@@ -8139,6 +8140,20 @@ function _lpResSection(p,resEditHtml){
    counting happens outside (no employee data). The database numbers the rule (r1.0; minor -> r1.1; major -> r2.0),
    approves it when the program is published (interim approval, E2) and writes the history (lp_requirement_events).
    Drafts: any program author may set it. Once approved: admins only; Sandra's own changes are auto-approved (E8). */
+const LP_COMPLIANCE_CLASSES={non_compliance:'Non-Compliance',enterprise:'Enterprise Compliance',regulatory:'Regulatory Compliance'};
+function _lpComplianceSetupOn(){ return window.LEAP_CHANNEL==='preview'; }
+function _lpComplianceClassLabel(p){ return LP_COMPLIANCE_CLASSES[p?.complianceClassification]||'Unclassified'; }
+function _lpComplianceClassPatch(p){ return _lpComplianceSetupOn()?{complianceClassification:p.complianceClassification||null}:{}; }
+function _lpComplianceField(p,editing,editable){
+  if(!_lpComplianceSetupOn()) return '';
+  const label='Compliance Classification', current=p.complianceClassification;
+  if(!editing) return `<div class="lp-info-edit"><div class="lp-detail-label">${label}</div><div class="lp-detail-value">${_lpComplianceClassLabel(p)}</div></div>`;
+  const canChange=p.status==='draft'||Auth.isAdmin;
+  return `<div class="lp-info-edit"><label for="lp-d-compliance">${label}</label>
+    <select class="form-control" id="lp-d-compliance"${editable&&canChange?'':' disabled'}><option value=""${current?' disabled':''}>Select classification</option>
+      ${Object.entries(LP_COMPLIANCE_CLASSES).map(([value,name])=>`<option value="${value}"${value===current?' selected':''}>${name}</option>`).join('')}</select>
+    ${editable&&!canChange?'<small class="lp-muted">An admin can reclassify a published program.</small>':''}</div>`;
+}
 const LP_REQ_TYPES=[['none','Not required'],['mandatory','Mandatory'],['compliance','Compliance']];
 const LP_REQ_SCOPES=[['all','Everyone'],['departments','Specific departments'],['levels','Specific levels'],['departments_levels','Departments and levels']];
 const LP_REQ_OFTEN=[['','One-time'],['6','Every 6 months'],['12','Every year'],['24','Every 2 years'],['36','Every 3 years']];
@@ -8244,7 +8259,7 @@ function _lpAudBlockHtml(d,editing,required=true){
       <label class="lp-req-opt"><input type="radio" name="lp-aud-${dim}" ${all===true?'checked':''} onchange="lpAudPick('${dim}','all')"> ${allLbl}</label>
       <label class="lp-req-opt"><input type="radio" name="lp-aud-${dim}" ${all===false?'checked':''} onchange="lpAudPick('${dim}','some')"> ${someLbl}</label>
       ${all===false?(required?`<div class="lp-checklist lp-req-checks">${list.map(x=>`<label><input type="checkbox" ${ids.includes(x.id)?'checked':''} onchange="lpAudToggle('${dim}','${esc(x.id)}',this.checked)"> ${esc(x.name)}</label>`).join('')}</div>`:_lpAudCompactPicker(dim,ids,list)):''}</div>`;
-  return `<div class="lp-team-block">${required?'<div class="lp-team-h">Target Audience</div><div class="lp-team-sub">Who this program is for. A compliance requirement applies to this audience.</div>':''}
+  return `<div class="lp-team-block">${required?'<div class="lp-team-h">Target Audience</div><div class="lp-team-sub">Who this program is for.</div>':''}
     ${grp('l','Job Levels',d.audienceAllLevels,d.audienceLevelIds||[],lv,'All levels','Specific levels')}
     ${grp('d','Departments',d.audienceAllDepartments,d.audienceDepartmentIds||[],depts,'All departments','Specific departments')}${old}</div>`;
 }
@@ -8316,24 +8331,24 @@ function _lpReqViewHtml(p,r,can){
   return body+status+btns+note+(_lpReqHist&&r?_lpReqHistHtml(fid):'');
 }
 function _lpReqEditHtml(p,r){
-  const esc=Utils.esc, w=_lpReqEdit, appr=r&&r.status==='approved';
+  const esc=Utils.esc, w=_lpReqEdit, appr=r&&r.status==='approved', separate=!!w.fromCompliance, followsAudience=!separate&&_lpAudOn();
   const tag=k=>appr?(LP_REQ_MAJOR.includes(k)?' <span class="lt-tag tone-purple lp-req-tag">New rule version</span>':' <span class="lt-tag tone-neutral lp-req-tag">Minor update</span>'):'';
   const radio=(name,val,cur,label)=>`<label class="lp-req-opt"><input type="radio" name="${name}" value="${val}" ${cur===val?'checked':''} onchange="lpReqRefresh()"> ${label}</label>`;
   const depts=Sel.active(Store.DEPARTMENTS), lv=_lpReqLevels(), users=(Cache.data.profiles||[]).filter(u=>u.isActive!==false).sort((a,b)=>(a.firstName||'').localeCompare(b.firstName||''));
   const req=w.requiredType&&w.requiredType!=='none';
   const [mm,dd]=(w.deadlineMmdd||'').split('-');
-  let h=`${appr?`<div class="lp-req-info">This rule is approved (${_lpReqLabel(r)}). Changing <b>Required?</b>, <b>Who must complete</b> (the Target Audience), <b>How often</b> or the <b>Deadline</b> creates a new rule version. Owner, notes and “Counts as complete” are a minor update. You will see which one before it saves.</div>`:''}
+  let h=separate?`<p class="cmp-pm">${_lpComplianceClassLabel(p)}</p>`:`${appr?`<div class="lp-req-info">This rule is approved (${_lpReqLabel(r)}). Changing <b>Required?</b>, <b>Who must complete</b> (the Target Audience), <b>How often</b> or the <b>Deadline</b> creates a new rule version. Owner, notes and “Counts as complete” are a minor update. You will see which one before it saves.</div>`:''}
     <div class="lp-req-f"><div class="lp-req-l">Required? <span class="req">*</span>${tag('requiredType')}</div><div class="lp-req-opts">${LP_REQ_TYPES.map(([v,l])=>radio('lp-req-type',v,w.requiredType,l)).join('')}</div>
     <div class="lp-muted" style="font-size:11.5px">Mandatory = everyone in scope must complete it. Compliance = also needed for audits or regulations (e.g. GMP).</div></div>`;
-  if(req&&_lpAudOn()){ // v5.20a: no separate picker -- the target audience
+  if(req&&followsAudience){
     const g=_lpAudGov(w.fid);
     h+=`<div class="lp-req-f"><div class="lp-req-l">Who must complete${tag('scopeKind')}</div><div class="lp-req-aud">${g&&_lpAudSet(g)?`The program's target audience: <b>${esc(_lpAudText(g))}</b>`:'<span class="lp-field-err" style="display:inline">Set the Target Audience (levels and departments) first.</span>'}</div><div class="lp-muted" style="font-size:11.5px">To change it, edit Target Audience above.${appr?' On a published program that is a new rule version.':''}</div></div>`;
   }
   if(req){
-    if(!_lpAudOn()){ h+=`<div class="lp-req-f"><div class="lp-req-l">Who must complete${tag('scopeKind')}</div><div class="lp-req-opts">${LP_REQ_SCOPES.map(([v,l])=>radio('lp-req-scope',v,w.scopeKind,l)).join('')}</div>`;
-    if(!_lpAudOn()&&(w.scopeKind==='departments'||w.scopeKind==='departments_levels')) h+=`<div class="lp-req-sub">Departments</div><div class="lp-checklist lp-req-checks">${depts.map(d=>`<label><input type="checkbox" class="lp-req-dept" value="${esc(d.id)}" ${(w.departmentIds||[]).includes(d.id)?'checked':''}> ${esc(d.name)}</label>`).join('')}</div>`;
-    if(!_lpAudOn()&&(w.scopeKind==='levels'||w.scopeKind==='departments_levels')) h+=`<div class="lp-req-sub">Levels</div><div class="lp-checklist lp-req-checks">${lv.map(d=>`<label><input type="checkbox" class="lp-req-lvl" value="${esc(d.id)}" ${(w.levelIds||[]).includes(d.id)?'checked':''}> ${esc(d.name)}</label>`).join('')}</div>`;
-    if(!_lpAudOn()&&w.scopeKind==='departments_levels') h+='<div class="lp-muted" style="font-size:11.5px">Only people in one of these departments AND at one of these levels.</div>';
+    if(!followsAudience){ h+=`<div class="lp-req-f"><div class="lp-req-l">Who must complete <span class="req">*</span>${tag('scopeKind')}</div><div class="lp-req-opts">${LP_REQ_SCOPES.map(([v,l])=>radio('lp-req-scope',v,w.scopeKind,l)).join('')}</div>`;
+    if(w.scopeKind==='departments'||w.scopeKind==='departments_levels') h+=`<div class="lp-req-sub">Departments</div><div class="lp-checklist lp-req-checks">${depts.map(d=>`<label><input type="checkbox" class="lp-req-dept" value="${esc(d.id)}" ${(w.departmentIds||[]).includes(d.id)?'checked':''}> ${esc(d.name)}</label>`).join('')}</div>`;
+    if(w.scopeKind==='levels'||w.scopeKind==='departments_levels') h+=`<div class="lp-req-sub">Levels</div><div class="lp-checklist lp-req-checks">${lv.map(d=>`<label><input type="checkbox" class="lp-req-lvl" value="${esc(d.id)}" ${(w.levelIds||[]).includes(d.id)?'checked':''}> ${esc(d.name)}</label>`).join('')}</div>`;
+    if(w.scopeKind==='departments_levels') h+='<div class="lp-muted" style="font-size:11.5px">Only people in one of these departments AND at one of these levels.</div>';
     h+='</div>'; }
     h+=`<div class="lp-req-grid"><div class="lp-req-f"><div class="lp-req-l">How often${tag('recurrenceMonths')}</div><select id="lp-req-often" class="form-control" onchange="lpReqRefresh()">${LP_REQ_OFTEN.map(([v,l])=>`<option value="${v}" ${String(w.recurrenceMonths||'')===v?'selected':''}>${l}</option>`).join('')}${w.recurrenceMonths&&!LP_REQ_OFTEN.some(x=>x[0]===String(w.recurrenceMonths))?`<option value="${w.recurrenceMonths}" selected>Every ${w.recurrenceMonths} months</option>`:''}</select></div>
       <div class="lp-req-f"><div class="lp-req-l">Deadline${tag('deadlineKind')}</div><div class="lp-req-opts">${radio('lp-req-dk','fixed_date',w.deadlineKind,w.recurrenceMonths?'A fixed date each cycle':'A fixed date')}${radio('lp-req-dk','days_after_hire',w.deadlineKind,'Days after hire')}</div>
@@ -8344,16 +8359,16 @@ function _lpReqEditHtml(p,r){
     <div class="lp-req-f"><div class="lp-req-l">Counts as complete${tag('completionDefinition')}</div><textarea id="lp-req-def" class="form-control" rows="2" maxlength="500" placeholder="e.g. Passed the Dermorepubliq University post-test (80%+) on the current version">${esc(w.completionDefinition||'')}</textarea></div></div>
     <div class="lp-req-f"><div class="lp-req-l">Notes${tag('notes')}</div><textarea id="lp-req-notes" class="form-control" rows="2" maxlength="500">${esc(w.notes||'')}</textarea></div>
     <div id="lp-req-err" class="lp-field-err" role="alert" style="display:none"></div>
-    <div class="lp-req-acts"><button type="button" class="btn btn-secondary btn-sm" onclick="lpReqCancel()">Cancel</button><button type="button" class="btn btn-primary btn-sm" onclick="lpReqSave()">Save requirement</button></div>`;
+    ${separate?'':'<div class="lp-req-acts"><button type="button" class="btn btn-secondary btn-sm" onclick="lpReqCancel()">Cancel</button><button type="button" class="btn btn-primary btn-sm" onclick="lpReqSave()">Save requirement</button></div>'}`;
   return h;
 }
 function _lpReqSection(p){
-  if(!_lpReqOn()||!p||p.id==='__draft__'||!Cache.data[Store.LP_REQS]) return '';
+  if(_lpComplianceSetupOn()||!_lpReqOn()||!p||p.id==='__draft__'||!Cache.data[Store.LP_REQS]) return '';
   const fid=_lpFamilyId(p), r=_lpReqFor(fid), can=_lpReqCanEdit(p), editing=!!(_lpReqEdit&&_lpReqEdit.fid===fid&&can);
   if(editing) _lpAccOpen.comp=true;
   return _lpAcc('comp',`Compliance Requirement <span class="lp-req-chips">${_lpReqChip(r)}</span>`,'shield',editing?_lpReqEditHtml(p,r):_lpReqViewHtml(p,r,can),'lp-req-card');
 }
-function _lpReqProgram(){ return LearningProgramDB.byId(_lpDetailId)||null; }
+function _lpReqProgram(){ return _lpReqEdit?.fromCompliance?_cmpEligibleProgram(_lpReqEdit.fid):LearningProgramDB.byId(_lpDetailId)||null; }
 function lpReqStartEdit(){
   const p=_lpReqProgram(); if(!p||!_lpReqCanEdit(p)) return;
   const fid=_lpFamilyId(p), r=_lpReqFor(fid);
@@ -8377,14 +8392,23 @@ function _lpReqRead(){
 }
 function lpReqRefresh(noRead){
   if(!noRead) _lpReqRead();
+  if(_lpReqEdit?.fromCompliance){
+    const body=document.getElementById('cmp-rule-body'), p=_lpReqProgram();
+    if(body&&p) body.innerHTML=_lpReqEditHtml(p,_lpReqFor(_lpReqEdit.fid));
+    return;
+  }
   const el=document.getElementById('lp-req-card'), p=_lpReqProgram(); if(!el||!p){ renderLearningPrograms(); return; }
   const tmp=document.createElement('div'); tmp.innerHTML=_lpReqSection(p); const nx=tmp.firstElementChild; if(nx){ if(_lpAccOpen.comp) nx.open=true; el.replaceWith(nx); }
 }
-function lpReqCancel(){ _lpReqEdit=null; lpReqRefresh(true); }
+function lpReqCancel(){
+  const family=_lpReqEdit?.fromCompliance?_lpReqEdit.fid:null;
+  _lpReqEdit=null;
+  if(family) cmpNewCycle(family); else lpReqRefresh(true);
+}
 function _lpReqError(w){
   if(!w.requiredType) return 'Choose whether this program is required.';
   if(w.requiredType==='none') return '';
-  if(_lpAudOn()){ const g=_lpAudGov(w.fid); if(!g||!_lpAudSet(g)) return 'Set the program\'s Target Audience (levels and departments) first. The requirement applies to that audience.'; }
+  if(!w.fromCompliance&&_lpAudOn()){ const g=_lpAudGov(w.fid); if(!g||!_lpAudSet(g)) return 'Set the program\'s Target Audience (levels and departments) first. The requirement applies to that audience.'; }
   else if(!w.scopeKind) return 'Choose who must complete it.';
   if((w.scopeKind==='departments'||w.scopeKind==='departments_levels')&&!w.departmentIds.length) return 'Select at least one department.';
   if((w.scopeKind==='levels'||w.scopeKind==='departments_levels')&&!w.levelIds.length) return 'Select at least one level.';
@@ -8396,13 +8420,16 @@ function _lpReqError(w){
 }
 async function lpReqSave(){
   _lpReqRead(); const w=_lpReqEdit, p=_lpReqProgram(); if(!w||!p) return;
-  if(_lpAudOn()){ w.scopeSource='audience'; const g=_lpAudGov(w.fid); if(g&&_lpAudSet(g)) Object.assign(w,_lpAudScope(g)); } // v5.20a
+  if(w.fromCompliance){
+    if(!_cmpCanManage()) return;
+    w.scopeSource='own'; w.requiredType=_cmpRequiredType(p);
+  }else if(_lpAudOn()){ w.scopeSource='audience'; const g=_lpAudGov(w.fid); if(g&&_lpAudSet(g)) Object.assign(w,_lpAudScope(g)); }
   const n=_lpReqNorm(w), err=_lpReqError({...n,fid:w.fid}), box=document.getElementById('lp-req-err');
   if(err){ if(box){ box.textContent=err; box.style.display=''; } return; }
   const before=_lpReqFor(w.fid), kind=_lpReqKind(before,n);
-  if(before&&before.status==='approved'&&kind==='none'){ _lpReqEdit=null; lpReqRefresh(true); toast('No changes to save.','info'); return; }
+  if(before&&before.status==='approved'&&kind==='none'){ lpReqCancel(); toast('No changes to save.','info'); return; }
   const go=async()=>{
-    const patch={programFamilyId:w.fid,requiredType:n.requiredType,...(_lpAudOn()?{scopeSource:'audience'}:{}),scopeKind:n.scopeKind,departmentIds:n.departmentIds,levelIds:n.levelIds,recurrenceMonths:n.recurrenceMonths,deadlineKind:n.deadlineKind,deadlineMmdd:n.deadlineMmdd,deadlineDays:n.deadlineDays,ownerId:n.ownerId,notes:n.notes,completionDefinition:n.completionDefinition};
+    const patch={programFamilyId:w.fid,requiredType:n.requiredType,...(w.fromCompliance?{scopeSource:'own'}:_lpAudOn()?{scopeSource:'audience'}:{}),scopeKind:n.scopeKind,departmentIds:n.departmentIds,levelIds:n.levelIds,recurrenceMonths:n.recurrenceMonths,deadlineKind:n.deadlineKind,deadlineMmdd:n.deadlineMmdd,deadlineDays:n.deadlineDays,ownerId:n.ownerId,notes:n.notes,completionDefinition:n.completionDefinition};
     const q=before?sb.from(Store.LP_REQS).update(patchToSnake(Store.LP_REQS,patch)).eq('id',before.id):sb.from(Store.LP_REQS).insert(patchToSnake(Store.LP_REQS,patch));
     const {data,error}=await q.select().single();
     if(error){ _surfaceDbError(error,'Save compliance requirement'); return; }
@@ -8410,7 +8437,8 @@ async function lpReqSave(){
     await _lpReqReloadEvents(w.fid);
     const t=(LP_REQ_TYPES.find(x=>x[0]===row.requiredType)||[])[1];
     await AuditLog.record('update','Learning Program',p.id,`Compliance requirement ${before?'updated':'set'}: ${t}${row.requiredType!=='none'?` (${_lpReqLabel(row)}${kind==='major'?', new rule version':kind==='minor'?', minor update':''})`:''}`);
-    _lpReqEdit=null; renderLearningPrograms();
+    _lpReqEdit=null;
+    if(w.fromCompliance) cmpNewCycle(w.fid); else renderLearningPrograms();
     toast(kind==='major'?`Saved as new rule version ${_lpReqLabel(row)}.`:kind==='minor'?`Saved as minor update ${_lpReqLabel(row)}.`:'Compliance requirement saved.','success');
   };
   if(kind==='none') return go();
@@ -8483,7 +8511,7 @@ function _cmpTag(x){ return `<span class="lt-tag tone-${x[1]}">${Utils.esc(x[0])
 function _cmpBar(pct,c,tone){ const col={ok:'#16a34a',info:'#2563eb',warn:'#d97706',bad:'#dc2626',neutral:'#94a3b8'}[tone]||'#2563eb';
   return `<div class="cmp-prog"><div class="cmp-bar"><i style="width:${Math.max(0,Math.min(100,pct||0))}%;background:${col}"></i><b style="left:${Number(c.targetPct||95)}%"></b></div><span class="cmp-pct">${pct===null?'—':Math.round(pct)+'%'}</span></div>`; }
 function _cmpDays(d){ const n=Math.round((Date.parse(d+'T00:00:00Z')-Date.parse(_todayStr()+'T00:00:00Z'))/864e5); return n; }
-function _cmpWho(c){ const r=_cmpRule(c); if(!r) return '—'; if(r.scopeKind==='all') return 'Everyone';
+function _cmpWho(c){ const r=c?.ruleSnapshot?rowToCamel(Store.LP_REQS,c.ruleSnapshot):_cmpRule(c); if(!r) return '—'; if(r.scopeKind==='all') return 'Everyone';
   const d=(r.departmentIds||[]).map(_cmpDept), l=(r.levelIds||[]).map(_lpReqLevelName); const short=a=>a.length>3?a.slice(0,3).join(', ')+` +${a.length-3}`:a.join(', ');
   return [d.length?short(d):'',l.length?short(l):''].filter(Boolean).join(' · ')||'—'; }
 function _cmpSessions(c){
@@ -8665,7 +8693,7 @@ function _cmpDrawer(title,sub,body,foot){
   d.innerHTML=`<div class="cmp-dr" role="dialog" aria-label="${Utils.esc(title)}"><div class="cmp-dr-h"><div><div class="cmp-dr-t">${Utils.esc(title)}</div>${sub?`<div class="cmp-pm">${sub}</div>`:''}</div><button type="button" class="cmp-ib" aria-label="Close" onclick="cmpDrawerClose()">✕</button></div><div class="cmp-dr-b">${body}<div id="cmp-dr-err" class="lp-field-err" role="alert" style="display:none"></div></div><div class="cmp-dr-f">${foot}</div></div>`;
   document.body.appendChild(d);
 }
-function cmpDrawerClose(){ document.getElementById('cmp-drawer')?.remove(); }
+function cmpDrawerClose(){ document.getElementById('cmp-drawer')?.remove(); if(_lpReqEdit?.fromCompliance) _lpReqEdit=null; }
 function _cmpErr(m){ const e=document.getElementById('cmp-dr-err'); if(e){ e.textContent=m; e.style.display=''; } else toast(m,'error'); }
 async function _cmpReload(cid){
   const tabs=['compliance_cycles','compliance_lines','compliance_updates','compliance_snapshots','compliance_adjustments','compliance_events'];
@@ -8674,15 +8702,45 @@ async function _cmpReload(cid){
 }
 function _cmpDbErr(error,what){ const m=(error&&error.message)||''; if(/raise|Give a reason|cannot|locked|only|before|more than|same|already|needs/i.test(m)&&error.code!=='42501') _cmpErr(m.replace(/^.*?: /,'')); else _surfaceDbError(error,what); }
 
-function cmpNewCycle(){
+function _cmpEligibleProgram(family){
+  const today=_todayStr();
+  const versions=LearningProgramDB.all().filter(p=>_lpFamilyId(p)===family&&p.status==='active'&&(!p.effectiveTo||p.effectiveTo>=today));
+  const current=versions.filter(p=>!p.effectiveFrom||p.effectiveFrom<=today).sort((a,b)=>(b.effectiveFrom||'').localeCompare(a.effectiveFrom||'')||a.id.localeCompare(b.id));
+  const chosen=current[0]||versions.sort((a,b)=>(a.effectiveFrom||'').localeCompare(b.effectiveFrom||'')||a.id.localeCompare(b.id))[0];
+  return chosen&&['enterprise','regulatory'].includes(chosen.complianceClassification)?chosen:null;
+}
+function _cmpRequiredType(p){ return p.complianceClassification==='regulatory'?'compliance':'mandatory'; }
+function _cmpConfiguredRule(p){
+  if(!p) return null;
+  const rule=_lpReqFor(_lpFamilyId(p));
+  return rule?.status==='approved'&&rule.scopeSource==='own'&&rule.requiredType===_cmpRequiredType(p)?rule:null;
+}
+function cmpConfigureRequirement(family){
+  const p=_cmpEligibleProgram(family);
+  if(!_cmpCanManage()||!p) return;
+  const r=_lpReqFor(family);
+  _cmpDrawer('Compliance setup',Utils.esc(p.title),'<div id="cmp-rule-body"></div>',
+    '<button type="button" class="btn btn-secondary" onclick="lpReqCancel()">Back to cycle setup</button><button type="button" class="btn btn-primary" onclick="lpReqSave()">Save compliance setup</button>');
+  _lpReqEdit={...(r||{deadlineKind:'fixed_date',ownerId:Auth.user?.id||null}),fid:family,fromCompliance:true,
+    requiredType:_cmpRequiredType(p),scopeSource:'own',scopeKind:r?.scopeKind||'',
+    departmentIds:[...(r?.departmentIds||[])],levelIds:[...(r?.levelIds||[])]};
+  lpReqRefresh(true);
+}
+function cmpNewCycle(selected=''){
   if(!_cmpCanManage()) return;
-  const rules=(Cache.data[Store.LP_REQS]||[]).filter(r=>r.status==='approved'&&r.requiredType!=='none');
-  const opts=rules.map(r=>{ const p=_cmpProgram({programFamilyId:r.programFamilyId}); return {r,p}; }).filter(x=>x.p).sort((a,b)=>a.p.title.localeCompare(b.p.title));
-  if(!opts.length){ confirm$('No compliance programs yet','Set a program\'s <b>Compliance Requirement</b> to Mandatory or Compliance and activate the program first. Its rule is then approved and can have cycles.','OK',()=>{},true); return; }
-  _cmpDrawer('Open a cycle','Plan a cycle for a program with an approved compliance rule.',`
-    <div class="cmp-f"><label class="cmp-l" for="cmp-n-prog">Program</label><select id="cmp-n-prog" class="form-control" onchange="cmpNewFill()"><option value="">— Select program —</option>${opts.map(x=>`<option value="${Utils.esc(x.r.id)}">${Utils.esc(x.p.title)} (${Utils.esc(x.p.code)} · ${x.r.requiredType==='compliance'?'Compliance':'Mandatory'} · ${_lpReqLabel(x.r)})</option>`).join('')}</select></div>
-    <div id="cmp-n-rest"></div>`,
-    `<button type="button" class="btn btn-secondary" onclick="cmpDrawerClose()">Cancel</button><button type="button" class="btn btn-primary" onclick="cmpNewSave()">Create planned cycle</button>`);
+  const families=[...new Set(LearningProgramDB.all().map(_lpFamilyId))];
+  const eligible=families.map(_cmpEligibleProgram).filter(Boolean).sort((a,b)=>a.title.localeCompare(b.title));
+  if(!eligible.length){
+    confirm$('No eligible programs','Publish a program classified as Enterprise Compliance or Regulatory Compliance first.','OK',()=>{},true);
+    return;
+  }
+  _cmpDrawer('Plan a cycle','Choose a published compliance program.',`
+    <div class="cmp-f"><label class="cmp-l" for="cmp-n-prog">Program</label><select id="cmp-n-prog" class="form-control" onchange="cmpNewFill()"><option value="">— Select program —</option>${eligible.map(p=>{
+      const family=_lpFamilyId(p);
+      return `<option value="${Utils.esc(family)}"${family===selected?' selected':''}>${Utils.esc(p.title)} · ${_lpComplianceClassLabel(p)}</option>`;
+    }).join('')}</select></div><div id="cmp-n-rest"></div>`,
+    '<button type="button" class="btn btn-secondary" onclick="cmpDrawerClose()">Cancel</button><button type="button" class="btn btn-primary" id="cmp-n-save" onclick="cmpNewSave()" disabled>Create planned cycle</button>');
+  cmpNewFill();
 }
 function _cmpDefaults(r){
   const today=_todayStr(), y=Number(today.slice(0,4)); let deadline, start, end;
@@ -8692,19 +8750,28 @@ function _cmpDefaults(r){
   return {start,end,deadline};
 }
 function cmpNewFill(){
-  const id=document.getElementById('cmp-n-prog').value, el=document.getElementById('cmp-n-rest'); if(!id){ el.innerHTML=''; return; }
-  const r=(Cache.data[Store.LP_REQS]||[]).find(x=>x.id===id), p=_cmpProgram({programFamilyId:r.programFamilyId}), d=_cmpDefaults(r);
+  const family=document.getElementById('cmp-n-prog')?.value, el=document.getElementById('cmp-n-rest'), save=document.getElementById('cmp-n-save');
+  const p=family?_cmpEligibleProgram(family):null, r=_cmpConfiguredRule(p);
+  if(save) save.disabled=!r;
+  if(!el) return;
+  if(!p){ el.innerHTML=''; return; }
+  if(!r){ el.innerHTML='<div class="cmp-note">Compliance setup is required before planning a cycle.</div><button type="button" class="btn btn-secondary btn-sm" onclick="cmpConfigureRequirement(document.getElementById(\'cmp-n-prog\').value)">Set up compliance</button>'; return; }
+  const d=_cmpDefaults(r);
   const short=(p.title.match(/\(([^)]+)\)/)||[])[1]||p.title.split(/\s+/).slice(0,3).join(' ');
   el.innerHTML=`<div class="cmp-f"><label class="cmp-l" for="cmp-n-name">Cycle name</label><input id="cmp-n-name" class="form-control" maxlength="80" value="${Utils.esc(short+' '+d.deadline.slice(0,4))}"></div>
     <div class="cmp-f"><label class="cmp-l" for="cmp-n-rep">Report by</label><select id="cmp-n-rep" class="form-control"><option value="department">Department</option><option value="cluster">Cluster (per chief)</option><option value="supervisor">Immediate supervisor</option></select><div class="cmp-pm">How this cycle's numbers are entered and shown. Locked once the cycle opens.</div></div>
     <div class="cmp-f2"><div class="cmp-f"><label class="cmp-l" for="cmp-n-start">Cycle starts</label><input id="cmp-n-start" type="date" class="form-control cal-date" value="${d.start}"></div><div class="cmp-f"><label class="cmp-l" for="cmp-n-end">Cycle ends</label><input id="cmp-n-end" type="date" class="form-control cal-date" value="${d.end}"></div></div>
     <div class="cmp-f2"><div class="cmp-f"><label class="cmp-l" for="cmp-n-dl">Deadline</label><input id="cmp-n-dl" type="date" class="form-control cal-date" value="${d.deadline}"></div><div class="cmp-f"><label class="cmp-l" for="cmp-n-tgt">Target %</label><input id="cmp-n-tgt" type="number" min="1" max="100" class="form-control" value="95"></div></div>
-    <div class="cmp-note">Dates come from the rule (${Utils.esc(_lpReqOften(r))}, ${Utils.esc(_lpReqDeadline(r))}). When reporting by department, departments are filled in from "Who must complete" (${Utils.esc(_cmpWho({requirementId:r.id}))}); for clusters or supervisors you add the names or import a CSV. You enter headcounts next, then open the cycle.</div>`;
+    <button type="button" class="btn btn-ghost btn-sm" onclick="cmpConfigureRequirement(document.getElementById('cmp-n-prog').value)">Edit compliance setup</button>
+    <div class="cmp-note">Suggested dates come from compliance setup (${Utils.esc(_lpReqOften(r))}, ${Utils.esc(_lpReqDeadline(r))}). When reporting by department, departments are filled in from "Who must complete" (${Utils.esc(_cmpWho({requirementId:r.id}))}); for clusters or supervisors you add the names or import a CSV. You enter headcounts next, then open the cycle.</div>`;
   if(typeof _dateFmtSync==='function') try{ _dateFmtSync(); }catch(e){}
 }
 async function cmpNewSave(){
-  const id=document.getElementById('cmp-n-prog')?.value; if(!id) return _cmpErr('Choose a program.');
-  const r=(Cache.data[Store.LP_REQS]||[]).find(x=>x.id===id), p=_cmpProgram({programFamilyId:r.programFamilyId});
+  if(!_cmpCanManage()) return;
+  const family=document.getElementById('cmp-n-prog')?.value, p=family?_cmpEligibleProgram(family):null;
+  if(!p) return _cmpErr('Choose a published compliance program.');
+  const r=_cmpConfiguredRule(p); if(!r) return _cmpErr('Save compliance setup before planning a cycle.');
+  const id=r.id;
   const v=k=>document.getElementById(k)?.value||'', rep=v('cmp-n-rep')||'department', name=v('cmp-n-name').trim(), start=v('cmp-n-start'), end=v('cmp-n-end'), dl=v('cmp-n-dl'), tgt=Number(v('cmp-n-tgt'));
   if(!name) return _cmpErr('Give the cycle a name.'); if(!start||!end||!dl) return _cmpErr('Fill in the cycle dates and deadline.');
   if(end<start) return _cmpErr('The cycle cannot end before it starts.'); if(dl<start) return _cmpErr('The deadline cannot be before the cycle starts.');
@@ -10186,6 +10253,7 @@ function _lpDetailHtml(p){
       <div class="lp-pi-field lp-pi-span-12"><div class="lp-pi-label">Program Folder ${help('Link to the shared folder with the program source files, facilitator materials and references.')}</div><div class="lp-pi-resource-wrap"><input id="lp-resource-url" class="form-control" aria-label="Program folder link" type="url" inputmode="url" value="${esc(p.resourceUrl||'')}" placeholder="https://…"${dis(edDetails)}>${_lpSafeResourceUrl(p.resourceUrl)?`<a class="lp-pi-resource-open" href="${esc(_lpSafeResourceUrl(p.resourceUrl))}" target="_blank" rel="noopener noreferrer" title="Open program folder">↗</a>`:''}</div><div class="lp-pi-helper">Link to the shared folder with the program's source files, facilitator materials and references.</div></div>
 
 
+      ${_lpComplianceSetupOn()?`<div class="lp-pi-field lp-pi-span-6">${_lpComplianceField(p,true,edDetails)}</div>`:''}
       <div class="lp-pi-field lp-pi-span-12"><label for="lp-desc">Program Description</label><textarea id="lp-desc" class="form-control lp-pi-desc" rows="4"${dis(edDetails)} placeholder="What the program is for, who it's for, and the outcomes it targets.">${esc(p.description||'')}</textarea></div>
       ${_lpDraftError?`<div class="lp-form-error lp-pi-span-12" role="alert">${esc(_lpDraftError)}</div>`:''}
     </div>`:`<div class="lp-pi-grid lp-pi-compact">
@@ -10195,6 +10263,7 @@ function _lpDetailHtml(p){
       <div class="lp-pi-span-4">${readField('Delivery Type',p.deliveryType?esc(_lpProgramTypeLabel(p.deliveryType)):'<span class="lp-muted">Not selected</span>')}</div>
       <div class="lp-pi-span-4">${selfLedType?'':readField('Default Trainer Checklist',esc(checklistName))}</div>
       <div class="lp-pi-span-12">${readField('Program Folder',_lpSafeResourceUrl(p.resourceUrl)?`<a class="lp-resource-link" href="${esc(_lpSafeResourceUrl(p.resourceUrl))}" target="_blank" rel="noopener noreferrer">Open program folder ↗</a>`:'<span class="lp-muted">No folder linked</span>','Shared folder with the program source files, facilitator materials and references.')}</div>
+      ${_lpComplianceSetupOn()?`<div class="lp-pi-span-4">${readField('Compliance Classification',_lpComplianceClassLabel(p))}</div>`:''}
       <div class="lp-pi-span-12">${readField('Program Description',p.description?esc(p.description).replace(/\n/g,'<br>'):'<span class="lp-muted">No description yet.</span>')}</div>
     </div>`}
   </div></div>`;
@@ -10495,7 +10564,9 @@ function _lpActivationIssues(p){ // v5.19s (2026-11-16, per Sandra): all activat
   if(!contributors.length) A('contrib','Add at least one current Contributor before publishing.');
   if(!contributors.some(c=>c.primary)) A('contrib','Mark a Main contributor before publishing.');
   if(_lpAudOn()&&!_lpAudSet(p)&&!p.supersedesProgramId&&(p.createdAt||'').slice(0,10)>=LP_REQ_REQUIRED_FROM) A('aud','Set the Target Audience (levels and departments) before publishing.'); // v5.20a / v5.20b own area
-  if(_lpReqNeeded(p)) A('comp','Answer "Required?" in the Compliance Requirement section before publishing.'); // v5.19w
+  if(_lpComplianceSetupOn()){
+    if(!Object.hasOwn(LP_COMPLIANCE_CLASSES,p.complianceClassification)) A('info','Select a Compliance Classification in Training Details.');
+  }else if(_lpReqNeeded(p)) A('comp','Answer "Required?" in the Compliance Requirement section before publishing.');
   if(!_lpAgendaMinutes(p.agenda)) A('curr',_lpProgramTypeValue(p.deliveryType)==='SLT'&&p.deliveryType?'Add at least one module with an estimated time before publishing.':'Add a valid agenda before publishing.');
   const deliveryError=_lpDeliveryPlanError(p); if(deliveryError) A('curr',deliveryError);
   const requirementIssue=_lpTrainingRequirementIssue(p); if(requirementIssue) A('curr',requirementIssue);
@@ -10537,7 +10608,7 @@ function _lpReadiness(p){
     const mine=issues.filter(x=>x.area===k);
     let state=mine.length?'missing':'done';
     if(k==='delivery'&&slt) state='na';
-    else if(k==='comp'&&!_lpReqOn()) state='na';
+    else if(k==='comp'&&(_lpComplianceSetupOn()||!_lpReqOn())) state='na';
     else if(k==='comp'&&!mine.length&&!_lpReqFor(_lpFamilyId(p))) state='optional'; // v5.19w: older programs are grandfathered
     else if(k==='evals'&&!anyEval&&!mine.length) state='optional';
     return {k,label,tab,state,msgs:mine.map(x=>x.msg)};
@@ -10549,7 +10620,7 @@ function _lpReadinessHtml(p){
   const r=_lpReadiness(p), by=k=>r.find(x=>x.k===k), esc=Utils.esc;
   const grp=(label,keys,tab)=>{ const xs=keys.map(by).filter(x=>x&&x.state!=='na'); const miss=xs.filter(x=>x.state==='missing'); const opt=xs.length&&xs.every(x=>x.state==='optional');
     return {label,tab,state:miss.length?'missing':opt?'optional':'done',msgs:miss.flatMap(x=>x.msgs)}; };
-  const g=[grp('Program Information',['info','folder','delivery','aud'],'overview'),grp('Ownership & Team',['own','contrib'],'overview'),grp(p.deliveryType&&_lpProgramTypeValue(p.deliveryType)==='SLT'?'Modules':'Curriculum & Agenda',['curr'],'curriculum'),grp('Evaluations',['evals'],'evals'),...(_lpReqOn()?[grp('Compliance',['comp'],'overview')]:[])];
+  const g=[grp('Program Information',['info','folder','delivery','aud'],'overview'),grp('Ownership & Team',['own','contrib'],'overview'),grp(p.deliveryType&&_lpProgramTypeValue(p.deliveryType)==='SLT'?'Modules':'Curriculum & Agenda',['curr'],'curriculum'),grp('Evaluations',['evals'],'evals'),...(_lpReqOn()&&!_lpComplianceSetupOn()?[grp('Compliance',['comp'],'overview')]:[])];
   const req=g.filter(x=>x.state!=='optional'), done=req.filter(x=>x.state==='done').length, ready=done===req.length;
   const sub={done:'Completed',missing:'Needs attention',optional:'Optional'};
   const ic=st=>st==='done'?'<span class="lp-rd-ic is-done"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>':st==='pending'?'<span class="lp-rd-ic is-pending"></span>':st==='ready'?'<span class="lp-rd-ic is-ready"></span>':`<span class="lp-rd-ic is-${st}"></span>`;
@@ -10618,7 +10689,7 @@ function lpReviewReturn(id){
 const LP_WIZ=[['details','Training Details','Basic information and audience',['info','folder','delivery','aud'],'overview'],
   ['team','Contributors & Facilitators','Implementing team and contributors',['contrib'],'overview'],
   ['curr','Training Design','Agenda, evaluations and learning resources',['curr','evals'],'curriculum'],
-  ['comp','Learning Requirements','Required training rule',['comp'],'overview'],
+  ...(_lpComplianceSetupOn()?[]:[['comp','Learning Requirements','Required training rule',['comp'],'overview']]),
   ['review','Review & Publish','Check, then submit or publish',[],'overview']];
 const LP_DETAILS_GUIDE=[
   ['title','Training Title','Enter the official training name, such as Coaching Fundamentals.'],
@@ -10651,7 +10722,7 @@ function _lpWizStatus(p){
   return out;
 }
 function _lpWizStep(p){
-  if(_lpWiz.id!==p.id){ const st=_lpWizStatus(p); _lpWiz={id:p.id,step:p.reviewStatus==='pending'?'review':((LP_WIZ.find(([k])=>k!=='review'&&st[k].state==='missing')||['review'])[0])}; }
+  if(_lpWiz.id!==p.id||!LP_WIZ.some(([step])=>step===_lpWiz.step)){ const st=_lpWizStatus(p); _lpWiz={id:p.id,step:p.reviewStatus==='pending'?'review':((LP_WIZ.find(([k])=>k!=='review'&&st[k].state==='missing')||['review'])[0])}; }
   return _lpWiz.step;
 }
 function lpWizToggleHelp(open){
@@ -10699,7 +10770,7 @@ async function lpWizGo(step,how){
 function _lpWizProgress(step,st){
   const esc=Utils.esc;
   const chk='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-  return `<nav class="lp-wz-steps" aria-label="Training setup steps"><ol>${LP_WIZ.map(([key,label],index)=>{
+  return `<nav class="lp-wz-steps" data-steps="${LP_WIZ.length}" aria-label="Training setup steps"><ol>${LP_WIZ.map(([key,label],index)=>{
     const active=key===step;
     const complete=st?.[key]?.state==='done';
     const content=`<span class="lp-wz-n${complete?' is-done':''}" aria-hidden="true">${complete?chk:index+1}</span><span class="lp-wz-l">${esc(label)}</span>`;
@@ -10726,7 +10797,7 @@ function _lpWizReviewHtml(p,summary){
   const acts=ed?'':(_lpActivateBtn(p)||'');
   const aud=_lpAudOn()?`<div class="lp-qd-row"><span>Target Audience</span><span>${esc(_lpAudText(p))}</span></div>`:'';
   const r=_lpReqOn()?_lpReqFor(_lpFamilyId(p)):null;
-  const comp=_lpReqOn()?`<div class="lp-qd-row"><span>Compliance</span><span>${_lpReqChip(r)}</span></div>`:'';
+  const comp=_lpComplianceSetupOn()?`<div class="lp-qd-row"><span>Compliance Classification</span><span>${_lpComplianceClassLabel(p)}</span></div>`:_lpReqOn()?`<div class="lp-qd-row"><span>Compliance</span><span>${_lpReqChip(r)}</span></div>`:'';
   return `<div class="lp-wz-rvgrid"><div class="card lp-card"><div class="lp-card-hd"><span class="lp-card-t">Readiness</span></div>${rows}</div>
     <div style="display:flex;flex-direction:column;gap:12px"><div class="card lp-card"><div class="lp-card-hd"><span class="lp-card-t">${pend?'Review decision':'Publishing'}</span></div><div style="font-size:13px;margin-bottom:10px">${how}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${acts}</div></div>
     ${_lpCoverageHtml(p)}
@@ -10771,6 +10842,7 @@ function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetail
       ${field('Delivery Type','lp-d-type',`<select id="lp-d-type" class="form-control"${isNew?' aria-required="true"':''} onchange="${typeChange}"${disabled(edFull)}><option value="">Select delivery type</option>${_lpTypes().map(t=>`<option value="${t}"${p.deliveryType&&_lpProgramTypeValue(p.deliveryType)===t?' selected':''}>${_lpProgramTypeLabel(t)}</option>`).join('')}</select>`,p.deliveryType?esc(_lpProgramTypeLabel(p.deliveryType)):'',{required:isNew,error:err('type')})}
       ${field('Category','lp-d-cat',`<select id="lp-d-cat" class="form-control"${isNew?' aria-required="true"':''} onchange="_lpCreateErrClear('cat')"${disabled(edDetails)}><option value="">Select category</option>${[...cats,...(currentCategory?[currentCategory]:[])].map(c=>`<option value="${esc(c.id)}"${c.id===p.categoryId?' selected':''}>${esc(c.name)}</option>`).join('')}</select>`,esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||''),{required:isNew,error:err('cat')})}
     </div>
+    ${_lpComplianceField(p,editing,edDetails)}
     ${field('Training Description','lp-desc',`<textarea id="lp-desc" class="form-control" rows="3" placeholder="Describe the purpose and expected outcomes."${disabled(edDetails)}>${esc(p.description||'')}</textarea>`,esc(p.description||''))}`);
   const legacyIds=d.audienceIds||[];
   const legacyAudience=editing?`<div class="lp-checklist">${Sel.active(Store.AUDIENCES).map(a=>`<label><input type="checkbox" ${legacyIds.includes(a.id)?'checked':''} onchange="lpTeamToggleAudience('${esc(a.id)}',this.checked)"> ${esc(a.name)}</label>`).join('')}</div>`:`<div class="lp-detail-value">${esc(legacyIds.map(id=>Sel.nameOf(Store.AUDIENCES,id)||'—').join(', ')||'Not set')}</div>`;
@@ -11438,6 +11510,7 @@ function _lpCapturePageFields(){
   if(!p || !document.getElementById('lp-d-title')) return;
   const el=id=>document.getElementById(id);
   const val=(id,fallback='')=>el(id)?.value??fallback;
+  if(_lpComplianceSetupOn()&&el('lp-d-compliance')&&!el('lp-d-compliance').disabled) p.complianceClassification=val('lp-d-compliance')||null;
   const deliveryType=val('lp-d-type',p.deliveryType||'');
   const selfLed=_lpProgramTypeValue(deliveryType)==='SLT';
   Object.assign(p,{title:val('lp-d-title',p.title||''),categoryId:val('lp-d-cat',p.categoryId||''),deliveryType:deliveryType?_lpProgramTypeValue(deliveryType):'',version:p.version,effectiveFrom:val('lp-d-from',p.effectiveFrom||''),effectiveTo:val('lp-d-to',p.effectiveTo||''),description:val('lp-desc',p.description||''),resourceUrl:val('lp-resource-url',p.resourceUrl||''),checklistTemplateId:selfLed?null:(el('lp-d-checklist')?(val('lp-d-checklist')||null):(p.checklistTemplateId||null)),allowedModalities:[]});
@@ -11488,7 +11561,7 @@ function _lpDetailsPatch(w,before,fail){
   if(ilt&&w.checklistTemplateId&&!ChecklistTemplateDB.byId(w.checklistTemplateId)){ fail('Select a valid Checklist Template.'); return null; }
   if(w.ownership==='non_ld'&&!w.ownerDepartmentId){ fail('Owning department is required for a Non-L&D program.'); return null; }
   const resErr=_lpResourceError(w); if(resErr){ fail(resErr); return null; }
-  const patch={categoryId:w.categoryId,description:w.description.trim(),resourceUrl,checklistTemplateId:ilt?(w.checklistTemplateId||null):null,..._lpTeamPatch(w,before),contributors:(w.contributors||[]).map(c=>({...c}))};
+  const patch={categoryId:w.categoryId,description:w.description.trim(),resourceUrl,checklistTemplateId:ilt?(w.checklistTemplateId||null):null,..._lpTeamPatch(w,before),..._lpComplianceClassPatch(w),contributors:(w.contributors||[]).map(c=>({...c}))};
   const changes=[], same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
   if(!same(patch.ownership,before.ownership||null)||!same(patch.ownerDepartmentId,before.ownerDepartmentId||null)) changes.push('ownership');
   if((patch.audienceIds&&!same([...patch.audienceIds].sort(),[...(before.audienceIds||[])].sort()))||('audienceAllLevels' in patch&&_lpAudKey(patch)!==_lpAudKey(before))) changes.push('target audience');
@@ -11498,6 +11571,7 @@ function _lpDetailsPatch(w,before,fail){
   if(patch.resourceUrl!==(before.resourceUrl||'')) changes.push(`program folder "${before.resourceUrl||'none'}" → "${patch.resourceUrl}"`);
   if(patch.description!==(before.description||'').trim()) changes.push('description');
   if(patch.categoryId!==before.categoryId) changes.push(`category ${Sel.nameOf(Store.CATEGORIES,before.categoryId)||'—'} → ${Sel.nameOf(Store.CATEGORIES,patch.categoryId)||'—'}`);
+  if(_lpComplianceSetupOn()&&patch.complianceClassification!==(before.complianceClassification||null)) changes.push('compliance classification');
   if((patch.checklistTemplateId||null)!==(before.checklistTemplateId||null)) changes.push(`default checklist ${ChecklistTemplateDB.byId(before.checklistTemplateId)?.title||'none'} → ${ChecklistTemplateDB.byId(patch.checklistTemplateId)?.title||'none'}`);
   return {patch,changes};
 }
@@ -11763,7 +11837,7 @@ async function lpSaveDraft(afterCreate){
   const contributors=(p.contributors||[]).map(c=>({...c}));
   const curC=contributors.filter(c=>_lpContribCurrent(c));
   [...new Set(curC.map(c=>c.role))].forEach(role=>{ const g=curC.filter(c=>c.role===role); if(!g.some(c=>c.primary)) g[0].primary=true; });
-  const patch={title,categoryId:p.categoryId||null,deliveryType:p.deliveryType||null,version:p.version.trim()||'v1',status:p.status,effectiveFrom:p.effectiveFrom,effectiveTo:p.effectiveTo||null,description:p.description.trim(),resourceUrl:resourceUrl||null,checklistTemplateId:_lpProgramTypeValue(p.deliveryType)==='ILT'?(p.checklistTemplateId||_lpDefaultChecklistId()||null):null,allowedModalities:[],contributors,agenda,deliveryParts:partCount,assessments:ec.l2.enabled?assessments:(p.assessments||[]),evaluationConfig:ec,l3Required:ec.l3.enabled,l3Notes:p.l3Notes||''};
+  const patch={title,categoryId:p.categoryId||null,..._lpComplianceClassPatch(p),deliveryType:p.deliveryType||null,version:p.version.trim()||'v1',status:p.status,effectiveFrom:p.effectiveFrom,effectiveTo:p.effectiveTo||null,description:p.description.trim(),resourceUrl:resourceUrl||null,checklistTemplateId:_lpProgramTypeValue(p.deliveryType)==='ILT'?(p.checklistTemplateId||_lpDefaultChecklistId()||null):null,allowedModalities:[],contributors,agenda,deliveryParts:partCount,assessments:ec.l2.enabled?assessments:(p.assessments||[]),evaluationConfig:ec,l3Required:ec.l3.enabled,l3Notes:p.l3Notes||''};
   if(!isNew){
     const components=_lpAgendaPlanningComponents(p,agenda);
     if(components&&JSON.stringify(components)!==JSON.stringify(LearningProgramDB.byId(p.id)?.components)) patch.components=components;
@@ -11817,6 +11891,7 @@ function _lpErrorTargetSelector(message){
   const m=String(message||'');
   if(m.startsWith('Program Title')) return '#lp-d-title';
   if(m.startsWith('Category')) return '#lp-d-cat';
+  if(m.startsWith('Select a Compliance Classification')) return '#lp-d-compliance';
   if(m.startsWith('Delivery Type')) return '#lp-d-type';
   if(m.startsWith('Effective From')) return '#lp-d-from';
   if(m.startsWith('Effective To')) return '#lp-d-to';
