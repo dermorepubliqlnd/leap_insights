@@ -1678,7 +1678,7 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
     /* v5.36: level badge plus, where it is required, the passing percentage. */
     .lp-level-cell{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
     .lp-level-pass{display:flex;align-items:center;gap:3px}
-    .lp-level-pass input{width:62px;padding:3px 6px;font-size:12px}
+    .lp-level-pass input{width:62px}
     .lp-level-pass span{font-size:11.5px;color:var(--text3)}
     .lp-alloc-seg.is-pre,.lp-alloc-dot.is-pre{background:#f5b041}
     .lp-alloc-seg.is-during,.lp-alloc-dot.is-during{background:#2563eb}
@@ -1722,7 +1722,18 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
     /* v5.28: the old objectives layout rules are gone with the layout they styled. */
     .lp-obj-chip{display:inline-block;margin-top:5px;padding:2px 7px;border-radius:4px;background:var(--pri-lt);color:var(--pri);font-size:10.5px;font-weight:700;letter-spacing:.02em}
     .lp-obj-chip--none{background:var(--bg);color:var(--text3);font-weight:600}
-    .lp-obj-sel{margin-top:5px;font-size:11.5px;padding:3px 6px;height:auto}
+    /* v5.38: every control in a design row reads at the same size -- the Level select, the
+       objectives picker, the completion select and the pass-mark input were at four sizes. */
+    .lp-design-activities .form-control,.lp-topic-tbl .form-control{font-size:12.5px;padding:4px 8px;height:30px;line-height:1.3}
+    .lp-design-activities select.form-control,.lp-topic-tbl select.form-control{padding-right:22px}
+    .lp-objwrap{position:relative}
+    .lp-objbtn{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;height:30px;padding:4px 8px;font-size:12.5px;font-family:var(--font);text-align:left;background:var(--white);color:var(--text);border:1.5px solid var(--border);border-radius:var(--r);cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    .lp-objbtn:hover{border-color:var(--pri)}
+    .lp-objbtn-car{color:var(--text3);flex-shrink:0;font-size:10px}
+    .lp-objmenu{min-width:280px;max-width:380px}
+    .lp-objmenu .lp-mopt{white-space:normal}
+    .lp-objmenu-sep{height:1px;background:var(--border-lt);margin:4px 0}
+    .lp-objmenu-empty{padding:6px 8px;font-size:11.5px;color:var(--text3)}
     .lp-cov-warn{margin:0 0 10px;font-size:12.5px;color:var(--amber);background:var(--amber-lt);border:1px solid #fde68a;border-radius:var(--r-sm);padding:8px 10px;line-height:1.55}
     .lp-cov-ok{margin:0 0 10px;font-size:12.5px;color:var(--green);background:var(--green-lt);border:1px solid #bbf7d0;border-radius:var(--r-sm);padding:8px 10px}
     .lp-cov-list{display:grid;gap:2px}
@@ -6625,9 +6636,9 @@ function _lpDesignOptions(options,selected,prompt='None'){
    no objective link yet, so they show a dash there - wiring to add later, not a reason to drop the
    column and take the selector away from the evaluation rows that already use it. */
 const LP_DESIGN_COLS={
-  pre:[['n','#','44px'],['title','Activity','22%'],['method','Method','16%'],['level','Level','128px'],['obj','Objectives','170px'],['due','Timing','120px'],['minutes','Duration','100px']],
-  during:[['n','#','44px'],['title','Activity','26%'],['method','Method','16%'],['level','Level','128px'],['obj','Objectives','170px'],['minutes','Duration','100px']],
-  post:[['n','#','44px'],['title','Activity','18%'],['method','Method','14%'],['level','Level','124px'],['obj','Objectives','146px'],['evaluator','Evaluator','150px'],['due','Timing','118px'],['minutes','Duration','100px']]
+  pre:[['n','#','44px'],['title','Activity','20%'],['method','Method','15%'],['level','Level','124px'],['obj','Objectives','168px'],['completion','Completion','132px'],['due','Timing','116px'],['minutes','Duration','96px']],
+  during:[['n','#','44px'],['title','Activity','24%'],['method','Method','15%'],['level','Level','124px'],['obj','Objectives','168px'],['completion','Completion','132px'],['minutes','Duration','96px']],
+  post:[['n','#','44px'],['title','Activity','16%'],['method','Method','13%'],['level','Level','120px'],['obj','Objectives','150px'],['completion','Completion','126px'],['evaluator','Evaluator','140px'],['due','Timing','112px'],['minutes','Duration','96px']]
 };
 function _lpDesignColumns(phase,editing,slt){
   const cols=LP_DESIGN_COLS[phase]||LP_DESIGN_COLS.during;
@@ -6808,6 +6819,11 @@ function _lpDesignWrite(p,src,i,patch){
     if(src==='l3') p.l3Required=list.length>0;
   }
 }
+/* v5.38 (2026-12-17, per Sandra): rows carry a seq so the table reads in the order someone built
+   it, not in the order the stores happen to be read. Before this, every plain activity sorted
+   above every evaluation row, so a new activity appeared mid-table rather than at the end, and a
+   row that gained a level jumped down the table as it moved store. Rows saved without a seq keep
+   their old relative order and sit above the newer ones, so nothing existing is rearranged. */
 function _lpDesignRows(p,phase){
   const rows=[], plan=_lpPhasePlan(p), ec=_lpEvalConfig(p);
   if(phase!=='during') (plan?.[phase]||[]).forEach((item,i)=>rows.push({src:'act',i,item}));
@@ -6815,7 +6831,17 @@ function _lpDesignRows(p,phase){
   (ec.l3.items||[]).forEach((item,i)=>{ if(_lpEvalPhase('l3',item)===phase) rows.push({src:'l3',i,item}); });
   (ec.l4.items||[]).forEach((item,i)=>{ if(_lpEvalPhase('l4',item)===phase) rows.push({src:'l4',i,item}); });
   if(phase==='post'&&ec.l1) rows.push({src:'l1',i:0,item:{}});
-  return rows;
+  return rows.map((r,idx)=>({r,idx})).sort((a,b)=>{
+    const sa=Number(a.r.item?.seq), sb=Number(b.r.item?.seq);
+    const ha=Number.isFinite(sa), hb=Number.isFinite(sb);
+    if(ha&&hb) return sa-sb||a.idx-b.idx;
+    if(ha!==hb) return ha?1:-1;          // rows saved before seq existed keep the top
+    return a.idx-b.idx;
+  }).map(x=>x.r);
+}
+function _lpDesignNextSeq(p,phase){
+  const rows=_lpDesignRows(p,phase);
+  return rows.reduce((m,r)=>Math.max(m,Number(r.item?.seq)||0),rows.length)+1;
 }
 function _lpDesignRowLevel(r){ return r.src==='act'?(r.item.evaluation||''):r.src; }
 function _lpDesignTitleField(src){ return src==='l2'?'name':'title'; }
@@ -6972,20 +6998,83 @@ function _lpEloLabel(p,id){
   const e=_lpEloOptions(p).find(x=>x.id===id);
   return e?`ELO ${e.no}`:'';
 }
+/* v5.38 (2026-12-17, per Sandra): an activity can link more than one objective, the picker is
+   open on every row (not only on rows that measure something), and the two blanket answers are
+   named rather than implied -- "All Learning Objectives" where the activity serves the whole
+   program, "Not applicable" where it deliberately serves none. Nothing selected stays blank,
+   which is what an undecided row looks like. Rows saved before this keep their single
+   objectiveId and read as a one-item list. */
+const LP_OBJ_ALL='__all', LP_OBJ_NA='__na';
+const LP_OBJ_BLANKET={[LP_OBJ_ALL]:'All Learning Objectives',[LP_OBJ_NA]:'Not applicable'};
+function _lpObjIds(it){
+  if(Array.isArray(it?.objectiveIds)) return it.objectiveIds.filter(Boolean);
+  return it?.objectiveId?[it.objectiveId]:[];
+}
+function _lpObjNextIds(cur,id,on){
+  if(!on) return cur.filter(x=>x!==id);
+  if(id===LP_OBJ_ALL||id===LP_OBJ_NA) return [id];      // a blanket answer replaces the rest
+  return cur.filter(x=>x!==LP_OBJ_ALL&&x!==LP_OBJ_NA).concat([id]);
+}
+function _lpObjLabels(p,ids){
+  const order=_lpEloOptions(p);
+  return ids.map(id=>LP_OBJ_BLANKET[id]||(order.find(e=>e.id===id)?`ELO ${order.find(e=>e.id===id).no}`:''))
+            .filter(Boolean);
+}
+function _lpObjChips(p,ids){
+  const order=_lpEloOptions(p);
+  const chips=ids.map(id=>{
+    const blanket=LP_OBJ_BLANKET[id];
+    const elo=order.find(e=>e.id===id);
+    if(!blanket&&!elo) return '';
+    return `<span class="lp-obj-chip${blanket?' lp-obj-chip--none':''}">${Utils.esc(blanket||('ELO '+elo.no))}</span>`;
+  }).filter(Boolean);
+  return chips.length?chips.join(' '):'<span class="lp-muted">&mdash;</span>';
+}
+// The picker: a checklist in a popover, so several objectives fit a narrow column.
+function _lpObjPicker(p,ids,handler,key){
+  const esc=Utils.esc, opts=_lpEloOptions(p);
+  const labels=_lpObjLabels(p,ids);
+  const summary=labels.length?esc(labels.join(', ')):'<span class="lp-muted">&mdash; Select &mdash;</span>';
+  const row=(id,text,title)=>`<label class="lp-mopt" title="${esc(title||text)}"><input type="checkbox" data-objid="${esc(id)}" ${ids.includes(id)?'checked':''} onchange="${handler.replace('{id}',`'${id}'`)}">${esc(text)}</label>`;
+  const body=[
+    row(LP_OBJ_ALL,'All Learning Objectives','This activity serves the whole program'),
+    row(LP_OBJ_NA,'Not applicable','This activity deliberately serves no stated objective'),
+    opts.length?'<div class="lp-objmenu-sep"></div>':'<div class="lp-objmenu-sep"></div><div class="lp-objmenu-empty">No enabling objectives yet. Add them under Learning Objectives.</div>',
+    ...opts.map(e=>row(e.id,`ELO ${e.no} · ${e.text.length>46?e.text.slice(0,46)+'…':e.text}`,e.text))
+  ].join('');
+  return `<div class="td-viewmenu-wrap lp-objwrap" onclick="event.stopPropagation()">
+    <button type="button" class="lp-objbtn" aria-haspopup="true" title="Objectives this activity is linked to" onclick="lpMethodMenu(this)">${summary}<span class="lp-objbtn-car">&#9662;</span></button>
+    <div class="td-viewmenu lp-mmenu lp-objmenu" id="lp-objmenu-${esc(key)}">${body}</div></div>`;
+}
 function _lpObjectiveCell(phase,r,i,editing){
-  const p=_lpCur(), esc=Utils.esc;
-  if(!_lpDesignRowLevel(r)) return '';                 // an ordinary activity measures nothing
-  const opts=_lpEloOptions(p), current=r.item.objectiveId||'';
-  if(!editing){
-    const label=_lpEloLabel(p,current);
-    return label?`<span class="lp-obj-chip" title="Measures this objective">${label}</span>`
-                :'<span class="lp-obj-chip lp-obj-chip--none" title="Measures no stated objective">Program-wide</span>';
+  const p=_lpCur(), ids=_lpObjIds(r.item);
+  if(!editing) return _lpObjChips(p,ids);
+  return _lpObjPicker(p,ids,`lpDesignRowObjective('${phase}','${r.src}',${r.i},{id},this.checked)`,`${phase}-${r.src}-${r.i}`);
+}
+function _lpObjRefresh(key,ids){
+  const menu=document.getElementById(`lp-objmenu-${key}`); if(!menu) return;
+  menu.querySelectorAll('input[data-objid]').forEach(cb=>{ cb.checked=ids.includes(cb.dataset.objid); });
+  const btn=menu.closest('.lp-objwrap')?.querySelector('.lp-objbtn');
+  if(btn){
+    const labels=_lpObjLabels(_lpCur(),ids);
+    btn.innerHTML=(labels.length?Utils.esc(labels.join(', ')):'<span class="lp-muted">&mdash; Select &mdash;</span>')+'<span class="lp-objbtn-car">&#9662;</span>';
   }
-  if(!opts.length) return '<span class="lp-obj-chip lp-obj-chip--none" title="Add objectives above to link this">No objectives yet</span>';
-  return `<select class="form-control lp-obj-sel" aria-label="Objective measured, row ${i+1}" title="Which objective this measures" onchange="lpDesignRowField('${phase}','${r.src}',${r.i},'objectiveId',this.value)">
-    <option value="">Program-wide</option>
-    ${opts.map(e=>`<option value="${esc(e.id)}"${e.id===current?' selected':''}>ELO ${e.no} &middot; ${esc(e.text.length>52?e.text.slice(0,52)+'…':e.text)}</option>`).join('')}
-  </select>`;
+}
+function lpDesignRowObjective(phase,src,i,id,on){
+  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
+  const r=_lpDesignRows(p,phase).find(x=>x.src===src&&x.i===i);
+  if(!r) return;
+  const next=_lpObjNextIds(_lpObjIds(r.item),id,on);
+  lpDesignRowField(phase,src,i,'objectiveIds',next);
+  _lpObjRefresh(`${phase}-${src}-${i}`,next);
+}
+/* Completion criteria (v5.38, per Sandra): how this activity is judged done. Separate from the
+   Kirkpatrick level, which says what the activity measures -- a Score row is still an L2 row. */
+const LP_COMPLETION={completion:'Completion',score:'Score',rating:'Rating'};
+function _lpCompletionCell(phase,r,i,editing){
+  const v=r.item.completionCriteria||'';
+  if(!editing) return LP_COMPLETION[v]?`<span class="lp-obj-chip lp-obj-chip--none">${LP_COMPLETION[v]}</span>`:'<span class="lp-muted">&mdash;</span>';
+  return `<select class="form-control lp-tin" aria-label="Completion criteria, row ${i+1}" title="How this activity is judged complete" onchange="lpDesignRowField('${phase}','${r.src}',${r.i},'completionCriteria',this.value)">${_lpDesignOptions(LP_COMPLETION,v,'None')}</select>`;
 }
 /* Coverage: does every objective have something that checks it? Advisory, never a publish blocker
    -- an objective with no evidence is usually a design flaw and occasionally a deliberate choice. */
@@ -6993,8 +7082,8 @@ function _lpObjectiveCoverage(p){
   const elos=_lpEloOptions(p);
   const evals=LP_DESIGN_PHASE_ORDER.flatMap(ph=>_lpDesignRows(p,ph)).filter(r=>_lpDesignRowLevel(r));
   return {
-    elos:elos.map(e=>({...e,evals:evals.filter(r=>r.item.objectiveId===e.id)})),
-    unlinked:evals.filter(r=>!r.item.objectiveId),
+    elos:elos.map(e=>({...e,evals:evals.filter(r=>_lpObjIds(r.item).includes(e.id)||_lpObjIds(r.item).includes(LP_OBJ_ALL))})),
+    unlinked:evals.filter(r=>!_lpObjIds(r.item).length),
     total:evals.length
   };
 }
@@ -7178,6 +7267,7 @@ function _lpDesignRowHtml(p,phase,r,i,editing,slt){
       case 'n': return `<td class="lp-tnum">${i+1}</td>`;
       case 'title': return `<td>${editing&&!fixed?`<input id="lp-design-${phase}-${r.src}-${r.i}" class="form-control" aria-label="Activity name, row ${i+1}" value="${esc(title)}" placeholder="${r.src==='l4'?'What the training should move':'Enter an activity name'}" maxlength="200" oninput="lpDesignRowField('${phase}','${r.src}',${r.i},'${_lpDesignTitleField(r.src)}',this.value)">`:`<span class="lp-ttopic">${esc(title||'—')}</span>`}</td>`;
       case 'obj': return `<td>${_lpObjectiveCell(phase,r,i,editing)||'<span class="lp-muted">&mdash;</span>'}</td>`;
+      case 'completion': return `<td>${_lpCompletionCell(phase,r,i,editing)}</td>`;
       case 'level': return `<td>${_lpDesignLevelCell(phase,r,i,editing)}</td>`;
       case 'method': return `<td>${_lpDesignMethodCell(phase,r,i,editing,slt)}</td>`;
       case 'evaluator': return `<td>${_lpDesignEvaluatorCell(phase,r,i,editing)}</td>`;
@@ -7288,12 +7378,15 @@ function lpDesignRowMethod(phase,src,i,value){
 /* Takes a row out of whichever store holds it and returns a neutral payload, so the row can be
    put back as a different kind without losing what the designer already typed. */
 function _lpDesignTakeRow(p,phase,src,i){
-  const pack=(title,minutes,required,methods,daysBefore,daysAfter)=>({title:title||'',minutes:minutes??'',required:!!required,methods:methods||[],daysBefore:daysBefore??'',daysAfter:daysAfter??''});
+  /* v5.38: carry the row's own fields across the move. Before this, changing a row's level (or
+     its method, which now sets the level) silently dropped its linked objective. */
+  const carry=it=>({objectiveIds:_lpObjIds(it),completionCriteria:it?.completionCriteria||'',seq:it?.seq});
+  const pack=(title,minutes,required,methods,daysBefore,daysAfter,it)=>({title:title||'',minutes:minutes??'',required:!!required,methods:methods||[],daysBefore:daysBefore??'',daysAfter:daysAfter??'',...carry(it)});
   if(src==='act'){
     const plan=_lpEnsurePhasePlan(p), row=plan[phase]?.[i];
     if(!row) return null;
     plan[phase].splice(i,1);
-    return pack(row.title,row.minutes,row.required,row.methods,row.daysBefore,row.daysAfter);
+    return pack(row.title,row.minutes,row.required,row.methods,row.daysBefore,row.daysAfter,row);
   }
   if(src==='l1'){ const ec=_lpEvalConfig(p); ec.l1=false; p.evaluationConfig=ec; return pack('Post-Training Survey'); }
   if(src==='l2'){
@@ -7301,26 +7394,27 @@ function _lpDesignTakeRow(p,phase,src,i){
     if(!it) return null;
     as.splice(i,1); p.assessments=as;
     const ec=_lpEvalConfig(p); ec.l2.enabled=as.length>0; p.evaluationConfig=ec;
-    return pack(it.name,it.minutes,it.required,it.methods,it.daysBefore,it.retentionDays);
+    return pack(it.name,it.minutes,it.required,it.methods,it.daysBefore,it.retentionDays,it);
   }
   const ec=_lpEvalConfig(p), it=ec[src]?.items?.[i];
   if(!it) return null;
   ec[src].items.splice(i,1); ec[src].enabled=ec[src].items.length>0; p.evaluationConfig=ec;
   if(src==='l3') p.l3Required=ec.l3.items.length>0;
-  return pack(it.title||it.method||it.measure,it.minutes,it.required,it.methods,it.daysBefore,it.daysAfter);
+  return pack(it.title||it.method||it.measure,it.minutes,it.required,it.methods,it.daysBefore,it.daysAfter,it);
 }
 function _lpDesignPutRow(p,level,phase,v){
-  if(!level){ _lpEnsurePhasePlan(p)[phase].push({title:v.title,minutes:v.minutes,evaluation:'',required:v.required,methods:v.methods,daysBefore:v.daysBefore,daysAfter:v.daysAfter}); return; }
+  const keep={objectiveIds:v.objectiveIds||[],completionCriteria:v.completionCriteria||'',seq:v.seq};
+  if(!level){ _lpEnsurePhasePlan(p)[phase].push({title:v.title,minutes:v.minutes,evaluation:'',required:v.required,methods:v.methods,daysBefore:v.daysBefore,daysAfter:v.daysAfter,...keep}); return; }
   const ec=_lpEvalConfig(p);
   if(level==='l1'){ ec.l1=true; p.evaluationConfig=ec; return; }
   if(level==='l2'){
     const as=(p.assessments||[]).map(x=>({...x}));
-    as.push(_lpDesignApplyPhase('l2',{name:v.title,type:_lpAgendaMethodName((v.methods||[])[0])||'',pre:false,post:true,passingScore:null,minutes:v.minutes,required:v.required,methods:v.methods,daysBefore:v.daysBefore},phase));
+    as.push(_lpDesignApplyPhase('l2',{name:v.title,type:_lpAgendaMethodName((v.methods||[])[0])||'',pre:false,post:true,passingScore:null,minutes:v.minutes,required:v.required,methods:v.methods,daysBefore:v.daysBefore,...keep},phase));
     p.assessments=as; ec.l2.enabled=true; p.evaluationConfig=ec; return;
   }
   const item=level==='l3'
-    ? {method:'',responsible:'',daysAfter:v.daysAfter,notes:'',title:v.title,minutes:v.minutes,required:v.required,methods:v.methods,daysBefore:v.daysBefore}
-    : {measure:v.title,baseline:'',target:'',unit:'',daysAfter:v.daysAfter,title:v.title,minutes:v.minutes,required:v.required,methods:v.methods,daysBefore:v.daysBefore};
+    ? {method:'',responsible:'',daysAfter:v.daysAfter,notes:'',title:v.title,minutes:v.minutes,required:v.required,methods:v.methods,daysBefore:v.daysBefore,...keep}
+    : {measure:v.title,baseline:'',target:'',unit:'',daysAfter:v.daysAfter,title:v.title,minutes:v.minutes,required:v.required,methods:v.methods,daysBefore:v.daysBefore,...keep};
   ec[level].items.push(_lpDesignApplyPhase(level,item,phase));
   ec[level].enabled=true; p.evaluationConfig=ec;
   if(level==='l3') p.l3Required=true;
@@ -7345,7 +7439,7 @@ document.addEventListener('click',()=>document.querySelectorAll('.lp-rowmenu-wra
 function lpDesignAddActivity(phase){
   const p=_lpWorking; if(!_lpDesignGuard(p)) return;
   const plan=_lpEnsurePhasePlan(p);
-  plan[phase].push({title:'',minutes:'',evaluation:'',required:false});
+  plan[phase].push({title:'',minutes:'',evaluation:'',required:false,seq:_lpDesignNextSeq(p,phase)});
   lpDesignToggle(phase,true); renderLearningPrograms();
   document.getElementById(`lp-design-${phase}-act-${plan[phase].length-1}`)?.focus();
 }
@@ -9284,6 +9378,12 @@ function lpMethodMenu(btn){
   m.style.position='fixed'; m.style.left=Math.min(r.left,window.innerWidth-230)+'px';
   const below=window.innerHeight-r.bottom; m.style.top=(below>260?r.bottom+4:Math.max(8,r.top-4-Math.min(260,m.scrollHeight)))+'px';
 }
+function lpAgendaObjective(i,id,on){
+  const p=_lpCur(); if(!p||!_lpEditMode||!p.agenda?.[i]) return;
+  const item=p.agenda[i];
+  item.objectiveIds=_lpObjNextIds(_lpObjIds(item),id,on);
+  _lpObjRefresh(`ag-${i}`,item.objectiveIds);
+}
 function lpAgendaMethod(i,id,on,inPlace,single=false){
   const p=_lpCur(); if(!p||!_lpEditMode||!['full','revision','smart'].includes(_lpEditScope)||(!id&&!single)||!p.agenda?.[i]) return;
   const item=p.agenda[i], preset=on&&_lpWizOn(p)&&_lpEditScope==='full'?_lpAgendaBreak(id):null;
@@ -9943,7 +10043,10 @@ function _lpDetailHtml(p){
       ${phasedDesign?`
         ${sltCur?'':`<td>${_lpMethodCell(a,i,edRev,'during',designEdit)}</td>`}
         <td id="lp-design-during-cell-${i}">${_lpAgendaLevelHtml(a,agendaPlanning[i],i,designEdit)}</td>
-        <td><span class="lp-muted" title="Agenda topics do not carry an objective link yet">&mdash;</span></td>
+        <td>${designEdit?_lpObjPicker(p,_lpObjIds(a),`lpAgendaObjective(${i},{id},this.checked)`,`ag-${i}`):_lpObjChips(p,_lpObjIds(a))}</td>
+        <td>${designEdit
+          ?`<select class="form-control lp-tin" aria-label="Completion criteria, row ${k+1}" title="How this activity is judged complete" onchange="lpEditAgendaItem(${i},'completionCriteria',this.value)">${_lpDesignOptions(LP_COMPLETION,a.completionCriteria||'','None')}</select>`
+          :(LP_COMPLETION[a.completionCriteria]?`<span class="lp-obj-chip lp-obj-chip--none">${LP_COMPLETION[a.completionCriteria]}</span>`:dash)}</td>
         `:''}
       <td>${edRev?`<div class="lp-min-wrap">${tin(i,'duration',_lpMinutes(a.duration)??'','0','number','min="1" step="1"')}<span>min</span></div>`:esc(_lpDurationText(_lpMinutes(a.duration)))}</td>
       ${edFull?`<td class="lp-tact"><div class="lp-rowmenu-wrap" onclick="event.stopPropagation()">
