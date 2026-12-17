@@ -1652,6 +1652,11 @@ button.lp-wz-step:hover{background:var(--pri-lt)}
     .lp-alloc-mn{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
     .lp-alloc-pc{color:var(--text3);font-variant-numeric:tabular-nums;text-align:right;min-width:52px}
     .lp-alloc-empty{margin:0;font-size:12.5px}
+    /* v5.36: level badge plus, where it is required, the passing percentage. */
+    .lp-level-cell{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+    .lp-level-pass{display:flex;align-items:center;gap:3px}
+    .lp-level-pass input{width:62px;padding:3px 6px;font-size:12px}
+    .lp-level-pass span{font-size:11.5px;color:var(--text3)}
     .lp-alloc-seg.is-pre,.lp-alloc-dot.is-pre{background:#f5b041}
     .lp-alloc-seg.is-during,.lp-alloc-dot.is-during{background:#2563eb}
     .lp-alloc-seg.is-post,.lp-alloc-dot.is-post{background:#7c3aed}
@@ -6597,9 +6602,9 @@ function _lpDesignOptions(options,selected,prompt='None'){
    no objective link yet, so they show a dash there - wiring to add later, not a reason to drop the
    column and take the selector away from the evaluation rows that already use it. */
 const LP_DESIGN_COLS={
-  pre:[['n','#','44px'],['title','Activity','22%'],['method','Method','16%'],['level','Level','128px'],['obj','Objectives','150px'],['measure','Measure','110px'],['due','Timing','120px'],['minutes','Duration','100px']],
-  during:[['n','#','44px'],['title','Activity','26%'],['method','Method','16%'],['level','Level','128px'],['obj','Objectives','146px'],['measure','Measure','110px'],['minutes','Duration','100px']],
-  post:[['n','#','44px'],['title','Activity','18%'],['method','Method','14%'],['level','Level','124px'],['obj','Objectives','146px'],['evaluator','Evaluator','140px'],['measure','Measure','108px'],['due','Timing','118px'],['minutes','Duration','100px']]
+  pre:[['n','#','44px'],['title','Activity','22%'],['method','Method','16%'],['level','Level','128px'],['obj','Objectives','170px'],['due','Timing','120px'],['minutes','Duration','100px']],
+  during:[['n','#','44px'],['title','Activity','26%'],['method','Method','16%'],['level','Level','128px'],['obj','Objectives','170px'],['minutes','Duration','100px']],
+  post:[['n','#','44px'],['title','Activity','18%'],['method','Method','14%'],['level','Level','124px'],['obj','Objectives','146px'],['evaluator','Evaluator','150px'],['due','Timing','118px'],['minutes','Duration','100px']]
 };
 function _lpDesignColumns(phase,editing,slt){
   const cols=LP_DESIGN_COLS[phase]||LP_DESIGN_COLS.during;
@@ -7112,7 +7117,27 @@ function _lpDesignLevelChoices(phase,current){
   if(phase!=='post'&&current!=='l1') delete opts.l1;
   return opts;
 }
+/* v5.36 (2026-12-17, per Sandra): the level is NOT editable on a row any more. It follows the
+   method's Suggested Kirkpatrick level from Settings - one place decides what a method measures,
+   and a designer picking "Knowledge Check" gets L2 without being asked a second question.
+
+   Changing the method therefore CHANGES the level, where v5.32 only filled a blank one: the
+   method is now the authority, so the row moves stores to match it, and a method with no
+   suggested level turns the row back into an ordinary activity.
+
+   The passing percentage moved here from the retired Measure column. It is the only editor for a
+   value _lpActivationIssues requires before publishing (0-100 on a post-training assessment that
+   is not a rating) and that L2 pass-rate reporting compares scores against, so it could not go
+   with the column. */
 function _lpDesignLevelCell(phase,r,i,editing){
+  const level=_lpDesignRowLevel(r);
+  const badge=_lpDesignLevelBadge(level)||'<span class="lp-muted">&mdash;</span>';
+  const it=r.item||{};
+  const needsPass=editing&&r.src==='l2'&&it.post&&!_lpL2IsRating(it);
+  const pass=needsPass?`<div class="lp-level-pass"><input class="form-control" type="number" min="0" max="100" step="1" aria-label="Passing percentage, row ${i+1}" value="${Utils.esc(it.passingScore??'')}" placeholder="Pass %" oninput="lpDesignRowField('${phase}','l2',${r.i},'passingScore',this.value)"><span>%</span></div>`:'';
+  return `<div class="lp-level-cell" title="Set by the method's suggested level in Settings">${badge}${pass}</div>`;
+}
+function _lpDesignLevelCellUnused(phase,r,i,editing){
   const level=_lpDesignRowLevel(r);
   if(!editing) return _lpDesignLevelBadge(level)||'<span class="lp-muted">&mdash;</span>';
   return `<select class="form-control" aria-label="Kirkpatrick level, row ${i+1}" title="Leave blank for an ordinary activity such as a discussion" style="${_lpDesignLevelColor(level)}" onchange="lpDesignRowLevelChange('${phase}','${r.src}',${r.i},this.value)">${_lpDesignOptions(_lpDesignLevelChoices(phase,level),level,'None')}</select>`;
@@ -7133,7 +7158,6 @@ function _lpDesignRowHtml(p,phase,r,i,editing,slt){
       case 'level': return `<td>${_lpDesignLevelCell(phase,r,i,editing)}</td>`;
       case 'method': return `<td>${_lpDesignMethodCell(phase,r,i,editing,slt)}</td>`;
       case 'evaluator': return `<td>${_lpDesignEvaluatorCell(phase,r,i,editing)}</td>`;
-      case 'measure': return `<td>${_lpDesignMeasureCell(phase,r,i,editing)}</td>`;
       case 'due': return `<td>${_lpDesignDueCell(phase,r,i,editing)}</td>`;
       case 'minutes': return `<td>${editing?`<div class="lp-min-wrap"><input class="form-control" type="number" min="1" max="599999" step="1" aria-label="Duration in minutes, row ${i+1}" value="${esc(r.item.minutes??'')}" oninput="lpDesignRowField('${phase}','${r.src}',${r.i},'minutes',this.value)"><span>min</span></div>`:_lpDurationText(r.item.minutes)}</td>`;
       default: return '<td></td>';
@@ -7210,6 +7234,9 @@ function lpDesignRowField(phase,src,i,field,value){
 function lpDesignRowMethods(phase,src,i,id){
   const p=_lpWorking; if(!_lpDesignGuard(p)) return;
   _lpDesignWrite(p,src,i,{methods:id?[id]:[]});
+  const want=id?_lpMethodSuggestedLevel([id]):'';
+  const target=(want==='l1'&&phase!=='post')?src:want;   // L1 belongs to Post-Training only
+  if(target!==src){ lpDesignRowLevelChange(phase,src,i,target); return; }   // moves stores; type comes from the method
   if(src==='l2'){
     const name=id?_lpAgendaMethodName(id):'';
     _lpDesignWrite(p,src,i,{type:name});
@@ -7222,14 +7249,8 @@ function lpPhaseTrainingMethodOne(phase,i,id){
   const p=_lpWorking, plan=_lpPhasePlan(p), item=plan?.[phase]?.[i];
   if(!item||(phase==='pre'&&!plan.preEnabled)||!_lpDesignGuard(p)) return;
   item.methods=id?[id]:[];
-  if(id&&!item.evaluation){
-    const lv=_lpMethodSuggestedLevel(item.methods);
-    if(lv&&!(lv==='l1'&&phase!=='post')){
-      toast(`Set to ${LP_DESIGN_EVALS[lv]||lv.toUpperCase()} from the method. Change it on the row if that is not right.`,'info');
-      lpDesignRowLevelChange(phase,'act',i,lv);
-      return;
-    }
-  }
+  const lv=_lpMethodSuggestedLevel(item.methods);
+  if(lv&&!(lv==='l1'&&phase!=='post')){ lpDesignRowLevelChange(phase,'act',i,lv); return; }
   renderLearningPrograms();
 }
 function lpDesignRowMethod(phase,src,i,value){
@@ -7271,7 +7292,7 @@ function _lpDesignPutRow(p,level,phase,v){
   if(level==='l1'){ ec.l1=true; p.evaluationConfig=ec; return; }
   if(level==='l2'){
     const as=(p.assessments||[]).map(x=>({...x}));
-    as.push(_lpDesignApplyPhase('l2',{name:v.title,type:'',pre:false,post:true,passingScore:null,minutes:v.minutes,required:v.required,methods:v.methods,daysBefore:v.daysBefore},phase));
+    as.push(_lpDesignApplyPhase('l2',{name:v.title,type:_lpAgendaMethodName((v.methods||[])[0])||'',pre:false,post:true,passingScore:null,minutes:v.minutes,required:v.required,methods:v.methods,daysBefore:v.daysBefore},phase));
     p.assessments=as; ec.l2.enabled=true; p.evaluationConfig=ec; return;
   }
   const item=level==='l3'
@@ -9125,6 +9146,10 @@ function _lpAgendaRequiresLevel(item){
 }
 function _lpAgendaLevelHtml(item,planning,i,editing){
   if(!_lpAgendaRequiresLevel(item)) return '<span class="lp-muted">N/A</span>';
+  // v5.36: read-only in both modes; the method decides it.
+  return (_lpDesignLevelBadge(planning.evaluation)||'<span class="lp-muted">&mdash;</span>')+_lpDesignLevelDetailContainer('during',i,planning,editing);
+}
+function _lpAgendaLevelHtmlUnused(item,planning,i,editing){
   if(!editing) return (_lpDesignLevelBadge(planning.evaluation)||'<span class="lp-muted">Required</span>')+_lpDesignLevelDetailContainer('during',i,planning,false);
   return `<select class="form-control" id="lp-design-during-level-${i}" aria-label="Kirkpatrick level, agenda row ${i+1}" style="${_lpDesignLevelColor(planning.evaluation)}" required onchange="lpEditAgendaPlanning(${i},'evaluation',this.value);this.style.cssText=_lpDesignLevelColor(this.value)">${_lpDesignOptions(LP_DESIGN_EVALS,planning.evaluation,'Select level')}</select>${_lpDesignLevelDetailContainer('during',i,planning,true)}`;
 }
@@ -9248,13 +9273,10 @@ function lpAgendaMethod(i,id,on,inPlace,single=false){
   // keep the list order of Settings → Lists
   const order=_lpAgendaMethods().map(m=>m.id);
   item.methods=[...cur].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
-  // v5.32 point 5: fill a BLANK level from the method. Never overwrite one already set.
-  if(on&&!preset&&!item.design?.evaluation){
+  // v5.36: the method decides the level on an agenda row too, including clearing it.
+  if(!preset){
     const lv=_lpMethodSuggestedLevel(item.methods);
-    if(lv&&lv!=='l1'){   // L1 is the post-training survey; it never belongs on an agenda row
-      item.design={...item.design,evaluation:lv};
-      toast(`Set to ${LP_DESIGN_EVALS[lv]||lv.toUpperCase()} from the method. Change it on the row if that is not right.`,'info');
-    }
+    item.design={...item.design,evaluation:(lv&&lv!=='l1')?lv:''};
   }
   if(preset){
     const title=(item.topic||'').trim();
@@ -9899,7 +9921,7 @@ function _lpDetailHtml(p){
         ${sltCur?'':`<td>${_lpMethodCell(a,i,edRev,'during',designEdit)}</td>`}
         <td id="lp-design-during-cell-${i}">${_lpAgendaLevelHtml(a,agendaPlanning[i],i,designEdit)}</td>
         <td><span class="lp-muted" title="Agenda topics do not carry an objective link yet">&mdash;</span></td>
-        <td>${_lpAgendaBreakRow(a)?'<span class="lp-muted" title="A break is scheduled time, not learning">Break</span>':'<span class="lp-muted" title="The topic is met when it is delivered">Complete</span>'}</td>`:''}
+        `:''}
       <td>${edRev?`<div class="lp-min-wrap">${tin(i,'duration',_lpMinutes(a.duration)??'','0','number','min="1" step="1"')}<span>min</span></div>`:esc(_lpDurationText(_lpMinutes(a.duration)))}</td>
       ${edFull?`<td class="lp-tact"><div class="lp-rowmenu-wrap" onclick="event.stopPropagation()">
         <button type="button" class="lp-icon-btn" aria-haspopup="true" aria-label="Actions for row ${k+1}" title="Row actions" onclick="lpDesignRowMenu(this)">&#8942;</button>
