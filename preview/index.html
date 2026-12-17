@@ -7078,13 +7078,25 @@ function _lpCompletionCell(phase,r,i,editing){
 }
 /* Coverage: does every objective have something that checks it? Advisory, never a publish blocker
    -- an objective with no evidence is usually a design flaw and occasionally a deliberate choice. */
+/* v5.39 (2026-12-17, per Sandra): an objective is covered when ANY activity links to it, not
+   only an activity carrying a Kirkpatrick level. The designer's rule is one objective, one or
+   more matching activities; the method already decides the level, and the row's own Completion
+   criteria records how it is judged done, so a second "but is it measured" test here would
+   repeat what those two already say. Before this a Role Play linked to an objective read as
+   "No evidence", which is not what the design meant. */
 function _lpObjectiveCoverage(p){
   const elos=_lpEloOptions(p);
-  const evals=LP_DESIGN_PHASE_ORDER.flatMap(ph=>_lpDesignRows(p,ph)).filter(r=>_lpDesignRowLevel(r));
+  const rows=LP_DESIGN_PHASE_ORDER.flatMap(ph=>_lpDesignRows(p,ph)).filter(r=>_lpDesignRowTitle(r)||_lpDesignRowLevel(r));
+  const linked=rows.filter(r=>_lpObjIds(r.item).length);
   return {
-    elos:elos.map(e=>({...e,evals:evals.filter(r=>_lpObjIds(r.item).includes(e.id)||_lpObjIds(r.item).includes(LP_OBJ_ALL))})),
-    unlinked:evals.filter(r=>!_lpObjIds(r.item).length),
-    total:evals.length
+    elos:elos.map(e=>({...e,evals:linked.filter(r=>{
+      const ids=_lpObjIds(r.item);
+      return ids.includes(e.id)||ids.includes(LP_OBJ_ALL);
+    })})),
+    // A row that carries a level but names no objective is still worth a glance -- an assessment
+    // measuring nothing stated. A plain activity with no link is ordinary, so it is not counted.
+    unlinked:rows.filter(r=>_lpDesignRowLevel(r)&&!_lpObjIds(r.item).length),
+    total:rows.length
   };
 }
 function _lpCoverageHtml(p){
@@ -7094,15 +7106,15 @@ function _lpCoverageHtml(p){
   const head=!c.elos.length
     ? '<p class="lp-muted" style="font-size:12.5px;margin:0">No enabling objectives recorded, so there is nothing to check against. Add them in Training Design.</p>'
     : gaps
-      ? `<p class="lp-cov-warn">${gaps} objective${gaps===1?' is':'s are'} taught but never measured. You can still publish &mdash; this is a design question, not a rule.</p>`
-      : '<p class="lp-cov-ok">Every objective has something that checks it.</p>';
+      ? `<p class="lp-cov-warn">${gaps} objective${gaps===1?' has':'s have'} no activity linked. You can still publish &mdash; this is a design question, not a rule.</p>`
+      : '<p class="lp-cov-ok">Every objective has an activity linked to it.</p>';
   const rows=c.elos.map(e=>`<div class="lp-cov-row">
     <span class="lp-obj-chip">ELO ${e.no}</span>
     <span class="lp-cov-text">${esc(e.text)}</span>
-    <span class="lp-cov-by">${e.evals.length?e.evals.map(r=>esc(_lpDesignRowTitle(r)||'Untitled')).join(', '):'<em>Nothing measures this</em>'}</span>
-    <span class="${e.evals.length?'lp-cov-badge is-ok':'lp-cov-badge is-gap'}">${e.evals.length?'Covered':'No evidence'}</span>
+    <span class="lp-cov-by">${e.evals.length?e.evals.map(r=>esc(_lpDesignRowTitle(r)||'Untitled')).join(', '):'<em>Nothing linked yet</em>'}</span>
+    <span class="${e.evals.length?'lp-cov-badge is-ok':'lp-cov-badge is-gap'}">${e.evals.length?'Covered':'Not covered'}</span>
   </div>`).join('');
-  const extra=c.unlinked.length?`<div class="lp-cov-extra">${c.unlinked.length} evaluation${c.unlinked.length===1?'':'s'} measure${c.unlinked.length===1?'s':''} no stated objective &mdash; often right, worth a glance.</div>`:'';
+  const extra=c.unlinked.length?`<div class="lp-cov-extra">${c.unlinked.length} evaluation${c.unlinked.length===1?'':'s'} name${c.unlinked.length===1?'s':''} no objective &mdash; often right, worth a glance.</div>`:'';
   return `<div class="card lp-card"><div class="lp-card-hd"><span class="lp-card-t">Objective coverage</span></div>
     ${head}${rows?`<div class="lp-cov-list">${rows}</div>`:''}${extra}</div>`;
 }
