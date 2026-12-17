@@ -526,6 +526,19 @@
     .stg-tbl tbody tr:last-child{border-bottom:none}
     .stg-tbl tbody tr:hover{background:var(--bg2)}
     .stg-tbl tbody td{padding:9px 14px;vertical-align:middle}
+    /* v5.37 (2026-12-17, per Sandra): full-width inline-editable list page (Settings > Lists). */
+    .lpg-back{margin-bottom:10px}
+    .lpg-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+    .lpg-search{width:280px;max-width:100%}
+    .lpg-count{font-size:12.5px;color:var(--text3);margin-left:auto}
+    .lpg-hint{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;margin-left:5px;border:1px solid var(--border);border-radius:50%;font-size:10px;line-height:1;color:var(--text3);cursor:help;vertical-align:middle}
+    .lpg-tbl tbody td{padding:10px 14px}
+    .lpg-tbl tbody tr.lpg-row-off{opacity:.55}
+    .lpg-tbl tbody tr.lpg-row-edit{background:var(--bg2)}
+    .lpg-tbl tbody tr.lpg-row-edit:hover{background:var(--bg2)}
+    .lpg-tbl tbody tr.lpg-row-edit td{padding:12px 14px;vertical-align:top}
+    .lpg-tbl tbody tr.lpg-row-edit .form-control{height:34px;font-size:13px}
+    .lpg-tbl tbody tr.lpg-row-err td{padding:0 14px 12px;background:var(--bg2);font-size:12.5px;color:var(--red);border-bottom:1px solid var(--border-lt)}
     .flag-chip{padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
     .fc-trainer{background:#dcfce7;color:#15803d}
     .fc-idqa{background:#dbeafe;color:#1d4ed8}
@@ -12969,7 +12982,9 @@ const STABS=[
   // v5.02 (2026-10-14, per Sandra): typed prerequisites saved from Learning Programs are reusable here.
   {id:'lpprereqs',   label:'Prerequisites',       key:Store.LP_PREREQS, desc:'Reusable prerequisites for Learning Programs (e.g., "Regular employee"). Entries typed on a program are saved here. Prerequisite programs are picked from the Learning Library instead.', sing:'Prerequisite'},
   // v5.04 (2026-10-15, per Sandra): methods tagged on each curriculum topic. Deactivate instead of deleting once used.
-  {id:'lpmethods',  label:'Learning Methods',    key:Store.LEARNING_METHODS, desc:'Methods tagged on Learning Program curriculum topics (e.g., Presentation, Role Play). Methods already used on a program can be renamed or deactivated, not deleted.', sing:'Learning Method'}
+  // v5.37 (2026-12-17, per Sandra): page:true opens the full-width inline-editable list page
+  // (renderListPage) instead of the drawer. Needs a LIST_PAGE_COLS spec for the same store key.
+  {id:'lpmethods',  label:'Learning Methods',    key:Store.LEARNING_METHODS, page:true, desc:'Methods tagged on Learning Program curriculum topics (e.g., Presentation, Role Play). Each method sets the Kirkpatrick level its Training Design rows measure at, which phases offer it, and whether its time counts as learning time. Methods already used on a program can be renamed or deactivated, not deleted.', sing:'Learning Method'}
 ];
 let activeSettingsSection='lists'; // 'lists' | 'backup'
 let _settingsDrawerTabId=null;     // which STABS.id is currently open in the drawer, or null
@@ -14024,13 +14039,14 @@ function deleteChecklistTemplate(id){
 
 function renderListsOverview(){
   const pane=document.getElementById('spane-lists'); if(!pane) return;
+  if(_lpgOpen) return renderListPage(); // v5.37: a full-width list page takes over this pane
   const rows=STABS.map(t=>{
     const all=Sel.all(t.key);
     const activeCount=all.filter(i=>i.isActive).length;
     return `<tr>
       <td><strong style="font-size:13.5px">${Utils.esc(t.label)}</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">${Utils.esc(t.desc||'')}</div></td>
       <td style="font-size:13px;color:var(--text2)">${activeCount} active${all.length!==activeCount?` &nbsp;·&nbsp; ${all.length-activeCount} inactive`:''}</td>
-      <td><button class="btn btn-sm btn-secondary" onclick="openListManageDrawer('${t.id}')">Manage List</button></td>
+      <td><button class="btn btn-sm btn-secondary" onclick="${t.page?`openListPage('${t.id}')`:`openListManageDrawer('${t.id}')`}">Manage List</button></td>
     </tr>`;
   }).join('');
   pane.innerHTML=`<div class="sec-hdr"><div><strong style="font-size:14px">Lists</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">Dropdown options used across ILT sessions, evaluations, ID QA and CD QA forms.</div></div></div>
@@ -14174,6 +14190,231 @@ function renderSelList(tab){
     }).join('')}</tbody></table>`
     :`<div class="empty-state"><div class="empty-ico">📋</div><div class="empty-title">No items yet</div></div>`;
   pane.innerHTML=`<div class="sec-hdr"><div><strong style="font-size:14px">${tab.label}</strong></div>${hdrControls}</div><div class="card" style="padding:0;overflow:hidden">${listHtml}</div>`;
+}
+
+
+/* ── v5.37 (2026-12-17, per Sandra): full-width, inline-editable list page ───────────────────
+   The Settings > Lists drawer was built when every list was just a name. Learning Methods now
+   carries a suggested level, applicable phases and a learning-time flag, and a narrow drawer
+   with one Edit dialog per row can neither show that mapping nor let you change it comfortably.
+   This page replaces the drawer for that list: it opens full width, every row edits in place,
+   and the whole mapping stays readable while you work on it.
+
+   Written generically against LIST_PAGE_COLS so the other nine lists can move over one at a
+   time: give a list a column spec and set page:true on its STABS entry and it uses this page;
+   a list with no spec keeps the drawer, unchanged.
+   ─────────────────────────────────────────────────────────────────────────────────────────── */
+const LIST_PAGE_COLS={};
+LIST_PAGE_COLS[Store.LEARNING_METHODS]=[
+  {id:'name', label:'Method', type:'text', placeholder:'e.g., Role Play',
+   view:it=>`<strong style="font-size:13.5px">${Utils.esc(it.name)}</strong>${it.isDefault?' <span class="txt-muted txt-sm">(built-in)</span>':''}`},
+  {id:'suggestedLevel', label:'Suggested level', width:'180px', type:'select', options:LP_DESIGN_EVALS, prompt:'None',
+   hint:'Sets the Kirkpatrick level on every Training Design row that uses this method.',
+   dflt:'',
+   view:it=>it.suggestedLevel?_lpDesignLevelBadge(it.suggestedLevel,true):'<span class="txt-muted txt-sm">None</span>'},
+  {id:'applicablePhases', label:'Phases', width:'250px', type:'checks', options:LP_DESIGN_PHASE_LABELS, order:LP_DESIGN_PHASE_ORDER,
+   hint:'Which phases offer this method in Training Design. Untagged methods are offered everywhere.',
+   required:'Choose at least one training phase.',
+   dflt:()=>LP_DESIGN_PHASE_ORDER.slice(),
+   get:it=>Array.isArray(it.applicablePhases)&&it.applicablePhases.length?it.applicablePhases.slice():LP_DESIGN_PHASE_ORDER.slice(),
+   view:it=>{
+     const ph=Array.isArray(it.applicablePhases)&&it.applicablePhases.length?it.applicablePhases:LP_DESIGN_PHASE_ORDER;
+     return ph.length===3?'<span class="txt-muted txt-sm">All phases</span>'
+       :LP_DESIGN_PHASE_ORDER.filter(k=>ph.includes(k)).map(k=>`<span class="flag-chip fc-trainer" style="margin-right:3px">${LP_DESIGN_PHASE_LABELS[k]}</span>`).join('');
+   }},
+  {id:'countsAsLearningTime', label:'Learning time', width:'170px', type:'bool', trueLabel:'Counts', falseLabel:'Not learning time',
+   hint:'Breaks and other non-learning blocks are excluded from learning hours.',
+   dflt:true,
+   // Unset (null) means it counts: the default every method kept before this flag existed.
+   get:it=>it.countsAsLearningTime!==false,
+   view:it=>it.countsAsLearningTime===false?'<span class="flag-chip fc-trainer">Not learning time</span>':'<span class="txt-muted txt-sm">Counts</span>'}
+];
+
+let _lpgOpen=null;    // STABS.id of the list open as a full page, or null for the Lists index
+let _lpgEdit=null;    // {id:'new'|<item id>, draft:{}, err:''} -- one row at a time
+let _lpgSearch='';
+
+function _lpgTab(){ return STABS.find(t=>t.id===_lpgOpen)||null; }
+function _lpgCols(key){ return LIST_PAGE_COLS[key]||null; }
+function _lpgSing(tab){ return tab.sing||tab.label.replace(/Types$/,'Type').replace(/s$/,''); }
+function _lpgDefault(col){ return typeof col.dflt==='function'?col.dflt():(col.dflt!==undefined?col.dflt:''); }
+function _lpgValue(col,item){ return col.get?col.get(item):(item[col.id]!==undefined&&item[col.id]!==null?item[col.id]:_lpgDefault(col)); }
+
+function openListPage(tabId){ _lpgOpen=tabId; _lpgEdit=null; _lpgSearch=''; renderSettings(); }
+function closeListPage(){
+  const leave=()=>{ _lpgEdit=null; _lpgOpen=null; renderSettings(); };
+  if(_lpgDirty()) confirm$('Discard changes','This row has unsaved changes. Leave the list and discard them?','Discard',leave);
+  else leave();
+}
+
+function _lpgStartEdit(id){
+  const tab=_lpgTab(); if(!tab) return;
+  const cols=_lpgCols(tab.key)||[];
+  const item=id==='new'?null:Sel.byId(tab.key,id);
+  if(id!=='new'&&!item) return;
+  const draft={};
+  for(const col of cols) draft[col.id]=item?_lpgValue(col,item):_lpgDefault(col);
+  _lpgEdit={id, draft, err:''};
+  renderSettings();
+  // Focus the first field so an added row is typed into straight away.
+  setTimeout(()=>{ const el=document.querySelector('#lpg-tbl .lpg-row-edit input,#lpg-tbl .lpg-row-edit select'); if(el) el.focus(); },0);
+}
+function _lpgCancel(){
+  const finish=()=>{ _lpgEdit=null; renderSettings(); };
+  if(_lpgDirty()) confirm$('Discard changes','This row has unsaved changes. Discard them?','Discard',finish);
+  else finish();
+}
+function _lpgDirty(){
+  const tab=_lpgTab(); if(!tab||!_lpgEdit||_lpgEdit.saving) return false;
+  const cols=_lpgCols(tab.key)||[];
+  const item=_lpgEdit.id==='new'?null:Sel.byId(tab.key,_lpgEdit.id);
+  return cols.some(col=>{
+    const was=item?_lpgValue(col,item):_lpgDefault(col);
+    return JSON.stringify(was)!==JSON.stringify(_lpgEdit.draft[col.id]);
+  });
+}
+function _lpgSet(colId,val){ if(_lpgEdit){ _lpgEdit.draft[colId]=val; } }
+function _lpgToggleCheck(colId,optKey,on){
+  if(!_lpgEdit) return;
+  const cur=Array.isArray(_lpgEdit.draft[colId])?_lpgEdit.draft[colId].slice():[];
+  const next=on?(cur.includes(optKey)?cur:cur.concat([optKey])):cur.filter(k=>k!==optKey);
+  _lpgEdit.draft[colId]=next;
+}
+function _lpgKeydown(ev){
+  if(ev.key==='Enter'&&ev.target.tagName!=='SELECT'){ ev.preventDefault(); _lpgSave(); }
+  else if(ev.key==='Escape'){ ev.preventDefault(); _lpgCancel(); }
+}
+
+async function _lpgSave(){
+  const tab=_lpgTab(); if(!tab||!_lpgEdit) return;
+  const cols=_lpgCols(tab.key)||[];
+  const d=_lpgEdit.draft;
+  const name=String(d.name||'').trim();
+  if(!name){ _lpgEdit.err='Name is required.'; renderSettings(); return; }
+  if(Sel.all(tab.key).find(i=>i.name.toLowerCase()===name.toLowerCase()&&i.id!==_lpgEdit.id)){
+    _lpgEdit.err='An item with this name already exists.'; renderSettings(); return;
+  }
+  for(const col of cols){
+    if(col.type==='checks'&&col.required&&!(Array.isArray(d[col.id])&&d[col.id].length)){
+      _lpgEdit.err=col.required; renderSettings(); return;
+    }
+  }
+  const data={};
+  for(const col of cols){
+    if(col.id==='name'){ data.name=name; continue; }
+    if(col.type==='select') data[col.id]=d[col.id]||null;
+    else if(col.type==='checks') data[col.id]=(col.order||[]).filter(k=>(d[col.id]||[]).includes(k));
+    else data[col.id]=d[col.id];
+  }
+  const isNew=_lpgEdit.id==='new';
+  _lpgEdit.err=''; _lpgEdit.saving=true; renderSettings();
+  try{
+    if(isNew) await Sel.add(tab.key,data); else await Sel.update(tab.key,_lpgEdit.id,data);
+    toast(`${name} ${isNew?'added':'updated'}.`,'success');
+    _lpgEdit=null;
+    renderSettings();
+  }catch(e){
+    if(_lpgEdit) _lpgEdit.saving=false;
+    renderSettings(); /* error already surfaced */
+  }
+}
+
+function _lpgEditorCell(col){
+  const d=_lpgEdit.draft;
+  if(col.type==='text')
+    return `<input class="form-control" style="width:100%" placeholder="${Utils.esc(col.placeholder||'')}" value="${Utils.esc(String(d[col.id]||''))}" oninput="_lpgSet('${col.id}',this.value)" onkeydown="_lpgKeydown(event)">`;
+  if(col.type==='select')
+    return `<select class="form-control" style="width:100%" onchange="_lpgSet('${col.id}',this.value)" onkeydown="_lpgKeydown(event)">${_lpDesignOptions(col.options,d[col.id]||'',col.prompt||'None')}</select>`;
+  if(col.type==='checks')
+    return `<div style="display:flex;flex-wrap:wrap;gap:4px 12px">${(col.order||[]).map(k=>
+      `<label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;white-space:nowrap"><input type="checkbox" ${(d[col.id]||[]).includes(k)?'checked':''} onchange="_lpgToggleCheck('${col.id}','${k}',this.checked)">${Utils.esc(col.options[k]||k)}</label>`).join('')}</div>`;
+  if(col.type==='bool')
+    return `<select class="form-control" style="width:100%" onchange="_lpgSet('${col.id}',this.value==='1')" onkeydown="_lpgKeydown(event)">
+      <option value="1"${d[col.id]!==false?' selected':''}>${Utils.esc(col.trueLabel||'Yes')}</option>
+      <option value="0"${d[col.id]===false?' selected':''}>${Utils.esc(col.falseLabel||'No')}</option></select>`;
+  return '';
+}
+
+function _lpgVisible(tab){
+  const showInactive=!!_settingsShowInactive[tab.key];
+  const q=_lpgSearch.trim().toLowerCase();
+  return _settingsSortItems(tab.key, Sel.all(tab.key).filter(i=>(showInactive||i.isActive)&&(!q||i.name.toLowerCase().includes(q))));
+}
+function _lpgViewRow(tab,cols,item){
+  const busy=_lpgEdit?'disabled title="Finish the row you are editing first"':'';
+  const stat=item.isActive?'<span class="badge b-active">Active</span>':'<span class="badge b-inactive">Inactive</span>';
+  const tog=item.isActive
+    ?`<button class="btn btn-sm btn-ghost" ${busy} onclick="toggleSel('${tab.key}','${item.id}')" style="color:var(--text3)">Deactivate</button>`
+    :`<button class="btn btn-sm btn-ghost" ${busy} onclick="toggleSel('${tab.key}','${item.id}')">Activate</button>`;
+  const del=Auth.isAdmin?`<button class="btn btn-sm btn-ghost" ${busy} onclick="deleteSel('${tab.key}','${item.id}')" style="color:var(--red)" title="Permanently delete">Delete</button>`:'';
+  return `<tr class="lpg-row${item.isActive?'':' lpg-row-off'}">
+    ${cols.map(c=>`<td>${c.view?c.view(item):Utils.esc(String(_lpgValue(c,item)||''))}</td>`).join('')}
+    <td>${stat}</td>
+    <td><div style="display:flex;gap:5px;flex-wrap:wrap"><button class="btn btn-sm btn-secondary" ${busy} onclick="_lpgStartEdit('${item.id}')">Edit</button>${tog}${del}</div></td></tr>`;
+}
+function _lpgEditRow(tab,cols,item){
+  const saving=!!_lpgEdit.saving;
+  const stat=(!item||item.isActive)?'<span class="badge b-active">Active</span>':'<span class="badge b-inactive">Inactive</span>';
+  return `<tr class="lpg-row lpg-row-edit">
+    ${cols.map(c=>`<td>${_lpgEditorCell(c)}</td>`).join('')}
+    <td>${stat}</td>
+    <td><div style="display:flex;gap:5px"><button class="btn btn-sm btn-primary" ${saving?'disabled':''} onclick="_lpgSave()">${saving?'Saving&hellip;':'Save'}</button><button class="btn btn-sm btn-ghost" ${saving?'disabled':''} onclick="_lpgCancel()">Cancel</button></div></td></tr>`
+    +(_lpgEdit.err?`<tr class="lpg-row-err"><td colspan="${cols.length+2}">${Utils.esc(_lpgEdit.err)}</td></tr>`:'');
+}
+function _lpgBodyHtml(tab,cols){
+  const items=_lpgVisible(tab);
+  const newRow=(_lpgEdit&&_lpgEdit.id==='new')?_lpgEditRow(tab,cols,null):'';
+  const rows=items.map(it=>(_lpgEdit&&_lpgEdit.id===it.id)?_lpgEditRow(tab,cols,it):_lpgViewRow(tab,cols,it)).join('');
+  if(!items.length&&!newRow){
+    const q=_lpgSearch.trim();
+    const msg=q?`No ${Utils.esc(tab.label.toLowerCase())} match &ldquo;${Utils.esc(q)}&rdquo;`:`No ${Utils.esc(tab.label.toLowerCase())} yet`;
+    return `<tr><td colspan="${cols.length+2}"><div class="empty-state" style="padding:28px 0"><div class="empty-title">${msg}</div></div></td></tr>`;
+  }
+  return newRow+rows;
+}
+function _lpgCountText(tab){
+  const items=_lpgVisible(tab), all=Sel.all(tab.key);
+  return `${items.length} of ${all.length} ${all.length===1?_lpgSing(tab).toLowerCase():tab.label.toLowerCase()}`;
+}
+// Search repaints only the rows and the count, so the caret stays where it was.
+function _lpgFilter(v){
+  _lpgSearch=v;
+  const tab=_lpgTab(); const cols=tab?_lpgCols(tab.key):null; if(!tab||!cols) return;
+  const tbody=document.querySelector('#lpg-tbl tbody'); if(tbody) tbody.innerHTML=_lpgBodyHtml(tab,cols);
+  const cnt=document.querySelector('.lpg-count'); if(cnt) cnt.textContent=_lpgCountText(tab);
+}
+
+function renderListPage(){
+  const pane=document.getElementById('spane-lists'); if(!pane) return;
+  const tab=_lpgTab(); const cols=tab?_lpgCols(tab.key):null;
+  if(!tab||!cols){ _lpgOpen=null; renderListsOverview(); return; }
+  const showInactive=!!_settingsShowInactive[tab.key];
+  const inactiveCount=Sel.all(tab.key).filter(i=>!i.isActive).length;
+  const asc=_settingsSortAsc[tab.key]!==false;
+  const sing=_lpgSing(tab);
+  const busy=_lpgEdit?'disabled title="Finish the row you are editing first"':'';
+  const head=`<tr>
+    <th style="cursor:pointer;user-select:none" onclick="_settingsSortToggle('${tab.key}')">${Utils.esc(cols[0].label)} ${asc?'&#9650;':'&#9660;'}</th>
+    ${cols.slice(1).map(c=>`<th style="width:${c.width||'auto'}">${Utils.esc(c.label)}${c.hint?`<span class="lpg-hint" title="${Utils.esc(c.hint)}">?</span>`:''}</th>`).join('')}
+    <th style="width:86px">Status</th>
+    <th style="width:210px">Actions</th></tr>`;
+  pane.innerHTML=`
+    <div class="lpg-back"><button class="btn btn-sm btn-ghost" onclick="closeListPage()">&larr; Back to Lists</button></div>
+    <div class="sec-hdr" style="align-items:flex-start">
+      <div>
+        <strong style="font-size:18px">${Utils.esc(tab.label)}</strong>
+        <div style="font-size:12.5px;color:var(--text3);margin-top:3px;max-width:760px">${Utils.esc(tab.desc||'')}</div>
+      </div>
+      <button class="btn btn-primary btn-sm" ${busy} onclick="_lpgStartEdit('new')">+ Add ${Utils.esc(sing)}</button>
+    </div>
+    <div class="lpg-bar">
+      <input class="form-control lpg-search" placeholder="Search ${Utils.esc(tab.label.toLowerCase())}&hellip;" value="${Utils.esc(_lpgSearch)}" oninput="_lpgFilter(this.value)">
+      ${inactiveCount?`<button class="btn btn-sm btn-secondary" onclick="_settingsShowInactive['${tab.key}']=!_settingsShowInactive['${tab.key}'];renderSettings()">${showInactive?'Hide inactive':'Show inactive ('+inactiveCount+')'}</button>`:''}
+      <span class="lpg-count">${_lpgCountText(tab)}</span>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <table class="stg-tbl lpg-tbl" id="lpg-tbl"><thead>${head}</thead><tbody>${_lpgBodyHtml(tab,cols)}</tbody></table>
+    </div>`;
 }
 
 function openAddSel(key,label){
