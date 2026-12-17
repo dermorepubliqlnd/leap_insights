@@ -3873,6 +3873,15 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
             <div class="toggle-info"><div class="toggle-title">Counts as learning time</div><div class="toggle-desc">Turn off for breaks and meals: scheduled time that is not learning</div></div>
             <label class="switch"><input type="checkbox" id="ms-lm-time" checked><span class="sw-track"></span></label>
           </div>
+          <div class="form-group" style="margin-top:10px">
+            <label class="form-label">Applicable training phases</label>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:4px">
+              <label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="ms-lm-ph-pre"> Pre-Training</label>
+              <label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="ms-lm-ph-during"> In-Training</label>
+              <label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="ms-lm-ph-post"> Post-Training</label>
+            </div>
+            <p class="form-hint">Where this method appears in the Training Design dropdowns. At least one is required. Narrowing this later never removes the method from designs that already use it.</p>
+          </div>
         </div>
       </div>
       <div id="ms-venue-fields" class="hidden">
@@ -4503,7 +4512,7 @@ const _FIELD_MAPS = {
   // whether it counts as learning time, so one list answers both "what is this activity" and
   // "what does it measure". Both columns are nullable: a method that has neither behaves exactly
   // as it did before this change.
-  learning_methods:{ id:'id', name:'name', isActive:'is_active', suggestedLevel:'suggested_level', countsAsLearningTime:'counts_as_learning_time' },
+  learning_methods:{ id:'id', name:'name', isActive:'is_active', suggestedLevel:'suggested_level', countsAsLearningTime:'counts_as_learning_time', applicablePhases:'applicable_phases' },
   // v5.04: dated L1 targets; programFamilyId null = organization default
   // v5.14e (2026-11-10, per Sandra): SME Facilitation Observation (Basic Facilitation Skills validation form)
   sme_observations:{ id:'id', sessionId:'session_id', smeName:'sme_name', smeDeptRole:'sme_dept_role', assessorId:'assessor_id', assessorRole:'assessor_role', validationDate:'validation_date', validationType:'validation_type', topic:'topic', durationObserved:'duration_observed', setting:'setting', ratings:'ratings', evidence:'evidence', overallAvg:'overall_avg', criticalBelow:'critical_below', criticalUnobserved:'critical_unobserved', recommendedDecision:'recommended_decision', finalDecision:'final_decision', strengths:'strengths', priorityDev:'priority_dev', followUp:'follow_up', followUpFocus:'follow_up_focus', comments:'comments', status:'status', submittedAt:'submitted_at', createdAt:'created_at', updatedAt:'updated_at' },
@@ -9036,6 +9045,21 @@ function _lpAgendaBreakRow(a){ return (a?.methods||[]).some(_lpAgendaBreak); }
    the Learning Methods list. It only ever fills a BLANK level - it never overwrites one a designer
    has already set, and they can change what it filled. A method with no suggested level leaves the
    row alone, which is every method until an admin sets one. */
+/* v5.33 (2026-12-17, per Sandra): a method is tagged with the phases it may be chosen in, so the
+   Pre-Training dropdown offers only methods meant for before the session, and so on.
+
+   The preservation rule matters more than the filter: a method ALREADY saved on a row keeps
+   showing there even after an admin narrows its phases, exactly as a deactivated method does
+   today. Otherwise narrowing a method's applicability would silently strip it from training
+   designs that were valid when they were written. Null phases means all phases, so a method an
+   admin has not tagged yet behaves as it always did. */
+function _lpMethodInPhase(m,phase,selectedIds){
+  if(!m) return false;
+  if(selectedIds&&selectedIds.includes(m.id)) return true;   // already on the row: always offered
+  const ph=m.applicablePhases;
+  if(!Array.isArray(ph)||!ph.length) return true;            // untagged = available everywhere
+  return !phase||ph.includes(phase);
+}
 function _lpMethodSuggestedLevel(ids){
   for(const id of (ids||[])){
     const m=Sel.byId(Store.LEARNING_METHODS,id);
@@ -9082,7 +9106,10 @@ function _lpMethodCell(a,i,editable,phase='',allowBreaks=false){
   const wrap=content=>phase?`<div class="lp-design-methods">${content}<button type="button" class="lp-link-btn lp-method-more" aria-controls="${chipsId}" aria-expanded="false" aria-label="Show all learning methods" hidden onclick="lpToggleDesignMethods(this)">Show more</button></div>`:content;
   if(!editable) return wrap(chips);
   // v5.06 (2026-10-15, per Sandra): one multi-select dropdown (checkboxes) instead of adding methods one at a time.
-  const opts=(allowBreaks?_lpAgendaMethods(ids):Sel.all(Store.LEARNING_METHODS)).filter(m=>m.isActive||ids.includes(m.id));
+  const forPhase=phase||(allowBreaks?'during':'');
+  const opts=(allowBreaks?_lpAgendaMethods(ids):Sel.all(Store.LEARNING_METHODS))
+    .filter(m=>m.isActive||ids.includes(m.id))
+    .filter(m=>_lpMethodInPhase(m,forPhase,ids));
   // v5.21 (2026-12-05, per Sandra): checkboxes in every phase. Saved selections stay ticked.
   const change=phaseActivity?`lpPhaseTrainingMethod('${phase}',${i},this.value,this.checked)`:`lpAgendaMethod(${i},this.value,this.checked,true)`;
   const choice='type="checkbox"';
@@ -14044,7 +14071,7 @@ function renderSelList(tab){
   // v5.32 (2026-12-17, per Sandra): Learning Methods shows what each method implies, so the whole
   // mapping is readable at a glance instead of one Edit dialog at a time.
   const isLmTab=tab.key===Store.LEARNING_METHODS;
-  const lmTh=isLmTab?'<th style="width:132px">Suggested level</th><th style="width:140px">Learning time</th>':'';
+  const lmTh=isLmTab?'<th style="width:132px">Suggested level</th><th style="width:150px">Phases</th><th style="width:132px">Learning time</th>':'';
   const listHtml=items.length?`<table class="stg-tbl">
     <thead><tr>
       <th style="cursor:pointer;user-select:none" onclick="_settingsSortToggle('${tab.key}')">Name ${sortArrow}</th>
@@ -14056,7 +14083,9 @@ function renderSelList(tab){
       const stat=item.isActive?'<span class="badge b-active">Active</span>':'<span class="badge b-inactive">Inactive</span>';
       const rowStyle=item.isActive?'':'opacity:.55';
       const typeTd=isVenueTab?`<td>${item.type==='platform'?'<span class="flag-chip fc-idqa">Platform</span>':'<span class="flag-chip fc-trainer">Physical</span>'}</td>`:'';
-      const lmTd=isLmTab?`<td>${item.suggestedLevel?_lpDesignLevelBadge(item.suggestedLevel):'<span class="txt-muted txt-sm">None</span>'}</td><td>${item.countsAsLearningTime===false?'<span class="flag-chip fc-trainer">Not learning time</span>':'<span class="txt-muted txt-sm">Counts</span>'}</td>`:'';
+      const lmPhases=Array.isArray(item.applicablePhases)&&item.applicablePhases.length?item.applicablePhases:LP_DESIGN_PHASE_ORDER;
+      const lmPhTxt=lmPhases.length===3?'<span class="txt-muted txt-sm">All phases</span>':lmPhases.map(ph=>`<span class="flag-chip fc-trainer" style="margin-right:3px">${LP_DESIGN_PHASE_LABELS[ph]||ph}</span>`).join('');
+      const lmTd=isLmTab?`<td>${item.suggestedLevel?_lpDesignLevelBadge(item.suggestedLevel):'<span class="txt-muted txt-sm">None</span>'}</td><td>${lmPhTxt}</td><td>${item.countsAsLearningTime===false?'<span class="flag-chip fc-trainer">Not learning time</span>':'<span class="txt-muted txt-sm">Counts</span>'}</td>`:'';
       return `<tr style="${rowStyle}"><td>${Utils.esc(item.name)}${item.isDefault?' <span class="txt-muted txt-sm">(built-in)</span>':''}${(isVenueTab&&_isOtherVenue(item.id))?' <span class="txt-muted txt-sm">(always available)</span>':''}</td>${typeTd}${lmTd}<td>${stat}</td><td>${rowActions(item)}</td></tr>`;
     }).join('')}</tbody></table>`
     :`<div class="empty-state"><div class="empty-ico">📋</div><div class="empty-title">No items yet</div></div>`;
@@ -14075,7 +14104,11 @@ function openAddSel(key,label){
   if(isVenue){document.getElementById('ms-venue-type-physical').checked=true;document.getElementById('ms-venue-type-platform').checked=false;}
   const isLm=key===Store.LEARNING_METHODS;
   document.getElementById('ms-lm-fields').classList.toggle('hidden',!isLm);
-  if(isLm){document.getElementById('ms-lm-level').value='';document.getElementById('ms-lm-time').checked=true;}
+  if(isLm){
+    document.getElementById('ms-lm-level').value='';
+    document.getElementById('ms-lm-time').checked=true;
+    for(const ph of LP_DESIGN_PHASE_ORDER) document.getElementById('ms-lm-ph-'+ph).checked=true;
+  }
   document.getElementById('ms-save').onclick=saveSel; openModal('sel');
 }
 
@@ -14098,6 +14131,9 @@ function openEditSel(key,id){
     document.getElementById('ms-lm-level').value=item.suggestedLevel||'';
     // Unset (null) means "counts as learning time": the default every existing method keeps.
     document.getElementById('ms-lm-time').checked=item.countsAsLearningTime!==false;
+    // Unset phases means all phases, so show all three ticked.
+    const ph=Array.isArray(item.applicablePhases)&&item.applicablePhases.length?item.applicablePhases:LP_DESIGN_PHASE_ORDER;
+    for(const key of LP_DESIGN_PHASE_ORDER) document.getElementById('ms-lm-ph-'+key).checked=ph.includes(key);
   }
   document.getElementById('ms-save').onclick=saveSel; openModal('sel');
 }
@@ -14115,8 +14151,11 @@ async function saveSel(){
   if(tab2?.isDeliv){data.isID=document.getElementById('ms-deliv-id').checked;data.isCD=document.getElementById('ms-deliv-cd').checked;}
   if(key===Store.VENUES){data.type=document.getElementById('ms-venue-type-platform').checked?'platform':'physical';}
   if(key===Store.LEARNING_METHODS){
+    const phases=LP_DESIGN_PHASE_ORDER.filter(ph=>document.getElementById('ms-lm-ph-'+ph).checked);
+    if(!phases.length){errEl.textContent='Choose at least one training phase for this method.';errEl.style.display='block';return;}
     data.suggestedLevel=document.getElementById('ms-lm-level').value||null;
     data.countsAsLearningTime=document.getElementById('ms-lm-time').checked;
+    data.applicablePhases=phases;
   }
   const saveBtn=document.getElementById('ms-save'); const origTxt=saveBtn?saveBtn.textContent:'';
   if(saveBtn){saveBtn.disabled=true;saveBtn.textContent='Saving…';}
