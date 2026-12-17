@@ -7071,12 +7071,31 @@ function _lpDesignMeasureCell(phase,r,i,editing){
   }
   return '<span class="lp-muted" title="The activity is met when it is done">Complete</span>';
 }
+/* v5.35 (2026-12-17, per Sandra): every row's Method column reads from the Learning Methods list.
+
+   It used to render that list only for a plain activity. The moment a row gained a level it became
+   an assessment and the column switched to LP_L2_TYPES - Knowledge Test, Skills Demonstration and
+   the rest - so picking "Assessment" from the 26 turned into "Skills Demonstration" from a list the
+   owner had just replaced. One list was the whole point of the 17 Dec decision, so the old
+   evaluation vocabulary is gone from this column.
+
+   `type` on an assessment is still written, because _lpL2IsRating reads it to decide whether
+   Measure is a 1-5 rating or a pass mark. lpDesignRowMethods sets it from the chosen method's name,
+   and the two rating methods are in the list, so the capability survives the change. An assessment
+   saved earlier whose type is not a method name keeps that type and shows it as a read-only note
+   until someone picks a method. */
 function _lpDesignMethodCell(phase,r,i,editing,slt){
+  const esc=Utils.esc;
+  if(r.src==='l1') return '<span class="lp-muted">Post-Training Survey</span>';
+  const legacy=r.src!=='act'?String(_lpDesignEvalMethod(r)||'').trim():'';
+  const known=legacy&&Sel.all(Store.LEARNING_METHODS).some(m=>(m.name||'').trim().toLowerCase()===legacy.toLowerCase());
+  const note=legacy&&!known&&!(r.item.methods||[]).length
+    ?`<div class="lp-muted" style="font-size:11px;margin-top:3px" title="Recorded before the method list was unified. Pick a method to replace it.">was: ${esc(legacy)}</div>`:'';
+  return _lpMethodCell(r.item,r.i,editing,phase,false,r.src)+note;
+}
+function _lpDesignMethodCellUnused(phase,r,i,editing,slt){
   const esc=Utils.esc, level=_lpDesignRowLevel(r);
   const evalOpts=LP_DESIGN_EVAL_METHODS[level]||[];
-  const learning=r.src==='act'?_lpMethodCell(r.item,r.i,editing,phase):'';
-  if(r.src==='act') return learning;
-  if(r.src==='l1') return '<span class="lp-muted">Post-Training Survey</span>';
   if(!evalOpts.length) return '<span class="lp-muted">&mdash;</span>';
   const field=r.src==='l2'?'type':'method', value=_lpDesignEvalMethod(r);
   const other=!!value&&!evalOpts.includes(value);
@@ -7184,6 +7203,34 @@ function lpDesignRowField(phase,src,i,field,value){
   }else if(src==='l1'){ return; }
   else _lpDesignWrite(p,src,i,{[field]:field==='required'?!!value:value});
   if(field==='minutes') lpRefreshDuration();
+}
+/* v5.35: one method, written to whichever store the row lives in. For an assessment the chosen
+   method's name is also written to `type`, because _lpL2IsRating reads that to tell a 1-5 rating
+   from a scored test; the two rating methods are in the list, so that still works. */
+function lpDesignRowMethods(phase,src,i,id){
+  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
+  _lpDesignWrite(p,src,i,{methods:id?[id]:[]});
+  if(src==='l2'){
+    const name=id?_lpAgendaMethodName(id):'';
+    _lpDesignWrite(p,src,i,{type:name});
+    if(LP_L2_RATING_TYPES.includes(String(name).trim())) _lpDesignWrite(p,src,i,{passingScore:null});
+  }
+  renderLearningPrograms();
+}
+function lpPhaseTrainingMethodOne(phase,i,id){
+  if(!Object.hasOwn(LP_DESIGN_PHASES,phase)) return;
+  const p=_lpWorking, plan=_lpPhasePlan(p), item=plan?.[phase]?.[i];
+  if(!item||(phase==='pre'&&!plan.preEnabled)||!_lpDesignGuard(p)) return;
+  item.methods=id?[id]:[];
+  if(id&&!item.evaluation){
+    const lv=_lpMethodSuggestedLevel(item.methods);
+    if(lv&&!(lv==='l1'&&phase!=='post')){
+      toast(`Set to ${LP_DESIGN_EVALS[lv]||lv.toUpperCase()} from the method. Change it on the row if that is not right.`,'info');
+      lpDesignRowLevelChange(phase,'act',i,lv);
+      return;
+    }
+  }
+  renderLearningPrograms();
 }
 function lpDesignRowMethod(phase,src,i,value){
   const p=_lpWorking; if(!_lpDesignGuard(p)) return;
@@ -9103,27 +9150,34 @@ function _lpMethodChip(id,i,removable){
   const [bg,fg]=_lpMethodTone(id), name=_lpAgendaMethodName(id)||'Method unavailable';
   return `<span class="lp-mchip" title="${Utils.esc(name)}" style="background:${bg};color:${fg}">${Utils.esc(name)}${removable?`<button type="button" aria-label="Remove ${Utils.esc(name)}" onclick="lpAgendaMethod(${i},'${Utils.esc(id)}',false)">×</button>`:''}</span>`;
 }
-function _lpMethodCell(a,i,editable,phase='',allowBreaks=false){
-  const ids=a.methods||[];
-  const phaseActivity=phase==='pre'||phase==='post';
-  const chipsId=phaseActivity?`lp-mchips-${phase}-${i}`:`lp-mchips-${i}`;
-  const chips=`<span class="lp-mchips${phase?' lp-design-chips':''}" id="${chipsId}">${editable?_lpMethodChipsEdit(ids):ids.map(id=>_lpMethodChip(id,i,false)).join('')||'<span class="lp-muted">—</span>'}</span>`;
-  const wrap=content=>phase?`<div class="lp-design-methods">${content}<button type="button" class="lp-link-btn lp-method-more" aria-controls="${chipsId}" aria-expanded="false" aria-label="Show all learning methods" hidden onclick="lpToggleDesignMethods(this)">Show more</button></div>`:content;
-  if(!editable) return wrap(chips);
-  // v5.06 (2026-10-15, per Sandra): one multi-select dropdown (checkboxes) instead of adding methods one at a time.
+/* v5.35 (2026-12-17, per Sandra): one method per row, so a plain dropdown instead of a checkbox
+   menu. Rows saved with more than one method still show the extras beside the dropdown, greyed,
+   until someone changes the row - at which point it collapses to the one they picked. */
+function _lpMethodCell(a,i,editable,phase='',allowBreaks=false,src='act'){
+  const esc=Utils.esc, ids=a.methods||[];
+  const chipsId=(phase==='pre'||phase==='post')?`lp-mchips-${phase}-${i}`:`lp-mchips-${i}`;
+  if(!editable){
+    const names=ids.map(id=>_lpAgendaMethodName(id)).filter(Boolean);
+    return `<span class="lp-mchips${phase?' lp-design-chips':''}" id="${chipsId}">${names.length?names.map(n=>esc(n)).join(', '):'<span class="lp-muted">&mdash;</span>'}</span>`;
+  }
   const forPhase=phase||(allowBreaks?'during':'');
-  // v5.34 (2026-12-17, per Sandra): alphabetical. With 26 methods the Settings list order is no
-  // longer something anyone can hold in their head, so the dropdown sorts by name.
   const opts=(allowBreaks?_lpAgendaMethods(ids):Sel.all(Store.LEARNING_METHODS))
     .filter(m=>m.isActive||ids.includes(m.id))
     .filter(m=>_lpMethodInPhase(m,forPhase,ids))
-    .sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-  // v5.21 (2026-12-05, per Sandra): checkboxes in every phase. Saved selections stay ticked.
-  const change=phaseActivity?`lpPhaseTrainingMethod('${phase}',${i},this.value,this.checked)`:`lpAgendaMethod(${i},this.value,this.checked,true)`;
-  const choice='type="checkbox"';
-  const none='';
-  return wrap(`<div class="td-viewmenu-wrap lp-mwrap" onclick="event.stopPropagation()"><button type="button" class="lp-mbtn" aria-haspopup="true" aria-label="Select learning methods" onclick="lpMethodMenu(this)">${chips}<span class="lp-mcaret">▾</span></button>
-    <div class="td-viewmenu lp-mmenu">${none}${opts.length?opts.map(m=>`<label class="lp-mopt"><input ${choice} value="${Utils.esc(m.id)}" ${ids.includes(m.id)?'checked':''} ${!m.isActive&&!ids.includes(m.id)?'disabled':''} onchange="${change}"> ${Utils.esc(m.name)}${m.isActive?'':' <span class="lp-muted">(inactive)</span>'}</label>`).join(''):'<div class="lp-muted" style="padding:6px 8px;font-size:12px">No learning methods in Settings → Lists.</div>'}</div></div>`);
+    .sort((x,y)=>(x.name||'').localeCompare(y.name||''));
+  const cur=ids[0]||'';
+  const extra=ids.slice(1).map(id=>_lpAgendaMethodName(id)).filter(Boolean);
+  const change=src&&src!=='act'
+    ? `lpDesignRowMethods('${phase}','${src}',${i},this.value)`
+    : (phase==='pre'||phase==='post')
+      ? `lpPhaseTrainingMethodOne('${phase}',${i},this.value)`
+      : `lpAgendaMethod(${i},this.value,true,false,true)`;
+  const sel=`<select class="form-control" aria-label="Method, row ${i+1}" onchange="${change}">
+    <option value="">&mdash; Select &mdash;</option>
+    ${opts.map(m=>`<option value="${esc(m.id)}"${m.id===cur?' selected':''}${!m.isActive&&m.id!==cur?' disabled':''}>${esc(m.name)}</option>`).join('')}
+  </select>`;
+  const extras=extra.length?`<div class="lp-muted" style="font-size:11px;margin-top:3px" title="Saved with more than one method. Choosing one here replaces them all.">also: ${esc(extra.join(', '))}</div>`:'';
+  return `<div class="lp-design-methods" id="${chipsId}">${sel}${extras}</div>`;
 }
 function _lpMethodChipsEdit(ids){ return ids.length?ids.map(id=>_lpMethodChip(id,0,false)).join(''):'<span class="lp-muted" style="font-size:11.5px">Select methods</span>'; }
 function _lpUpdateDesignMethods(chips){
