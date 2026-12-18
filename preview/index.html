@@ -7206,11 +7206,30 @@ function lpDesignRowObjective(phase,src,i,id,on){
 }
 /* Training Design requirements describe the planned rule. They never write to session results. */
 const LP_COMPLETION={completion:'Completion',score:'Score',rating:'Rating'};
+/* v5.43 (2026-12-18, per Sandra): an L2 row has ONE pass mark, and it is the Score in the
+   Requirement column. There used to be two: the visible Requirement score (completionThreshold)
+   and a separate "session reporting pass mark" (passingScore) reachable only from the row's
+   three-dot menu. The Measure column that once showed passingScore was dropped, so the second
+   number went invisible while still blocking publication - you could type 85% on the row and still
+   be told the row needed a pass mark. The Requirement score now feeds passingScore, which is what
+   Attendance & Performance grades against, and the hidden menu action is gone. */
 function _lpRequirement(item){
-  const kind=Object.hasOwn(LP_COMPLETION,item.completionCriteria)?item.completionCriteria:'';
-  const threshold=Object.hasOwn(item,'completionThreshold')?item.completionThreshold
+  let kind=Object.hasOwn(LP_COMPLETION,item.completionCriteria)?item.completionCriteria:'';
+  // Rows saved before the Requirement column existed carry only passingScore. Read them as Score
+  // so the number shows in the field that now owns it, instead of silently reading as None.
+  if(!kind&&Number.isFinite(Number(item.passingScore))&&String(item.passingScore??'').trim()!=='') kind='score';
+  const threshold=Object.hasOwn(item,'completionThreshold')&&item.completionThreshold!=null?item.completionThreshold
     :kind==='score'?item.passingScore:null;
   return {kind,threshold:threshold??'',scale:item.completionScale??''};
+}
+// The pass mark Attendance & Performance grades a post-test against: the Requirement score, or
+// nothing when the designer did not set one. A rating item never has a pass mark.
+function _lpL2PassMark(item){
+  if(!item||!item.post||_lpL2IsRating(item)) return null;
+  const {kind,threshold}=_lpRequirement(item);
+  if(kind!=='score'||String(threshold).trim()==='') return null;
+  const v=Number(threshold);
+  return Number.isFinite(v)&&v>=0&&v<=100?v:null;
 }
 function _lpRequirementDisabled(item){
   return (item.methods||[]).some(id=>_lpAgendaBreak(id)||/^(meal|breakfast|dinner)$/i.test(_lpAgendaMethodName(id).trim()));
@@ -7266,6 +7285,8 @@ function lpTrainingRequirement(phase,src,i,field,input){
   }else if((field==='completionThreshold'&&(kind==='score'||kind==='rating'))||(field==='completionScale'&&kind==='rating')){
     patch={[field]:value};
   }else return;
+  // v5.43: on an L2 row the Requirement score IS the pass mark, so keep the stored one in step.
+  if(src==='l2') patch={...patch,passingScore:_lpL2PassMark({...item,...patch})};
   if(src==='agenda'||src==='act') Object.assign(item,patch);
   else if(src==='l1'){
     const ec=_lpEvalConfig(p);
@@ -7494,7 +7515,6 @@ function _lpDesignRowHtml(p,phase,r,i,editing,slt,rowCount){
   };
   const moves=LP_DESIGN_PHASE_ORDER.filter(x=>x!==phase&&!(r.src==='act'&&x==='during'));
   const actions=editing?`<td class="lp-tact">${leapRowActions(`activity ${i+1}`,reorderActions(i>0?`lpDesignReorder('${phase}',${i},${i-1})`:'',i+1<rowCount?`lpDesignReorder('${phase}',${i},${i+1})`:'',`lpDesignRowRemove('${phase}','${r.src}',${r.i})`)+
-    (r.src==='l2'&&r.item.post&&!_lpL2IsRating(r.item)?`<button type="button" onclick="lpSessionPassMark('${phase}',${r.i})">Session reporting pass mark</button>`:'')+
     (fixed?'':moves.map(x=>`<button type="button" onclick="lpDesignRowMove('${phase}','${r.src}',${r.i},'${x}')">Move to ${LP_DESIGN_PHASE_LABELS[x]}</button>`).join('')))}</td>`:'';
   return `<tr ${editing?reorderTarget(group,i,`(from,to)=>lpDesignReorder('${phase}',from,to)`):''}>${LP_DESIGN_COLS.map(([key])=>!_lpDesignColumnVisible(key,phase,editing,slt)?'<td aria-hidden="true"></td>':key==='actions'?actions:cell(key)).join('')}</tr>`;
 }
@@ -7766,27 +7786,17 @@ document.addEventListener('keydown',e=>{
   closeRowActions();
   open.querySelector('button')?.focus();
 });
-function lpSessionPassMark(phase,i){
-  const p=_lpCur(), item=p?.assessments?.[i];
-  if(!_lpDesignGuard(p)||!item?.post||_lpL2IsRating(item)) return;
-  closeRowActions();
-  const ask=(value,invalid=false)=>{
-    confirm$('Session reporting pass mark','<label class="form-label" for="lp-session-pass">Passing percentage for '+Utils.esc(item.name||'this assessment')+'</label>'+
-      '<input class="form-control" id="lp-session-pass" type="number" min="0" max="100" step="any" value="'+Utils.esc(value)+'" required>'+
-      (invalid?'<p class="lp-note-err">Enter a numeric percentage from 0 to 100.</p>':''),'Save',()=>{
-        const field=document.getElementById('lp-session-pass');
-        if(!field?.checkValidity()) return setTimeout(()=>ask(field?.value||'',true),0);
-        lpDesignRowField(phase,'l2',i,'passingScore',field.value);
-      });
-    document.getElementById('mc-ok').className='btn btn-primary';
-    document.getElementById('lp-session-pass').focus();
-  };
-  ask(item.passingScore??'');
-}
+/* v5.43: only a row that says Score needs a number, and that number is the one on the row. A
+   post-test set to Completion simply records its scores without a pass or fail. */
 function _lpSessionPassIssue(p){
-  const i=(p.assessments||[]).findIndex(item=>item.post&&!_lpL2IsRating(item)&&
-    (item.passingScore==null||String(item.passingScore).trim()===''||!Number.isFinite(Number(item.passingScore))||Number(item.passingScore)<0||Number(item.passingScore)>100));
-  return i<0?'':'L2 item '+(i+1)+' needs a session reporting pass mark from 0 to 100%.';
+  const i=(p.assessments||[]).findIndex(item=>{
+    if(!item.post||_lpL2IsRating(item)) return false;
+    const {kind,threshold}=_lpRequirement(item);
+    if(kind!=='score') return false;
+    const v=Number(threshold);
+    return String(threshold).trim()===''||!Number.isFinite(v)||v<0||v>100;
+  });
+  return i<0?'':'L2 item '+(i+1)+' needs a Requirement score from 0 to 100%.';
 }
 function lpDesignAddActivity(phase){
   const p=_lpWorking; if(!_lpDesignGuard(p)) return;
@@ -12343,19 +12353,19 @@ async function lpSaveDraft(afterCreate){
     ..._lpDesignPlanningFields(x),...(Number.isFinite(x.seq)?{seq:x.seq}:{})});
   const assessments=[];
   if(ec.l2.enabled) for(const [i,a] of (p.assessments||[]).entries()){
-    const name=(a.name||'').trim(), score=a.passingScore;
+    const name=(a.name||'').trim(), score=_lpRequirement(a).threshold;
     if(strict&&(!name||(!a.pre&&!a.post))) return fail(`L2 item ${i+1} needs a name and Pre, Post, or both.`);
     if(name&&assessments.some(x=>(x.name||'').toLowerCase()===name.toLowerCase())) return fail(`L2 evaluation "${name}" is duplicated.`);
     const rating=_lpL2IsRating(a); // v5.11: rating types have no passing %
     const hasScore=!(score===null||score===undefined||String(score).trim()==='');
-    if(hasScore&&!rating&&(!/^\d+(?:\.\d+)?$/.test(String(score).trim())||Number(score)<0||Number(score)>100)) return fail(`L2 item ${i+1} needs a passing percentage from 0 to 100.`);
+    if(hasScore&&!rating&&(!/^\d+(?:\.\d+)?$/.test(String(score).trim())||Number(score)<0||Number(score)>100)) return fail(`L2 item ${i+1} needs a Requirement score from 0 to 100%.`);
     const type=(a.type||'').trim();
     if(strict&&a._other_type&&!type) return fail(`L2 item ${i+1} needs the Other type specified.`);
     // v5.10 (2026-10-16, per Sandra): retention test = the post-test given again N days after training (same passing %).
     const rDays=String(a.retentionDays??'').trim();
     if(strict&&a.retention&&!a.post) return fail(`L2 item ${i+1}: a retention test re-uses the post-test. Tick Post as well.`);
     if(a.retention&&rDays&&(!/^\d+$/.test(rDays)||Number(rDays)<1||Number(rDays)>365)) return fail(`L2 item ${i+1} needs retention days after training (1–365).`);
-    assessments.push({name,type:type||null,pre:!!a.pre,post:!!a.post,passingScore:a.post&&!rating&&hasScore?Number(score):null,...(a.retention&&a.post&&rDays?{retention:true,retentionDays:Number(rDays)}:{}),...keepPlanning(a)});
+    assessments.push({name,type:type||null,pre:!!a.pre,post:!!a.post,passingScore:_lpL2PassMark(a),...(a.retention&&a.post&&rDays?{retention:true,retentionDays:Number(rDays)}:{}),...keepPlanning(a)});
   }
   if(ec.l3.enabled) for(const [i,x] of ec.l3.items.entries()){
     const days=String(x.daysAfter??'').trim();
@@ -12461,7 +12471,7 @@ function _lpErrorTargetSelector(message){
   if(agendaLevel) return `#lp-design-during-level-${Number(agendaLevel[1])-1}`;
   if(m.startsWith('Agenda item ')||m.startsWith('In-Training activity ')||m.includes('agenda duration')||m.includes('delivery part')) return '.lp-agenda-card';
   if(m.startsWith('L1 ')) return '#lp-eval-l1';
-  const sessionPass=m.match(/^L2 item (\d+) needs a session reporting pass mark/);
+  const sessionPass=m.match(/^L2 item (\d+) needs a Requirement score/);
   if(sessionPass){
     const index=Number(sessionPass[1])-1, item=_lpCur()?.assessments?.[index];
     if(item) return `#lp-design-${_lpEvalPhase('l2',item)}-l2-${index}`;
