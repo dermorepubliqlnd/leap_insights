@@ -1623,10 +1623,13 @@ button.leap-stepper-step{cursor:pointer}
 .lp-obj-edit,.lp-obj-read{display:flex;flex-direction:column;gap:2px}
 .lp-obj-grp,.lp-obj-rblock{padding:8px 0;border-top:1px solid var(--border-lt)}
 .lp-obj-grp:first-child,.lp-obj-rblock:first-child{border-top:0;padding-top:2px}
-.lp-obj-row{display:flex;align-items:center;gap:8px;min-width:0}
+.lp-obj-row{display:flex;align-items:flex-start;gap:8px;min-width:0}
 .lp-obj-row.is-tlo{margin-bottom:4px}
-.lp-obj-row .lp-obj-inp{flex:1;min-width:0;height:32px;padding:4px 10px;font-size:13.5px}
-.lp-obj-row.is-elo .lp-obj-inp{height:30px;font-size:13px}
+/* v5.44: the field wraps to as many lines as the objective needs. min-height keeps a short one the
+   same size it was; the row aligns to the top so the label and the row actions stay put as it grows. */
+.lp-obj-row .lp-obj-inp{flex:1;min-width:0;min-height:32px;height:32px;padding:5px 10px;font-size:13.5px;line-height:1.45;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit}
+.lp-obj-row.is-elo .lp-obj-inp{min-height:30px;height:30px;font-size:13px}
+.lp-obj-row>.lp-tlo-no,.lp-obj-row>.lp-elo-no,.lp-obj-row>.lp-obj-acts,.lp-obj-row>.leap-reorder-grip{margin-top:3px}
 .lp-tlo-no,.lp-elo-no{flex-shrink:0;width:58px;text-align:center;font-variant-numeric:tabular-nums}
 .lp-tlo-no{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.03em;color:#4338ca;background:#eef2ff;border-radius:999px;padding:3px 0}
 .lp-elo-no{font-size:11.5px;font-weight:600;color:var(--text3)}
@@ -2058,6 +2061,15 @@ button.leap-stepper-step{cursor:pointer}
     .lp-mmenu{min-width:210px;max-height:260px;overflow:auto;z-index:60}
     .lp-mopt{display:flex;align-items:center;gap:8px;padding:6px 8px;font-size:12.5px;border-radius:6px;cursor:pointer}
     .lp-mopt:hover{background:#f8fafc}
+    button.lp-mopt{width:100%;border:0;background:none;text-align:left;font:inherit;font-size:12.5px;color:inherit}
+    button.lp-mopt.is-on{background:#eef2ff;color:#4338ca;font-weight:600}
+    .lp-mmenu.has-srch{max-height:none;overflow:visible;display:flex;flex-direction:column;padding-top:0}
+    .lp-mmenu-srch{padding:6px 6px 5px;border-bottom:1px solid var(--border-lt)}
+    .lp-mmenu-srch input{height:30px;font-size:12.5px}
+    .lp-mmenu-list{max-height:220px;overflow:auto;padding:4px 0}
+    .lp-mmenu-foot{border-top:1px solid var(--border-lt);padding:4px 0 0}
+    .lp-mmenu-empty{padding:6px 8px;font-size:11.5px;color:var(--text3)}
+    .lp-design-evaluator .lp-objbtn{width:100%}
     .lp-msel{height:24px;font-size:11px;border:1px dashed #93c5fd;border-radius:6px;color:var(--pri);background:#f8fbff;padding:0 4px;font-family:var(--font);max-width:110px}
     .lp-side-sec{border-top:1px solid var(--border-lt);padding-top:10px;margin-top:10px}
     .lp-side-sec .lp-team-h-row{margin-bottom:6px;font-size:12.5px}
@@ -7080,7 +7092,7 @@ function _lpObjectivesHtml(p,editing){
       <div class="lp-obj-grp">
       <div class="lp-obj-row is-tlo" ${reorderTarget('tlo',ti,'lpTloDrop')}>
         ${tlos.length>1?reorderGrip('tlo',ti):''}<span class="lp-tlo-no">TLO ${ti+1}</span>
-        <input id="lp-tlo-${ti}" class="form-control lp-obj-inp" maxlength="600" value="${esc(t.text||'')}" aria-label="Terminal objective ${ti+1}" placeholder="Conduct an effective coaching conversation." oninput="lpObjectiveField('tlo',${ti},null,this.value)">
+        <textarea id="lp-tlo-${ti}" class="form-control lp-obj-inp" rows="1" maxlength="600" aria-label="Terminal objective ${ti+1}" placeholder="Conduct an effective coaching conversation." oninput="lpObjectiveField('tlo',${ti},null,this.value);_lpAutoGrow(this)" onkeydown="if(event.key==='Enter')event.preventDefault()">${esc(t.text||'')}</textarea>
         <span class="lp-obj-acts">
           <button type="button" class="lp-obj-add is-inline" onclick="lpObjectiveAdd(${ti})">+ ELO</button>
           ${leapRowActions(`TLO ${ti+1}`,reorderActions(ti>0?`lpTloMove(${ti},-1)`:'',ti<tlos.length-1?`lpTloMove(${ti},1)`:'',`lpTloRemove(${ti})`))}
@@ -7089,7 +7101,7 @@ function _lpObjectivesHtml(p,editing){
       <div class="lp-elo-group">
         ${(t.elos||[]).map((e,ei)=>`<div class="lp-obj-row is-elo" ${reorderTarget(`elo-${ti}`,ei,`(from,to)=>lpEloDrop(${ti},from,to)`)}>
           ${t.elos.length>1?reorderGrip(`elo-${ti}`,ei):''}<span class="lp-elo-no">ELO ${ti+1}.${ei+1}</span>
-          <input id="lp-elo-${ti}-${ei}" class="form-control lp-obj-inp" maxlength="400" value="${esc(e.text||'')}" aria-label="Enabling objective ${ti+1}.${ei+1}" placeholder="Participants will be able to…" oninput="lpObjectiveField('elo',${ti},${ei},this.value)">
+          <textarea id="lp-elo-${ti}-${ei}" class="form-control lp-obj-inp" rows="1" maxlength="400" aria-label="Enabling objective ${ti+1}.${ei+1}" placeholder="Participants will be able to…" oninput="lpObjectiveField('elo',${ti},${ei},this.value);_lpAutoGrow(this)" onkeydown="if(event.key==='Enter')event.preventDefault()">${esc(e.text||'')}</textarea>
           <span class="lp-obj-acts">
             ${leapRowActions(`ELO ${ti+1}.${ei+1}`,reorderActions(ei>0?`lpObjectiveMove(${ti},${ei},-1)`:'',ei<t.elos.length-1?`lpObjectiveMove(${ti},${ei},1)`:'',`lpObjectiveRemove(${ti},${ei})`))}
           </span>
@@ -7490,11 +7502,37 @@ function _lpDesignLevelCellUnused(phase,r,i,editing){
   if(!editing) return _lpDesignLevelBadge(level)||'<span class="lp-muted">&mdash;</span>';
   return `<select class="form-control" aria-label="Kirkpatrick level, row ${i+1}" title="Leave blank for an ordinary activity such as a discussion" style="${_lpDesignLevelColor(level)}" onchange="lpDesignRowLevelChange('${phase}','${r.src}',${r.i},this.value)">${_lpDesignOptions(_lpDesignLevelChoices(phase,level),level,'None')}</select>`;
 }
+/* v5.44 (2026-12-18, per Sandra): Evaluator was a native <input list> combo - the one control on the
+   row that rendered in the browser's own style instead of the app's, which UI standard B1 rules out.
+   It is the same popover Method and Objectives use now, with search, the standard roles, and a
+   pinned "use what I typed" option so a name outside the list is still allowed. */
 function _lpDesignEvaluatorCell(phase,r,i,editing){
-  const esc=Utils.esc;
+  const esc=Utils.esc, value=r.item.responsible||'';
   if(r.src!=='l3') return '<span class="lp-muted">&mdash;</span>';
-  if(!editing) return r.item.responsible?esc(r.item.responsible):'<span class="lp-muted">Not set</span>';
-  return `<input class="form-control" list="lp-l3-resp" type="text" maxlength="120" aria-label="Evaluator, row ${i+1}" value="${esc(r.item.responsible||'')}" placeholder="e.g. Immediate Supervisor" oninput="lpDesignRowField('${phase}','l3',${r.i},'responsible',this.value)">`;
+  if(!editing) return value?esc(value):'<span class="lp-muted">Not set</span>';
+  const key=`${phase}-l3-${r.i}`;
+  const opt=v=>`<button type="button" class="lp-mopt${v===value?' is-on':''}" data-v="${esc(v)}" onclick="lpDesignEvaluatorPick(this)"><span class="lp-mopt-t">${esc(v)}</span></button>`;
+  return `<div class="lp-design-evaluator td-viewmenu-wrap lp-objwrap" data-evwrap data-phase="${esc(phase)}" data-idx="${r.i}" data-key="${esc(key)}" onclick="event.stopPropagation()">
+    <button type="button" class="lp-objbtn" aria-haspopup="true" aria-label="Evaluator, row ${i+1}" title="Who carries out this follow-through" onclick="lpMethodMenu(this)"><span id="lp-evsum-${esc(key)}">${value?esc(value):'<span class="lp-muted">&mdash; Select &mdash;</span>'}</span><span class="lp-objbtn-car">&#9662;</span></button>
+    <div class="td-viewmenu lp-mmenu lp-objmenu has-srch">
+      ${_lpMenuSearchHtml('Search or type a name')}
+      <div class="lp-mmenu-list">
+        ${value?`<button type="button" class="lp-mopt" data-v="" onclick="lpDesignEvaluatorPick(this)"><span class="lp-mopt-t lp-muted">&mdash; None &mdash;</span></button>`:''}
+        ${LP_L3_RESPONSIBLE.map(opt).join('')}
+        <div class="lp-mmenu-empty" style="display:none">No matches.</div>
+      </div>
+      <div class="lp-mmenu-foot"><button type="button" class="lp-mopt" data-free data-v="" style="display:none" onclick="lpDesignEvaluatorPick(this)"><span class="lp-mopt-t">Use &ldquo;<b></b>&rdquo;</span></button></div>
+    </div></div>`;
+}
+function lpDesignEvaluatorPick(btn){
+  const wrap=btn.closest('[data-evwrap]'); if(!wrap) return;
+  const v=String(btn.dataset.v||'').slice(0,120);
+  lpDesignRowField(wrap.dataset.phase,'l3',Number(wrap.dataset.idx),'responsible',v);
+  const sum=document.getElementById('lp-evsum-'+wrap.dataset.key);
+  if(sum) sum.innerHTML=v?Utils.esc(v):'<span class="lp-muted">&mdash; Select &mdash;</span>';
+  wrap.querySelectorAll('.lp-mopt').forEach(o=>o.classList.toggle('is-on',!!v&&o.dataset.v===v));
+  wrap.classList.remove('open');
+  wrap.querySelector('.lp-objbtn')?.focus();
 }
 function _lpDesignRowHtml(p,phase,r,i,editing,slt,rowCount){
   const group=`phase-${phase}`;
@@ -7559,7 +7597,6 @@ function _lpDesignPhaseHtml(p,phase,editing){
   return `<section id="lp-design-${phase}" class="card lp-card lp-design-card" data-lp-design-phase="${phase}" aria-labelledby="lp-design-heading-${phase}">
     ${_lpDesignHeader(p,phase,title,icon,`<span class="lp-design-phase-total" id="lp-design-phase-total-${phase}">${_lpDesignPhaseTotal(p,phase,enabled?rows:[])}</span>`,pre?`${editing?`<label class="lp-switch"><input id="lp-design-pre-toggle" type="checkbox" role="switch" aria-label="Enable Pre-Training" ${enabled?'checked':''} onchange="lpDesignActivity('pre',0,'enabled',this.checked)"><span class="lp-switch-track"></span></label>`:''}<span class="lp-eval-state">${enabled?'Enabled':'Off'}</span>`:'')}
     <div id="lp-design-body-${phase}" class="lp-design-body"${collapsed?' hidden':''}>
-      ${phase==='post'&&editing?`<datalist id="lp-l3-resp">${LP_L3_RESPONSIBLE.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`:''}
       ${enabled?`${table}${_lpDesignAddBar(phase,editing)}${editing&&pre?'<p class="lp-muted lp-design-note">Same day means before training starts.</p>':''}`:rows.length&&editing?'<p class="lp-muted lp-design-note">Previously entered activities will reappear when Pre-Training is enabled.</p>':'<p class="lp-muted lp-design-note">Pre-Training is turned off.</p>'}
     </div>
   </section>`;
@@ -9906,7 +9943,10 @@ function _lpMethodCell(a,i,editable,phase='',allowBreaks=false,src='act'){
   return `<div class="lp-design-methods">
     <div class="td-viewmenu-wrap lp-objwrap" onclick="event.stopPropagation()">
       <button type="button" class="lp-objbtn" aria-haspopup="true" title="Learning methods used in this activity" onclick="lpMethodMenu(this)"><span id="lp-msum-${key}">${summary}</span><span class="lp-objbtn-car">&#9662;</span></button>
-      <div class="td-viewmenu lp-mmenu lp-objmenu" id="lp-mmenu-${key}">${body}</div>
+      <div class="td-viewmenu lp-mmenu lp-objmenu has-srch" id="lp-mmenu-${key}">
+        ${_lpMenuSearchHtml('Search methods')}
+        <div class="lp-mmenu-list">${body}<div class="lp-mmenu-empty" style="display:none">No methods match.</div></div>
+      </div>
     </div>${_lpMethodClashHtml(ids,key)}</div>`;
 }
 function _lpMethodChipsEdit(ids){ return ids.length?ids.map(id=>_lpMethodChip(id,0,false)).join(''):'<span class="lp-muted" style="font-size:11.5px">Select methods</span>'; }
@@ -9917,6 +9957,16 @@ function _lpUpdateDesignMethods(chips){
   if(more.hidden&&chips.classList.contains('is-expanded')) lpToggleDesignMethods(more);
 }
 let _lpDesignMethodsObserver;
+/* v5.44 (2026-12-18, per Sandra): a TLO is a sentence, not a line. The objective fields were
+   single-line inputs, so anything past the field width scrolled out of sight and could only be read
+   by dragging the caret. They are auto-growing textareas now: one row when short, as many as the
+   text needs, no scrollbar, and Enter is left to the form rather than inserting a newline. */
+function _lpAutoGrow(el){
+  if(!el) return;
+  el.style.height='auto';
+  el.style.height=(el.scrollHeight+2)+'px';
+}
+function _lpAutoGrowAll(root){ (root||document).querySelectorAll('textarea.lp-obj-inp').forEach(_lpAutoGrow); }
 function _lpObserveDesignMethods(root){
   _lpDesignMethodsObserver?.disconnect();
   const lists=root.querySelectorAll('.lp-design-chips');
@@ -9948,6 +9998,45 @@ function lpPhaseTrainingMethod(phase,i,id,on=true){
   if(!_lpMethodCellRefresh(_lpMethodKey(phase,'act',i),item.methods)) renderLearningPrograms();
 }
 // Opens the method checklist as a fixed-position popover so the table's scroll area does not clip it.
+/* v5.44 (2026-12-18, per Sandra; UI standard B1): the row pickers get a search box. 26 learning
+   methods is well past the ~7 where scanning stops working, and B1 asks for search on any list that
+   long or any list of people. Same popover as before, so Method, Objectives and Evaluator stay one
+   component; the search row is sticky and the options scroll under it. */
+function _lpMenuSearchHtml(placeholder){
+  return `<div class="lp-mmenu-srch"><input type="search" class="form-control" placeholder="${Utils.esc(placeholder)}" autocomplete="off" aria-label="${Utils.esc(placeholder)}" oninput="_lpMenuFilter(this)" onkeydown="_lpMenuSearchKey(event,this)"></div>`;
+}
+function _lpMenuFilter(input){
+  const menu=input.closest('.lp-mmenu'); if(!menu) return;
+  const q=(input.value||'').trim().toLowerCase();
+  let shown=0;
+  menu.querySelectorAll('.lp-mopt:not([data-free])').forEach(o=>{
+    const hit=!q||(o.textContent||'').toLowerCase().includes(q);
+    o.style.display=hit?'':'none';
+    if(hit) shown++;
+  });
+  const free=menu.querySelector('.lp-mopt[data-free]');
+  if(free){
+    const typed=(input.value||'').trim();
+    const exact=[...menu.querySelectorAll('.lp-mopt:not([data-free])')].some(o=>(o.dataset.v||'').toLowerCase()===q);
+    free.style.display=typed&&!exact?'':'none';
+    free.dataset.v=typed;
+    const b=free.querySelector('b'); if(b) b.textContent=typed;
+  }
+  const empty=menu.querySelector('.lp-mmenu-empty');
+  if(empty) empty.style.display=(shown||(free&&free.style.display!=='none'))?'none':'';
+}
+function _lpMenuSearchKey(ev,input){
+  const wrap=input.closest('.td-viewmenu-wrap');
+  if(ev.key==='Escape'){ ev.preventDefault(); wrap?.classList.remove('open'); wrap?.querySelector('.lp-objbtn')?.focus(); return; }
+  if(ev.key!=='Enter') return;
+  ev.preventDefault();
+  const menu=input.closest('.lp-mmenu');
+  const first=[...menu.querySelectorAll('.lp-mopt')].find(o=>o.style.display!=='none');
+  if(!first) return;
+  const box=first.querySelector('input[type=checkbox]');
+  if(box){ box.checked=!box.checked; box.dispatchEvent(new Event('change',{bubbles:true})); }
+  else first.click();
+}
 function lpMethodMenu(btn){
   const w=btn.closest('.td-viewmenu-wrap'), was=w.classList.contains('open');
   document.querySelectorAll('.td-viewmenu-wrap.open').forEach(x=>x.classList.remove('open'));
@@ -9956,6 +10045,16 @@ function lpMethodMenu(btn){
   const m=w.querySelector('.lp-mmenu'), r=btn.getBoundingClientRect();
   m.style.position='fixed'; m.style.left=Math.min(r.left,window.innerWidth-230)+'px';
   const below=window.innerHeight-r.bottom; m.style.top=(below>260?r.bottom+4:Math.max(8,r.top-4-Math.min(260,m.scrollHeight)))+'px';
+  const q=m.querySelector('.lp-mmenu-srch input');
+  if(q){ q.value=''; _lpMenuFilter(q); setTimeout(()=>q.focus(),20); }
+}
+/* B1 asks that a picker close on Escape or a click outside. These popovers only closed when
+   another opened or the page re-rendered, so one left open followed you down the table. */
+if(!window.__lpMenuBound){
+  window.__lpMenuBound=true;
+  const shut=()=>document.querySelectorAll('.lp-objwrap.open').forEach(x=>x.classList.remove('open'));
+  document.addEventListener('click',e=>{ if(!e.target.closest('.lp-objwrap')) shut(); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape') shut(); });
 }
 function lpAgendaObjective(i,id,on){
   const p=_lpCur(); if(!p||!_lpEditMode||!p.agenda?.[i]) return;
@@ -12522,6 +12621,7 @@ function renderLearningPrograms(){
   if(_lpDetailId&&!p) _lpDetailId=null;
   root.innerHTML=p?_lpDetailHtml(p):_lpListHtml();
   _lpObserveDesignMethods(root);
+  _lpAutoGrowAll(root);
   _lpWizSyncBulk();
   if(!document.getElementById('view-learning-programs').classList.contains('hidden')){
     const creating=p?.id==='__draft__'||_lpWizOn(p);
