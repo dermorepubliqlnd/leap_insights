@@ -1536,6 +1536,9 @@ button.leap-stepper-step{cursor:pointer}
 .lp-contrib-tags .badge{background:var(--pri-lt);color:var(--text2)}
 .lp-contrib-owner{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
 .lp-compliance-chip{background:#fef3c7;color:#92400e;font-size:10.5px;font-weight:600;vertical-align:middle}
+.lp-ce-dates{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.lp-ce-f{display:grid;gap:4px;font-size:12.5px;font-weight:600;color:var(--text2)}
+@media(max-width:520px){.lp-ce-dates{grid-template-columns:1fr}}
 .lp-contrib-owner input[type=checkbox]{width:16px;height:16px;accent-color:var(--pri,#2563eb);cursor:pointer}
 .lp-contrib-owner input[type=checkbox]:disabled{cursor:not-allowed;opacity:.45}
 .lp-owner-mark{color:#15803d;font-weight:700}
@@ -8139,26 +8142,30 @@ function _lpContributionTypes(c,linkedSme){
 function _lpContributionChips(c,linkedSme){
   return _lpContributionTypes(c,linkedSme).map(([,label])=>`<span class="badge">${label}</span>`).join('');
 }
+/* v5.46 (2026-12-18, per Sandra): Edit is the one place a contributor is changed. It used to hold
+   the contribution tags alone, with the effective dates behind a second menu item and ownership
+   behind a third - three ways in to change one person's row. All three live here now: what they do,
+   whether they own the training, and from when. The dates take any value, past or future, with no
+   admin gate: someone often takes a training over weeks before anyone records it, and recording
+   that late is ordinary work, not a correction. The search box over two checkboxes is gone. */
 function _lpContributorEditDialog(){
   return `<dialog id="lp-contributor-edit" class="lp-team-add-dialog" aria-labelledby="lp-edit-contrib-title"><form onsubmit="event.preventDefault();lpContribSaveEdit(this)">
     <h4 class="lp-card-t" id="lp-edit-contrib-title">Edit Contributor</h4><p class="lp-muted" data-person></p>
-    <fieldset class="lp-contrib-add-types"><legend>Contributions</legend><div style="width:100%"><input type="search" class="form-control" aria-label="Search contributions" placeholder="Search contributions" oninput="lpContribFilter(this)" autofocus>
-      ${LP_DESIGN_CONTRIBUTIONS.map(([key,label])=>`<label class="msdd-opt" data-name="${label.toLowerCase()}"><input type="checkbox" name="contribution" value="${key}"> ${label}</label>`).join('')}
-      <div class="msdd-empty hidden" role="status">No matching contributions.</div>
+    <fieldset class="lp-contrib-add-types"><legend>Contributions</legend><div style="width:100%">
+      ${LP_DESIGN_CONTRIBUTIONS.map(([key,label])=>`<label class="msdd-opt"><input type="checkbox" name="contribution" value="${key}"> ${label}</label>`).join('')}
     </div></fieldset>
+    <div class="lp-ce-dates">
+      <label class="lp-ce-f"><span>Effective From <span class="req">*</span></span><input type="date" class="form-control" name="startDate" required></label>
+      <label class="lp-ce-f"><span>Effective To <span class="lp-muted">(blank = current)</span></span><input type="date" class="form-control" name="endDate"></label>
+    </div>
+    <label class="lp-switch-row" for="lp-ce-owner">
+      <span class="lp-switch-tx"><b>Training Owner</b><span data-owner-note></span></span>
+      <span class="lp-switch"><input type="checkbox" id="lp-ce-owner" name="owner" role="switch"><span class="lp-switch-track"></span></span>
+    </label>
     <p class="lp-muted hidden" data-linked-sme>This SME is linked from the roster or contact directory. Use Unlink SME to remove that link.</p>
+    <p class="lp-field-err hidden" role="alert"></p>
     <div class="lp-wz-foot"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button><button type="submit" class="btn btn-primary">Save Contributor</button></div>
   </form></dialog>`;
-}
-function lpContribFilter(input){
-  const panel=input.parentElement, query=input.value.trim().toLowerCase();
-  let matches=0;
-  panel.querySelectorAll('[data-name]').forEach(option=>{
-    const show=option.dataset.name.includes(query);
-    option.classList.toggle('hidden',!show);
-    if(show) matches++;
-  });
-  panel.querySelector('.msdd-empty').classList.toggle('hidden',matches>0);
 }
 function _lpEditableContribution(id){
   const p=_lpCur(); if(!(_lpWizOn(p)||_lpPublishedWorkspace(p)&&_lpTab==='overview')||_lpInReview(p)||!_lpEditMode||!_lpCanManageContrib(p)) return null;
@@ -8170,28 +8177,55 @@ function _lpEditableContribution(id){
 function lpContribOpenEdit(id){
   const assignment=_lpEditableContribution(id), dialog=document.getElementById('lp-contributor-edit');
   if(!assignment||!dialog) return;
-  const {row,linkedSme}=assignment, form=dialog.querySelector('form'), search=form.querySelector('input[type=search]');
+  const {list,row,linkedSme}=assignment, form=dialog.querySelector('form');
   const selected=new Set(_lpContributionTypes(row,linkedSme).map(([key])=>key));
   form.reset(); dialog.dataset.assignmentId=id;
   form.querySelector('[data-person]').textContent=_lpName(row.profileId);
   form.querySelector('[data-linked-sme]').classList.toggle('hidden',!linkedSme);
-  for(const input of form.querySelectorAll('[name=contribution]')){
-    input.checked=selected.has(input.value);
-  }
-  lpContribFilter(search); dialog.showModal();
+  for(const input of form.querySelectorAll('[name=contribution]')) input.checked=selected.has(input.value);
+  form.elements.startDate.value=row.startDate||'';
+  form.elements.endDate.value=row.endDate||'';
+  const owner=list.find(c=>c.trainingOwner&&_lpContribCurrent(c));
+  const isOwner=!!row.trainingOwner;
+  form.elements.owner.checked=isOwner;
+  form.elements.owner.disabled=!DB.byId(row.profileId);
+  form.querySelector('[data-owner-note]').textContent=isOwner
+    ?'Accountable for keeping this training current. Untick to hand it over.'
+    :owner?`Currently ${_lpName(owner.profileId)}. Ticking this transfers ownership.`
+    :'No one owns this training yet. Tick to make this person accountable for keeping it current.';
+  form.querySelector('[role=alert]').classList.add('hidden');
+  dialog.showModal();
 }
 async function lpContribSaveEdit(form){
   const dialog=form.closest('dialog'), assignment=_lpEditableContribution(dialog.dataset.assignmentId);
   const submit=form.querySelector('[type=submit]');
   if(!assignment||submit.disabled) return;
   const {p,list,row}=assignment;
+  const err=form.querySelector('[role=alert]');
+  const fail=m=>{ err.textContent=m; err.classList.remove('hidden'); };
+  const start=form.elements.startDate.value||'', end=form.elements.endDate.value||'';
+  if(!start) return fail('Effective from is required.');
+  if(end&&end<start) return fail('Effective to cannot be before effective from.');
+  err.classList.add('hidden');
   const selected=new Set([...form.querySelectorAll('[name=contribution]:checked')].map(input=>input.value));
   const work=LP_WORK.map(([key])=>key).filter(key=>selected.has(key));
-  const previous=_lpContribWork(row);
-  if(work.length!==previous.length||work.some(key=>!previous.includes(key))) row.work=work;
+  const previous=_lpContribWork(row), beforeDates=`${row.startDate||'\u2014'} \u2192 ${row.endDate||'current'}`;
+  const notes=[];
+  if(work.length!==previous.length||work.some(key=>!previous.includes(key))){ row.work=work; notes.push('contributions'); }
+  if((row.startDate||'')!==start||(row.endDate||'')!==(end||null)){
+    row.startDate=start; row.endDate=end||null;
+    notes.push(`dates ${beforeDates} \u2192 ${start} \u2192 ${end||'current'}`);
+  }
+  const wantsOwner=form.elements.owner.checked&&!form.elements.owner.disabled;
+  if(wantsOwner&&!row.trainingOwner){ _lpAssignTrainingOwner(list,row); notes.push('training owner'); }
+  else if(!wantsOwner&&row.trainingOwner){ delete row.trainingOwner; notes.push('training owner cleared'); }
+  if(!_lpContribCurrent(row)&&row.primary) row.primary=false;
   submit.disabled=true;
   try{
-    if(await _lpPersist(p.id,{contributors:list})){ dialog.close(); renderLearningPrograms(); }
+    if(await _lpPersist(p.id,{contributors:list})){
+      if(notes.length) _lpAudit('update','Learning Program',p.id,`Updated ${_lpName(row.profileId)} on ${p.code||p.title}: ${notes.join('; ')}`);
+      dialog.close(); renderLearningPrograms();
+    }
   }finally{ submit.disabled=false; }
 }
 async function lpContribSetOwner(id,checked){
@@ -10796,7 +10830,6 @@ function _lpDetailHtml(p){
     const acts=manage?[
       current&&!c.primary?`<button class="btn btn-ghost btn-xs" title="Make main ${esc(c.role||'contributor')}" onclick="lpContribPrimary('${esc(c.id)}')">Make main</button>`:'',
       current&&!canRemove&&(!c.endDate||Auth.isAdmin)?`<button class="btn btn-ghost btn-xs" onclick="lpContribEnd('${esc(c.id)}')">End</button>`:'',
-      (Auth.isAdmin||!used)?`<button class="btn btn-ghost btn-xs" title="Change the effective from / to dates" onclick="lpContribDates('${esc(c.id)}')">Dates</button>`:'',
       canRemove?`<button class="lp-icon-btn" title="Remove (added by mistake)" onclick="lpContribRemove('${esc(c.id)}')">${_lpIc(LP_IC.x)}</button>`:''
     ].join(''):'';
     if(setup){
@@ -10814,7 +10847,6 @@ function _lpDetailHtml(p){
         current&&c.trainingOwner&&['Clear Training Owner',`lpContribSetOwner('${id}',false)`],
         current&&!c.primary&&['Make main for this role',`lpContribPrimary('${id}')`],
         current&&!canRemove&&(!c.endDate||Auth.isAdmin)&&['End assignment',`lpContribEnd('${id}')`],
-        (Auth.isAdmin||!used)&&['Change effective dates',`lpContribDates('${id}')`],
         canRemove&&['Remove contributor',`lpContribRemove('${id}')`],
         linkedSme&&manageSmes&&['Unlink SME',`lpPeopleRemove('${esc(linkedSme.id)}')`],
       ]):'';
@@ -11901,30 +11933,6 @@ function lpContribEnd(cid){
     c.endDate=end;
     if(c.primary){ const nid=document.getElementById('lp-next-main')?.value; const n=list.find(x=>x.id===nid); if(n){ c.primary=false; n.primary=true; } else if(end<_lpToday()) c.primary=false; }
     if(await _lpPersist(p.id,{contributors:list})){ _lpAudit('update','Learning Program',p.id,`Ended contributor ${_lpName(c.profileId)} (${c.role}) on ${p.code||p.title} as of ${end}`); renderLearningPrograms(); toast('Assignment ended. Past credit is kept.','success'); }
-  });
-  document.getElementById('mc-ok').className='btn btn-primary';
-}
-/* v5.41 (2026-12-18, per Sandra): backdating an Effective From is ordinary editing, not an admin
-   correction - someone often takes a training over weeks before anyone records it. Anyone who can
-   manage contributors may change the dates while the program has no delivered sessions. Once
-   sessions exist the dates move KPI credit, so it stays admin-only and keeps asking for a reason. */
-function lpContribDates(cid){
-  const p=_lpCur(); if(!_lpCanManageContrib(p)) return;
-  const list=_lpContribList(p), c=list.find(x=>x.id===cid); if(!c) return;
-  const used=p.id!=='__draft__'&&_lpHasUsedSessions(p);
-  if(used&&!Auth.isAdmin) return toast('This program has delivered sessions. Ask an administrator to change assignment dates.','error');
-  confirm$(used?'Correct assignment dates':'Change effective dates',`<p>${used?`Correct the dates for <b>${Utils.esc(_lpName(c.profileId))}</b> (${Utils.esc(c.role||'')}). KPI credit for affected sessions follows the new dates.`:`Set when <b>${Utils.esc(_lpName(c.profileId))}</b> (${Utils.esc(c.role||'')}) took this training on. Backdate it if they started before it was recorded here.`}</p>
-    <label class="form-label" for="lp-cd-start">Effective from</label><input type="date" class="form-control" id="lp-cd-start" value="${Utils.esc(c.startDate||'')}">
-    <label class="form-label" for="lp-cd-end" style="margin-top:10px">Effective to (blank = current)</label><input type="date" class="form-control" id="lp-cd-end" value="${Utils.esc(c.endDate||'')}">
-    ${used?`<label class="form-label" for="lp-cd-reason" style="margin-top:10px">Reason for correction *</label><textarea class="form-control" id="lp-cd-reason" rows="2" placeholder="e.g. Ben took over in September; handover was logged late."></textarea>`:''}`,used?'Save Correction':'Save Dates',async()=>{
-    const start=document.getElementById('lp-cd-start')?.value||'', end=document.getElementById('lp-cd-end')?.value||'', reason=(document.getElementById('lp-cd-reason')?.value||'').trim();
-    if(!start){ toast('Effective from is required.','error'); return setTimeout(()=>lpContribDates(cid),0); }
-    if(end&&end<start){ toast('Effective to cannot be before effective from.','error'); return setTimeout(()=>lpContribDates(cid),0); }
-    if(used&&!reason){ toast('Add a reason for the correction.','error'); return setTimeout(()=>lpContribDates(cid),0); }
-    const before=`${c.startDate||'—'} → ${c.endDate||'current'}`;
-    c.startDate=start; c.endDate=end||null;
-    if(!_lpContribCurrent(c)&&c.primary) c.primary=false;
-    if(await _lpPersist(p.id,{contributors:list})){ _lpAudit('update','Learning Program',p.id,`Changed assignment dates for ${_lpName(c.profileId)} on ${p.code||p.title}: ${before} changed to ${start} → ${end||'current'}.${reason?' Reason: '+reason:''}`); renderLearningPrograms(); toast('Assignment dates saved.','success'); }
   });
   document.getElementById('mc-ok').className='btn btn-primary';
 }
