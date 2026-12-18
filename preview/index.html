@@ -6989,7 +6989,7 @@ function _lpDesignSummary(p,slt){
 const LP_DESIGN_PHASE_ORDER=['pre','during','post'];
 const LP_DESIGN_EVAL_SRC={l2:'l2',l3:'l3',l4:'l4'};
 // Which evaluation methods a level offers. L4 measures are free text, so the list is empty.
-const LP_DESIGN_EVAL_METHODS={l1:['Post-Training Survey'],l2:LP_L2_TYPES,l3:LP_L3_METHODS,l4:[]};
+const LP_DESIGN_EVAL_METHODS={get l1(){return [_lpL1MethodName()];},l2:LP_L2_TYPES,l3:LP_L3_METHODS,l4:[]};
 
 function _lpEvalPhase(src,item){
   const stored=String(item?.phase||'');
@@ -7051,17 +7051,31 @@ function _lpDesignNextSeq(p,phase){
   const rows=_lpDesignRows(p,phase);
   return rows.reduce((m,r)=>Math.max(m,Number(r.item?.seq)||0),rows.length)+1;
 }
+/* v5.49 (2026-12-18, per Sandra): the L1 row's name and method come from the Learning Methods
+   list, not from a string in the code. The list names the L1 method (currently "Training Feedback",
+   suggested level L1, Post-Training only); whatever an admin renames it to is what this row reads.
+   Falls back to the old literal only if the list has no active L1 method at all, so the row can
+   never render nameless. CSAT/NPS targets are untouched - they are set per program family and the
+   survey itself is a session-level link. */
+function _lpL1MethodName(){
+  const all=Sel.all(Store.LEARNING_METHODS)||[];
+  const pick=all.filter(m=>m&&m.suggestedLevel==='l1'&&m.isActive!==false)
+                .sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')))[0]
+            || all.filter(m=>m&&m.suggestedLevel==='l1')
+                .sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')))[0];
+  return (pick&&String(pick.name||'').trim())||'Post-Training Survey';
+}
 function _lpDesignRowLevel(r){ return r.src==='act'?(r.item.evaluation||''):r.src; }
 function _lpDesignTitleField(src){ return src==='l2'?'name':'title'; }
 function _lpDesignRowTitle(r){
-  if(r.src==='l1') return 'Post-Training Survey';
+  if(r.src==='l1') return _lpL1MethodName();
   if(r.src==='l2') return r.item.name||'';
   if(r.src==='l3') return r.item.title||r.item.method||'';
   if(r.src==='l4') return r.item.title||r.item.measure||'';
   return r.item.title||'';
 }
 function _lpDesignEvalMethod(r){
-  if(r.src==='l1') return 'Post-Training Survey';
+  if(r.src==='l1') return _lpL1MethodName();
   if(r.src==='l2') return r.item.type||'';
   if(r.src==='l3') return r.item.method||'';
   return '';
@@ -7522,7 +7536,7 @@ function _lpDesignMeasureCell(phase,r,i,editing){
    until someone picks a method. */
 function _lpDesignMethodCell(phase,r,i,editing,slt){
   const esc=Utils.esc;
-  if(r.src==='l1') return '<span class="lp-muted">Post-Training Survey</span>';
+  if(r.src==='l1') return '<span class="lp-muted">'+Utils.esc(_lpL1MethodName())+'</span>';
   const legacy=r.src!=='act'?String(_lpDesignEvalMethod(r)||'').trim():'';
   const known=legacy&&Sel.all(Store.LEARNING_METHODS).some(m=>(m.name||'').trim().toLowerCase()===legacy.toLowerCase());
   const note=legacy&&!known&&!(r.item.methods||[]).length
@@ -7750,7 +7764,7 @@ function _lpDesignTakeRow(p,phase,src,i){
   if(src==='l1'){
     const ec=_lpEvalConfig(p), item=ec.l1Requirement||{};
     ec.l1=false; delete ec.l1Requirement; p.evaluationConfig=ec;
-    return pack('Post-Training Survey','','',[],'','',item);
+    return pack(_lpL1MethodName(),'','',[],'','',item);
   }
   if(src==='l2'){
     const as=(p.assessments||[]).map(x=>({...x})), it=as[i];
