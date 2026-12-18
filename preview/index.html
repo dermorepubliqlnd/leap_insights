@@ -1529,7 +1529,13 @@ button.leap-stepper-step{cursor:pointer}
 .lp-wz-team-table .badge.is-scheduled{background:#eff6ff;color:#1d4ed8}
 .lp-contrib-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .lp-contrib-tags .badge{background:var(--pri-lt);color:var(--text2)}
-.lp-contrib-owner{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.lp-contrib-owner{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.lp-compliance-chip{background:#fef3c7;color:#92400e;font-size:10.5px;font-weight:600;vertical-align:middle}
+.lp-contrib-owner input[type=checkbox]{width:16px;height:16px;accent-color:var(--pri,#2563eb);cursor:pointer}
+.lp-contrib-owner input[type=checkbox]:disabled{cursor:not-allowed;opacity:.45}
+.lp-owner-mark{color:#15803d;font-weight:700}
+.lp-wz-add{margin-top:10px}
+.lp-owner-warn{margin-top:10px;padding:8px 11px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;border-radius:8px;font-size:12px}
 .lp-team-menu[popover]{position:fixed;inset:auto;margin:0;min-width:156px;max-height:calc(100dvh - 16px);overflow:auto;padding:4px;background:var(--white);color:var(--text);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--sh-lg)}
 .lp-team-menu .btn{display:flex;justify-content:flex-start;width:100%}
 .lp-team-menu .btn:hover,.lp-team-menu .btn:focus-visible{background:var(--pri-lt)}
@@ -8065,6 +8071,23 @@ async function lpContribSetOwner(id,checked){
   else delete selected.trainingOwner;
   if(await _lpPersist(p.id,{contributors:list})){ renderLearningPrograms(); document.getElementById('lp-contrib-owner-'+id)?.focus({preventScroll:true}); }
 }
+/* v5.41 (2026-12-18, per Sandra): a training never ends up with nobody accountable for it. Ending or
+   removing the Training Owner asks who takes over, choosing from the contributors already on the
+   training; if there is nobody else, the replacement has to be added first. */
+function _lpOwnerHandoverHtml(c,heirs){
+  if(!c||!c.trainingOwner) return '';
+  if(!heirs.length) return `<div class="lp-muted" style="font-size:12px;margin-top:10px"><b>${Utils.esc(_lpName(c.profileId))}</b> is the Training Owner and there is no one else on this training to hand it to. Add the replacement with <b>+ Add Contributor</b> and turn on Training Owner there first.</div>`;
+  return `<label class="form-label" for="lp-next-owner" style="margin-top:10px">New Training Owner *</label>
+    <select class="form-control" id="lp-next-owner"><option value="">Select who takes over</option>${heirs.map(o=>`<option value="${Utils.esc(o.id)}">${Utils.esc(_lpName(o.profileId))}</option>`).join('')}</select>
+    <div class="lp-muted" style="font-size:12px;margin-top:6px">Not on the list? Cancel, add them with <b>+ Add Contributor</b> and turn on Training Owner there.</div>`;
+}
+function _lpOwnerHandoverApply(list,c,heirs){
+  if(!heirs.length){ toast('Add the replacement contributor and make them the Training Owner first.','error'); return false; }
+  const next=list.find(x=>x.id===(document.getElementById('lp-next-owner')?.value||''));
+  if(!next){ toast('Select who takes over as Training Owner.','error'); return false; }
+  _lpAssignTrainingOwner(list,next);
+  return true;
+}
 function _lpAssignTrainingOwner(list,selected){
   for(const row of list) delete row.trainingOwner;
   selected.trainingOwner=true;
@@ -8215,19 +8238,48 @@ function _lpResSection(p,resEditHtml){
    approves it when the program is published (interim approval, E2) and writes the history (lp_requirement_events).
    Drafts: any program author may set it. Once approved: admins only; Sandra's own changes are auto-approved (E8). */
 const LP_COMPLIANCE_CLASSES={non_compliance:'Non-Compliance',enterprise:'Enterprise Compliance',regulatory:'Regulatory Compliance'};
+/* v5.41 (2026-12-18, per Sandra): the Compliance Classification field is retired from Training Details.
+   The Category carries it instead -- a category is tagged Regulatory Compliance or Enterprise Compliance
+   in Settings -> Lists -> Categories, and everything else is Non-Compliance. Nothing is tagged twice and
+   the two can never disagree. learning_programs.compliance_classification is no longer written; every
+   reader goes through _lpComplianceClassOf(), so retagging a category takes effect immediately. The
+   stored column stays untouched for history and for Live, which has no category tagging yet. */
+const LP_CATEGORY_CLASSES={regulatory:'Regulatory Compliance',enterprise:'Enterprise Compliance'};
 function _lpComplianceSetupOn(){ return window.LEAP_CHANNEL==='preview'; }
 function _lpOwnershipRetired(){ return window.LEAP_CHANNEL==='preview'; }
-function _lpComplianceClassLabel(p){ return LP_COMPLIANCE_CLASSES[p?.complianceClassification]||'Unclassified'; }
-function _lpComplianceClassPatch(p){ return _lpComplianceSetupOn()?{complianceClassification:p.complianceClassification||null}:{}; }
-function _lpComplianceField(p,editing,editable){
-  if(!_lpComplianceSetupOn()) return '';
-  const label='Compliance Classification', current=p.complianceClassification;
-  if(!editing) return `<div class="lp-info-edit"><div class="lp-detail-label">${label}</div><div class="lp-detail-value">${_lpComplianceClassLabel(p)}</div></div>`;
-  const canChange=p.status==='draft'||Auth.isAdmin;
-  return `<div class="lp-info-edit"><label for="lp-d-compliance">${label}</label>
-    <select class="form-control" id="lp-d-compliance"${editable&&canChange?'':' disabled'}><option value=""${current?' disabled':''}>Select classification</option>
-      ${Object.entries(LP_COMPLIANCE_CLASSES).map(([value,name])=>`<option value="${value}"${value===current?' selected':''}>${name}</option>`).join('')}</select>
-    ${editable&&!canChange?'<small class="lp-muted">An admin can reclassify a published program.</small>':''}</div>`;
+/* The Categories list already carries "Regulatory Compliance" and "Enterprise Compliance" as
+   categories in their own right, so nothing extra is stored: the category a training sits in IS its
+   classification. Matching is on the category name, normalised for case and spacing. Rename either
+   category in Settings and the match has to be updated here too - hence the names in one place. */
+const LP_CATEGORY_CLASS_NAMES={'regulatory compliance':'regulatory','enterprise compliance':'enterprise'};
+function _lpCategoryClass(categoryId){
+  const name=categoryId?Sel.nameOf(Store.CATEGORIES,categoryId):'';
+  return LP_CATEGORY_CLASS_NAMES[String(name||'').trim().toLowerCase().replace(/\s+/g,' ')]||null;
+}
+function _lpComplianceClassOf(p){
+  if(!_lpComplianceSetupOn()) return p?.complianceClassification||null;
+  return _lpCategoryClass(p?.categoryId)||'non_compliance';
+}
+function _lpComplianceClassLabel(p){ return LP_COMPLIANCE_CLASSES[_lpComplianceClassOf(p)]||'Unclassified'; }
+function _lpIsComplianceProgram(p){ return ['enterprise','regulatory'].includes(_lpComplianceClassOf(p)); }
+function _lpComplianceClassPatch(){ return {}; }
+// Shown next to Category wherever the category is read-only, so the classification is visible
+// without being a field anyone has to answer.
+function _lpCategoryBadge(p){
+  const cls=_lpComplianceSetupOn()?_lpCategoryClass(p?.categoryId):null;
+  return cls?` <span class="badge lp-compliance-chip" title="This category is tagged ${Utils.esc(LP_CATEGORY_CLASSES[cls])} in Settings \u2192 Lists \u2192 Categories.">${Utils.esc(LP_CATEGORY_CLASSES[cls])}</span>`:'';
+}
+function _lpCategoryHintText(categoryId){
+  const cls=_lpCategoryClass(categoryId);
+  return cls?`Programs in this category are tracked in Compliance Management as ${LP_CATEGORY_CLASSES[cls]}.`:'';
+}
+function _lpCategoryHint(p,editing){
+  if(!_lpComplianceSetupOn()||!editing) return '';
+  return `<div class="lp-pi-helper" id="lp-cat-class-hint">${Utils.esc(_lpCategoryHintText(p?.categoryId))}</div>`;
+}
+function _lpCategoryHintSync(categoryId){
+  const el=document.getElementById('lp-cat-class-hint');
+  if(el) el.textContent=_lpCategoryHintText(categoryId);
 }
 const LP_REQ_TYPES=[['none','Not required'],['mandatory','Mandatory'],['compliance','Compliance']];
 const LP_REQ_SCOPES=[['all','Everyone'],['departments','Specific departments'],['levels','Specific levels'],['departments_levels','Departments and levels']];
@@ -8782,9 +8834,9 @@ function _cmpEligibleProgram(family){
   const versions=LearningProgramDB.all().filter(p=>_lpFamilyId(p)===family&&p.status==='active'&&(!p.effectiveTo||p.effectiveTo>=today));
   const current=versions.filter(p=>!p.effectiveFrom||p.effectiveFrom<=today).sort((a,b)=>(b.effectiveFrom||'').localeCompare(a.effectiveFrom||'')||a.id.localeCompare(b.id));
   const chosen=current[0]||versions.sort((a,b)=>(a.effectiveFrom||'').localeCompare(b.effectiveFrom||'')||a.id.localeCompare(b.id))[0];
-  return chosen&&['enterprise','regulatory'].includes(chosen.complianceClassification)?chosen:null;
+  return chosen&&_lpIsComplianceProgram(chosen)?chosen:null;
 }
-function _cmpRequiredType(p){ return p.complianceClassification==='regulatory'?'compliance':'mandatory'; }
+function _cmpRequiredType(p){ return _lpComplianceClassOf(p)==='regulatory'?'compliance':'mandatory'; }
 function _cmpConfiguredRule(p){
   if(!p) return null;
   const rule=_lpReqFor(_lpFamilyId(p));
@@ -9190,10 +9242,11 @@ function _lpTeamHtml(p,setupContributors){
         const actions=_lpTeamRowActions(`lp-fac-actions-${id}`,pp.name,[['View details',`lpPeopleView('${id}')`],can&&['Edit accreditation',`lpPeopleDetails('${id}')`],can&&['Remove from training',`lpPeopleRemove('${id}')`]]);
         return `<tr><td><div class="lp-prow">${_lpPersonAva(pp.name,pp.ext)}<strong>${name(pp)}</strong></div></td><td>${esc(type)}</td><td>${esc(org||'—')}</td><td>${date(r.accreditedOn)}</td><td>${date(r.expiresOn)}</td><td>${status}</td><td>${esc(r.notes||'—')}</td>${editing?`<td>${actions}</td>`:''}</tr>`;
       }).join('');
-      const add=can?'<button type="button" class="btn btn-secondary" onclick="document.getElementById(\'lp-facilitator-dialog\').showModal()">+ Add Facilitator</button>':'';
+      const add=can&&editing?'<button type="button" class="lp-obj-add is-tlo lp-wz-add" onclick="document.getElementById(\'lp-facilitator-dialog\').showModal()">+ Add Facilitator</button>':'';
       return _lpWizardSection(p,'lp-training-facilitators','Accredited Facilitators','green',_lpIc(LP_IC.accreditation),`
         ${tableRows?`<div class="lp-wz-team-table"><table class="dash-tbl"><thead><tr>${['Name','Facilitator Type','Department','Accredited From','Expires','Status','Notes',...(editing?['Actions']:[])].map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table></div>`:'<p class="lp-muted">No facilitators yet.</p>'}
-        ${can?_lpFacilitatorDialog(fid):''}`,{meta:`<span>${rows.length} facilitator${rows.length===1?'':'s'}</span>`,action:editing?add:''});
+        ${add}
+        ${can?_lpFacilitatorDialog(fid):''}`,{meta:`<span>${rows.length} facilitator${rows.length===1?'':'s'}</span>`});
     }
     const list=rows.map(({r,pp})=>`<div class="lp-prow">${_lpPersonAva(pp.name,pp.ext)}<div class="lp-prow-main"><div class="lp-prow-n">${name(pp)}</div><div class="lp-prow-s">${esc(pp.sub)}${fac&&r.expiresOn?` · Expires ${esc(Utils.formatDate(r.expiresOn))}`:''}</div></div>${fac?_lpAccredBadge(r):''}${menu(r)}</div>`).join('');
     const open=can&&_lpPickOpen[role];
@@ -10473,17 +10526,17 @@ function _lpDetailHtml(p){
       <div class="lp-pi-field lp-pi-span-12"><div class="lp-pi-label">Project Folder ${help('Link to the shared folder with the program source files, facilitator materials and references.')}</div><div class="lp-pi-resource-wrap"><input id="lp-resource-url" class="form-control" aria-label="Project folder link" type="url" inputmode="url" value="${esc(p.resourceUrl||'')}" placeholder="https://…"${dis(edDetails)}>${_lpSafeResourceUrl(p.resourceUrl)?`<a class="lp-pi-resource-open" href="${esc(_lpSafeResourceUrl(p.resourceUrl))}" target="_blank" rel="noopener noreferrer" title="Open project folder">↗</a>`:''}</div><div class="lp-pi-helper">Link to the shared folder with the program's source files, facilitator materials and references.</div></div>
 
 
-      ${_lpComplianceSetupOn()?`<div class="lp-pi-field lp-pi-span-6"><label for="lp-lms-course-url">LMS Course Link</label><input id="lp-lms-course-url" class="form-control" type="url" value="${esc(p.lmsCourseUrl||'')}" placeholder="https://"${dis(edDetails)}></div><div class="lp-pi-field lp-pi-span-6">${_lpComplianceField(p,true,edDetails)}</div>`:''}
+      ${_lpComplianceSetupOn()?`<div class="lp-pi-field lp-pi-span-12"><label for="lp-lms-course-url">LMS Course Link</label><input id="lp-lms-course-url" class="form-control" type="url" value="${esc(p.lmsCourseUrl||'')}" placeholder="https://"${dis(edDetails)}></div>`:''}
       <div class="lp-pi-field lp-pi-span-12"><label for="lp-desc">Program Description</label><textarea id="lp-desc" class="form-control lp-pi-desc" rows="4"${dis(edDetails)} placeholder="What the program is for, who it's for, and the outcomes it targets.">${esc(p.description||'')}</textarea></div>
       ${_lpDraftError?`<div class="lp-form-error lp-pi-span-12" role="alert">${esc(_lpDraftError)}</div>`:''}
     </div>`:`<div class="lp-pi-grid lp-pi-compact">
       <div class="lp-pi-span-8">${readField('Program Title',esc(p.title||'—'))}</div>
       <div class="lp-pi-span-4">${readField('Program ID',esc(p.code||'—'))}</div>
-      <div class="lp-pi-span-4">${readField('Category',esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||'—'))}</div>
+      <div class="lp-pi-span-4">${readField('Category',esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||'—')+_lpCategoryBadge(p))}</div>
       <div class="lp-pi-span-4">${readField('Delivery Type',p.deliveryType?esc(_lpProgramTypeLabel(p.deliveryType)):'<span class="lp-muted">Not selected</span>')}</div>
       <div class="lp-pi-span-4">${selfLedType?'':readField('Default Trainer Checklist',esc(checklistName))}</div>
       <div class="lp-pi-span-12">${readField('Project Folder',_lpSafeResourceUrl(p.resourceUrl)?`<a class="lp-resource-link" href="${esc(_lpSafeResourceUrl(p.resourceUrl))}" target="_blank" rel="noopener noreferrer">Open project folder ↗</a>`:'<span class="lp-muted">No folder linked</span>','Shared folder with the program source files, facilitator materials and references.')}</div>
-      ${_lpComplianceSetupOn()?`<div class="lp-pi-span-6">${readField('LMS Course Link',_lpLmsUrl(p.lmsCourseUrl)?`<a class="lp-resource-link" href="${esc(_lpLmsUrl(p.lmsCourseUrl))}" target="_blank" rel="noopener noreferrer">Open LMS course ↗</a>`:'—')}</div><div class="lp-pi-span-6">${readField('Compliance Classification',_lpComplianceClassLabel(p))}</div>`:''}
+      ${_lpComplianceSetupOn()?`<div class="lp-pi-span-12">${readField('LMS Course Link',_lpLmsUrl(p.lmsCourseUrl)?`<a class="lp-resource-link" href="${esc(_lpLmsUrl(p.lmsCourseUrl))}" target="_blank" rel="noopener noreferrer">Open LMS course ↗</a>`:'—')}</div>`:''}
       <div class="lp-pi-span-12">${readField('Program Description',p.description?esc(p.description).replace(/\n/g,'<br>'):'<span class="lp-muted">No description yet.</span>')}</div>
     </div>`}
   </div></div>`;
@@ -10492,6 +10545,11 @@ function _lpDetailHtml(p){
   const csAll=p.contributors||[];
   const csCur=csAll.filter(c=>_lpContribCurrent(c)).sort((a,b)=>(a.role||'').localeCompare(b.role||'')||(b.primary?1:0)-(a.primary?1:0));
   const csPast=csAll.filter(c=>!_lpContribCurrent(c)).sort((a,b)=>(b.endDate||'').localeCompare(a.endDate||''));
+  /* v5.41 (2026-12-18, per Sandra): Training Owner is a tick box on the row, not a Yes/No radio.
+     While an owner is set every other box is greyed out, so there is only ever one owner and no
+     silent hand-over. Untick the owner and the whole column opens up again - that is the whole
+     re-assignment gesture, no dialog. Ending or removing the owner asks for the successor first. */
+  const ownerRow=csCur.find(c=>c.trainingOwner);
   // v5.04 (2026-10-15, per Sandra): compact list; add/end/main/date controls only in the Overview edit mode.
   const manage=can&&!archived&&ed&&(edFull||scope==='details');
   const cands=_lpCandidates().filter(u=>!csCur.some(c=>c.profileId===u.id));
@@ -10502,7 +10560,7 @@ function _lpDetailHtml(p){
     const acts=manage?[
       current&&!c.primary?`<button class="btn btn-ghost btn-xs" title="Make main ${esc(c.role||'contributor')}" onclick="lpContribPrimary('${esc(c.id)}')">Make main</button>`:'',
       current&&!canRemove&&(!c.endDate||Auth.isAdmin)?`<button class="btn btn-ghost btn-xs" onclick="lpContribEnd('${esc(c.id)}')">End</button>`:'',
-      Auth.isAdmin&&used?`<button class="btn btn-ghost btn-xs" title="Correct assignment dates (admin)" onclick="lpContribDates('${esc(c.id)}')">Dates</button>`:'',
+      (Auth.isAdmin||!used)?`<button class="btn btn-ghost btn-xs" title="Change the effective from / to dates" onclick="lpContribDates('${esc(c.id)}')">Dates</button>`:'',
       canRemove?`<button class="lp-icon-btn" title="Remove (added by mistake)" onclick="lpContribRemove('${esc(c.id)}')">${_lpIc(LP_IC.x)}</button>`:''
     ].join(''):'';
     if(setup){
@@ -10512,13 +10570,15 @@ function _lpDetailHtml(p){
       const active=_lpContribActiveOn(c,today), status=active?'Active':c.startDate>today?'Scheduled':'Inactive';
       const linkedSme=current&&linkedSmes.find(link=>link.profileId===c.profileId);
       const name=_lpName(c.profileId), id=esc(c.id);
-      const owner=ed&&manage&&current&&profile?`<label class="lp-contrib-owner"><input type="radio" name="lp-training-owner" id="lp-contrib-owner-${id}" aria-label="Training Owner: ${esc(name)}"${c.trainingOwner?' checked':''} onchange="lpContribSetOwner('${id}',true)"> ${c.trainingOwner?'Yes':'No'}</label>`:current&&c.trainingOwner?'Yes':'—';
+      const lockOwner=!!ownerRow&&!c.trainingOwner;
+      const ownerTip=lockOwner?`Untick ${_lpName(ownerRow.profileId)} first to hand ownership over.`:c.trainingOwner?'Untick to free the selection, then tick the new owner.':`Make ${name} the Training Owner.`;
+      const owner=ed&&manage&&current&&profile?`<label class="lp-contrib-owner" title="${esc(ownerTip)}"><input type="checkbox" id="lp-contrib-owner-${id}" aria-label="Training Owner: ${esc(name)}"${c.trainingOwner?' checked':''}${lockOwner?' disabled':''} onchange="lpContribSetOwner('${id}',this.checked)"></label>`:current&&c.trainingOwner?'<span class="lp-owner-mark" title="Training Owner">✓</span>':'—';
       const actions=ed&&manage?_lpTeamRowActions(`lp-contributor-actions-${id}`,name,[
         current&&['Edit',`lpContribOpenEdit('${id}')`],
         current&&c.trainingOwner&&['Clear Training Owner',`lpContribSetOwner('${id}',false)`],
         current&&!c.primary&&['Make main for this role',`lpContribPrimary('${id}')`],
         current&&!canRemove&&(!c.endDate||Auth.isAdmin)&&['End assignment',`lpContribEnd('${id}')`],
-        Auth.isAdmin&&used&&['Correct dates',`lpContribDates('${id}')`],
+        (Auth.isAdmin||!used)&&['Change effective dates',`lpContribDates('${id}')`],
         canRemove&&['Remove contributor',`lpContribRemove('${id}')`],
         linkedSme&&manageSmes&&['Unlink SME',`lpPeopleRemove('${esc(linkedSme.id)}')`],
       ]):'';
@@ -10542,10 +10602,15 @@ function _lpDetailHtml(p){
       const id=esc(link.id), actions=_lpTeamRowActions(`lp-sme-actions-${id}`,person.name,[['View details',`lpPeopleView('${id}')`],manageSmes&&['Unlink SME',`lpPeopleRemove('${id}')`]]);
       return `<tr><td><div class="lp-prow">${_lpPersonAva(person.name,person.ext)}<strong>${esc(person.name)}</strong></div></td><td>${esc(title||'Subject Matter Expert')}</td><td>${esc(department||'—')}</td><td><div class="lp-contrib-tags"><span class="badge">SME</span></div></td><td>—</td><td>—</td><td><span class="badge is-${person.inactive?'inactive':'active'}">${person.inactive?'Inactive':'Active'}</span></td>${ed?`<td>${actions}</td>`:''}</tr>`;
     }).join('');
-    const add=manage?'<button type="button" class="btn btn-secondary" onclick="document.getElementById(\'lp-contributor-dialog\').showModal()">+ Add Contributor</button>':'';
+    /* v5.41 (2026-12-18, per Sandra): the add action sits under the list it adds to, the same blue
+       text button Training Design uses for + Add TLO and + Add activity, so every "add" on the page
+       is in the same place and looks the same. */
+    const add=manage?'<button type="button" class="lp-obj-add is-tlo lp-wz-add" onclick="document.getElementById(\'lp-contributor-dialog\').showModal()">+ Add Contributor</button>':'';
+    const ownerWarn=manage&&csCur.length&&!ownerRow?'<div class="lp-owner-warn" role="status">No Training Owner yet. Tick the box for the person accountable for keeping this training current.</div>':'';
     return _lpWizardSection(p,'lp-training-contributors','Training Contributors','blue',_lpIc(LP_IC.users),`
       ${rows.length||smeRows?`<div class="lp-wz-team-table"><table class="dash-tbl"><thead><tr>${['Name','Role / Designation','Department','Contributions','Training Owner','Effective From','Status',...(ed?['Actions']:[])].map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows.map(c=>cRow(c,_lpContribCurrent(c),true)).join('')}${smeRows}</tbody></table></div>`:'<p class="lp-muted">No current contributors.</p>'}
       ${csPast.length?`<button type="button" class="lp-link-btn" onclick="_lpShowPastContrib=!_lpShowPastContrib;renderLearningPrograms()">${_lpShowPastContrib?'Hide':'Show'} past contributors (${csPast.length})</button>`:''}
+      ${ownerWarn}${add}
       ${manage?`<dialog id="lp-contributor-dialog" class="lp-modal" aria-labelledby="lp-contributor-dialog-title" oncancel="if(this.querySelector('[type=submit]').disabled)event.preventDefault()"><form data-role="sme" onsubmit="event.preventDefault();lpContribAdd()">
         <div class="lp-mo-hd">
           <span class="lp-mo-ic">${_lpIc(LP_IC.users,20)}</span>
@@ -10576,17 +10641,16 @@ function _lpDetailHtml(p){
               <label class="lp-mo-lbl" for="lp-add-start">Effective From <span class="req">*</span></label>
               <input id="lp-add-start" class="form-control" type="date" value="${esc(defStart)}" ${contribMin} required>
             </div>
-            <div class="lp-switch-row">
-              <span class="lp-switch-tx"><b>Training Owner</b><span>Marks the one person responsible for keeping this training current.</span></span>
-              <span class="lp-switch"><input type="checkbox" id="lp-add-owner" aria-label="Training Owner" onchange="document.getElementsByName('lp-add-contrib-owner')[this.checked?0:1].checked=true"><i></i></span>
-            </div>
-            <span class="lp-sr"><input type="radio" name="lp-add-contrib-owner" value="yes" tabindex="-1"><input type="radio" name="lp-add-contrib-owner" value="no" checked tabindex="-1"></span>
+            <label class="lp-switch-row" for="lp-add-owner">
+              <span class="lp-switch-tx"><b>Training Owner</b><span>${ownerRow?`Currently ${esc(_lpName(ownerRow.profileId))}. Turning this on hands ownership over.`:'Marks the one person responsible for keeping this training current.'}</span></span>
+              <span class="lp-switch"><input type="checkbox" id="lp-add-owner" role="switch" aria-label="Training Owner"${ownerRow?'':' checked'}><span class="lp-switch-track"></span></span>
+            </label>
           </fieldset>
           <p data-sme-contribution class="lp-mo-hint hidden">This person is added as a Subject Matter Expert.</p>
           <p class="lp-field-err hidden" role="alert"></p>
         </div>
         <div class="lp-mo-ft"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button><button type="submit" class="btn btn-primary">Add Contributor</button></div>
-      </form></dialog>${_lpContributorEditDialog()}`:''}`,{meta:`<span>${csCur.length+linkedSmes.filter(link=>!link.profileId||!csCur.some(c=>c.profileId===link.profileId)).length} contributors</span>`,action:ed?add:''});
+      </form></dialog>${_lpContributorEditDialog()}`:''}`,{meta:`<span>${csCur.length+linkedSmes.filter(link=>!link.profileId||!csCur.some(c=>c.profileId===link.profileId)).length} contributors</span>`});
   };
   const contrib=`<div class="card lp-card lp-side-card"><div class="lp-card-hd"><span class="lp-card-t">Program Contributors ${helpTip('Tag what each person did on this program: ID work and/or Development (one person can have both; several people can share one). Learning Content Rating credits ID work; Learning Material Rating credits Development. Each person is credited for sessions delivered while their assignment is active. Use End for handovers so past credit is kept.')}</span></div>
     ${csCur.length?csCur.map(c=>cRow(c,true)).join(''):'<div class="lp-muted" style="padding:6px 0 10px;font-size:12.5px">No current contributors.</div>'}
@@ -10825,10 +10889,11 @@ function _lpActivationIssues(p){ // v5.19s (2026-11-16, per Sandra): all activat
   const contributors=(p.contributors||[]).filter(c=>_lpContribCurrent(c));
   if(!contributors.length) A('contrib','Add at least one current Contributor before publishing.');
   if(!contributors.some(c=>c.primary)) A('contrib','Mark a Main contributor before publishing.');
+  // v5.41 (2026-12-18, per Sandra): every training has one person accountable for keeping it current.
+  if(contributors.length&&!contributors.some(c=>c.trainingOwner)) A('contrib','Tick a Training Owner in Contributors & Facilitators before publishing.');
   if(_lpAudOn()&&!_lpAudSet(p)&&!p.supersedesProgramId&&(p.createdAt||'').slice(0,10)>=LP_REQ_REQUIRED_FROM) A('aud','Set the Target Audience (levels and departments) before publishing.'); // v5.20a / v5.20b own area
-  if(_lpComplianceSetupOn()){
-    if(!Object.hasOwn(LP_COMPLIANCE_CLASSES,p.complianceClassification)) A('info','Select a Compliance Classification in Training Details.');
-  }else if(_lpReqNeeded(p)) A('comp','Answer "Required?" in the Compliance Requirement section before publishing.');
+  // v5.41: no separate classification to answer - the Category (checked above) carries it.
+  if(!_lpComplianceSetupOn()&&_lpReqNeeded(p)) A('comp','Answer "Required?" in the Compliance Requirement section before publishing.');
   if(!_lpAgendaMinutes(p.agenda)) A('curr',_lpProgramTypeValue(p.deliveryType)==='SLT'&&p.deliveryType?'Add at least one module with an estimated time before publishing.':'Add a valid agenda before publishing.');
   const deliveryError=_lpDeliveryPlanError(p); if(deliveryError) A('curr',deliveryError);
   const requirementIssue=_lpTrainingRequirementIssue(p); if(requirementIssue) A('curr',requirementIssue);
@@ -11118,8 +11183,8 @@ function _lpWizReviewHtml(p){
   const row=(label,value)=>`<div class="lp-qd-row"><span>${label}</span><span>${value||'—'}</span></div>`;
   const link=(raw,label)=>{const url=_lpSafeResourceUrl(raw);return url?`<a class="lp-resource-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`:'<span class="lp-cov-badge is-gap">Missing</span>';};
   const summary=row('Delivery Type',p.deliveryType?esc(_lpProgramTypeLabel(p.deliveryType)):'')+
-    row('Category',esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||''))+row('Target Audience',esc(_lpAudText(p)))+
-    row('Compliance Classification',_lpComplianceClassLabel(p))+row('Training Owner',owner?.profileId?esc(_lpName(owner.profileId)):'')+
+    row('Category',(esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||'')||'')+_lpCategoryBadge(p))+row('Target Audience',esc(_lpAudText(p)))+
+    row('Training Owner',owner?.profileId?esc(_lpName(owner.profileId)):'')+
     row('Accredited Facilitators',String(LpPeopleDB.forFamily(_lpFamilyId(p),'facilitator').filter(r=>_lpAccredState(r)==='accredited').length))+
     row('Scheduled Session',esc(_lpDurationText(time.during)))+row('Total Learning Time',esc(_lpDurationText(time.net)))+
     row('Learning Objectives',`${objectives.length} TLOs · ${coverage.length} ELOs`)+row('Learning Resources',String((p.learningResources||[]).filter(r=>(r.title||'').trim()).length))+
@@ -11165,12 +11230,13 @@ function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetail
   const disabled=allowed=>allowed?'':' disabled';
   const cats=Sel.active(Store.CATEGORIES);
   const currentCategory=p.categoryId&&!cats.some(c=>c.id===p.categoryId)?Sel.byId(Store.CATEGORIES,p.categoryId):null;
-  const ilt=p.deliveryType&&_lpProgramTypeValue(p.deliveryType)==='ILT';
   const field=(label,id,input,value,{required=false,error='',hint=''}={})=>`<div class="lp-info-edit">${editing
     ?`<label for="${id}">${label}${required?' <span class="req">*</span>':''}</label>${input}${error}`
     :`<div class="lp-detail-label">${label}</div><div class="lp-detail-value">${value||'Not set'}</div>`}${hint}</div>`;
-  const checklistOptions=editing&&ilt?ChecklistTemplateDB.all().filter(t=>t.isActive||t.id===p.checklistTemplateId):[];
-  const checklist=ilt&&!isNew?field('Default Trainer Checklist','lp-d-checklist',`<select id="lp-d-checklist" class="form-control"${disabled(edDetails)}><option value="">Select checklist</option>${checklistOptions.map(t=>`<option value="${esc(t.id)}"${t.id===p.checklistTemplateId?' selected':''}>${esc(t.title)}</option>`).join('')}</select>`,esc(ChecklistTemplateDB.byId(p.checklistTemplateId)?.title||'')):'';
+  /* v5.41 (2026-12-18, per Sandra): the Default Trainer Checklist is no longer asked for on Training
+     Details either. An instructor-led session uses the one standard checklist, which LEAP attaches when
+     the session is created (_lpDefaultChecklistId). The program still stores it and it stays editable on
+     Program Information for the rare case where more than one template is active. */
   const editDates=published&&editing?`<div class="lp-create-row">
     ${field('Effective From','lp-d-from',`<input id="lp-d-from" type="date" class="form-control" value="${esc(p.effectiveFrom||'')}"${disabled(edFull&&_lpEditScope!=='smart')}>`,'')}
     ${field('Effective To','lp-d-to',`<input id="lp-d-to" type="date" class="form-control" value="${esc(p.effectiveTo||'')}"${disabled(edFull&&_lpEditScope!=='smart')}>`,'')}
@@ -11180,10 +11246,9 @@ function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetail
     ${field('Training Title','lp-d-title',`<input id="lp-d-title" class="form-control" type="text" ${isNew?'maxlength="200" ':''}value="${esc(p.title||'')}" placeholder="e.g. Coaching Fundamentals" aria-required="true" oninput="_lpCreateErrClear('title');_lpWizardTitle(this.value)"${disabled(edRev)}>`,esc(p.title||''),{required:true,error:err('title')})}
     <div class="lp-create-row">
       ${field('Delivery Type','lp-d-type',`<select id="lp-d-type" class="form-control"${isNew?' aria-required="true"':''} onchange="${typeChange}"${disabled(edFull)}><option value="">Select delivery type</option>${_lpTypes().map(t=>`<option value="${t}"${p.deliveryType&&_lpProgramTypeValue(p.deliveryType)===t?' selected':''}>${_lpProgramTypeLabel(t)}</option>`).join('')}</select>`,p.deliveryType?esc(_lpProgramTypeLabel(p.deliveryType)):'',{required:isNew,error:err('type')})}
-      ${field('Category','lp-d-cat',`<select id="lp-d-cat" class="form-control"${isNew?' aria-required="true"':''} onchange="_lpCreateErrClear('cat')"${disabled(edDetails)}><option value="">Select category</option>${[...cats,...(currentCategory?[currentCategory]:[])].map(c=>`<option value="${esc(c.id)}"${c.id===p.categoryId?' selected':''}>${esc(c.name)}</option>`).join('')}</select>`,esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||''),{required:isNew,error:err('cat')})}
+      ${field('Category','lp-d-cat',`<select id="lp-d-cat" class="form-control"${isNew?' aria-required="true"':''} onchange="_lpCreateErrClear('cat');_lpCategoryHintSync(this.value)"${disabled(edDetails)}><option value="">Select category</option>${[...cats,...(currentCategory?[currentCategory]:[])].map(c=>`<option value="${esc(c.id)}"${c.id===p.categoryId?' selected':''}>${esc(c.name)}</option>`).join('')}</select>`,esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||'')+_lpCategoryBadge(p),{required:isNew,error:err('cat'),hint:_lpCategoryHint(p,editing)})}
     </div>
-    ${checklist}${editDates}
-    ${_lpComplianceField(p,editing,edDetails)}
+    ${editDates}
     ${!_lpOwnershipRetired()&&_lpMetaReady()?_lpOwnershipFields(d,editing&&edDetails&&!!_lpTeamDraft,!isNew):''}
     ${field('Training Description','lp-desc',`<textarea id="lp-desc" class="form-control" rows="3" placeholder="Describe the purpose and expected outcomes."${disabled(edDetails)}>${esc(p.description||'')}</textarea>`,esc(p.description||''))}`,{collapse:false});
   const legacyIds=d.audienceIds||[];
@@ -11567,7 +11632,7 @@ async function lpContribAdd(){
   const work=types.filter(key=>LP_WORK.some(([workKey])=>workKey===key));
   if(setupForm) assignment.work=work;
   list.push(assignment);
-  if(setupForm?.querySelector('[name=lp-add-contrib-owner]:checked')?.value==='yes') _lpAssignTrainingOwner(list,assignment);
+  if(setupForm?.querySelector('#lp-add-owner')?.checked) _lpAssignTrainingOwner(list,assignment);
   if(await _lpPersist(p.id,{contributors:list})){ _lpAudit('update','Learning Program',p.id,`Added contributor ${_lpName(id)} (${role}) to ${p.code||p.title}, starting ${start}`); renderLearningPrograms(); }
 }
 function lpContribRemove(cid){
@@ -11575,7 +11640,9 @@ function lpContribRemove(cid){
   const list=_lpContribList(p), i=list.findIndex(c=>c.id===cid); if(i<0) return;
   const used=p.id!=='__draft__'&&_lpHasUsedSessions(p), gone=list[i];
   if(used&&!_lpAddedToday(gone)) return toast('This assignment has history. Use End instead so past credit is kept.','error');
-  confirm$('Remove contributor',`Remove <b>${Utils.esc(_lpName(gone.profileId))}</b> completely? Use this only for an assignment added by mistake.`,'Remove',async()=>{
+  const heirs=list.filter(x=>x.id!==cid&&_lpContribCurrent(x)&&DB.byId(x.profileId));
+  confirm$('Remove contributor',`Remove <b>${Utils.esc(_lpName(gone.profileId))}</b> completely? Use this only for an assignment added by mistake.${_lpOwnerHandoverHtml(gone,heirs)}`,'Remove',async()=>{
+    if(gone.trainingOwner&&!_lpOwnerHandoverApply(list,gone,heirs)) return heirs.length?setTimeout(()=>lpContribRemove(cid),0):undefined;
     list.splice(i,1);
     if(gone.primary){ const next=list.find(c=>c.role===gone.role&&_lpContribCurrent(c)); if(next) next.primary=true; }
     if(await _lpPersist(p.id,{contributors:list})){ _lpAudit('update','Learning Program',p.id,`Removed contributor ${_lpName(gone.profileId)} from ${p.code||p.title} (added by mistake)`); renderLearningPrograms(); }
@@ -11587,9 +11654,12 @@ function lpContribEnd(cid){
   if(c.endDate&&!Auth.isAdmin) return toast('This assignment already has an end date. Ask an administrator to change it.','error');
   const today=_lpToday(), min=Auth.isAdmin?(c.startDate||''):[c.startDate||'',today].sort().pop();
   const others=list.filter(x=>x.id!==cid&&x.role===c.role&&_lpContribCurrent(x));
+  const heirs=list.filter(x=>x.id!==cid&&_lpContribCurrent(x)&&DB.byId(x.profileId));
+  const ownerBlock=_lpOwnerHandoverHtml(c,heirs);
   confirm$('End assignment',`<p>End <b>${Utils.esc(_lpName(c.profileId))}</b>'s assignment as ${Utils.esc(c.role||'contributor')}? Sessions delivered up to the end date stay credited to them.</p>
     <label class="form-label" for="lp-end-date">Last day of assignment</label><input type="date" class="form-control" id="lp-end-date" value="${today<min?min:today}" min="${min}">
-    ${c.primary&&others.length?`<label class="form-label" for="lp-next-main" style="margin-top:10px">New main ${Utils.esc(c.role||'contributor')}</label><select class="form-control" id="lp-next-main">${others.map(o=>`<option value="${Utils.esc(o.id)}">${Utils.esc(_lpName(o.profileId))}</option>`).join('')}</select>`:c.primary?`<div class="lp-muted" style="font-size:12px;margin-top:10px">No other current ${Utils.esc(c.role||'contributor')} is assigned. Add the replacement so this role keeps a main contributor.</div>`:''}`,'End Assignment',async()=>{
+    ${c.primary&&others.length?`<label class="form-label" for="lp-next-main" style="margin-top:10px">New main ${Utils.esc(c.role||'contributor')}</label><select class="form-control" id="lp-next-main">${others.map(o=>`<option value="${Utils.esc(o.id)}">${Utils.esc(_lpName(o.profileId))}</option>`).join('')}</select>`:c.primary?`<div class="lp-muted" style="font-size:12px;margin-top:10px">No other current ${Utils.esc(c.role||'contributor')} is assigned. Add the replacement so this role keeps a main contributor.</div>`:''}${ownerBlock}`,'End Assignment',async()=>{
+    if(c.trainingOwner&&!_lpOwnerHandoverApply(list,c,heirs)) return heirs.length?setTimeout(()=>lpContribEnd(cid),0):undefined;
     const end=document.getElementById('lp-end-date')?.value||'';
     if(!end||(min&&end<min)){ toast(Auth.isAdmin?'The end date cannot be before the start date.':'Choose today or a later date. Ask an administrator to record an earlier end date.','error'); return setTimeout(()=>lpContribEnd(cid),0); }
     c.endDate=end;
@@ -11598,21 +11668,27 @@ function lpContribEnd(cid){
   });
   document.getElementById('mc-ok').className='btn btn-primary';
 }
+/* v5.41 (2026-12-18, per Sandra): backdating an Effective From is ordinary editing, not an admin
+   correction - someone often takes a training over weeks before anyone records it. Anyone who can
+   manage contributors may change the dates while the program has no delivered sessions. Once
+   sessions exist the dates move KPI credit, so it stays admin-only and keeps asking for a reason. */
 function lpContribDates(cid){
-  const p=_lpCur(); if(!_lpCanManageContrib(p)||!Auth.isAdmin) return;
+  const p=_lpCur(); if(!_lpCanManageContrib(p)) return;
   const list=_lpContribList(p), c=list.find(x=>x.id===cid); if(!c) return;
-  confirm$('Correct assignment dates',`<p>Correct the dates for <b>${Utils.esc(_lpName(c.profileId))}</b> (${Utils.esc(c.role||'')}). KPI credit for affected sessions follows the new dates.</p>
-    <label class="form-label" for="lp-cd-start">Start date</label><input type="date" class="form-control" id="lp-cd-start" value="${Utils.esc(c.startDate||'')}">
-    <label class="form-label" for="lp-cd-end" style="margin-top:10px">End date (blank = current)</label><input type="date" class="form-control" id="lp-cd-end" value="${Utils.esc(c.endDate||'')}">
-    <label class="form-label" for="lp-cd-reason" style="margin-top:10px">Reason for correction *</label><textarea class="form-control" id="lp-cd-reason" rows="2" placeholder="e.g. Ben took over in September; handover was logged late."></textarea>`,'Save Correction',async()=>{
+  const used=p.id!=='__draft__'&&_lpHasUsedSessions(p);
+  if(used&&!Auth.isAdmin) return toast('This program has delivered sessions. Ask an administrator to change assignment dates.','error');
+  confirm$(used?'Correct assignment dates':'Change effective dates',`<p>${used?`Correct the dates for <b>${Utils.esc(_lpName(c.profileId))}</b> (${Utils.esc(c.role||'')}). KPI credit for affected sessions follows the new dates.`:`Set when <b>${Utils.esc(_lpName(c.profileId))}</b> (${Utils.esc(c.role||'')}) took this training on. Backdate it if they started before it was recorded here.`}</p>
+    <label class="form-label" for="lp-cd-start">Effective from</label><input type="date" class="form-control" id="lp-cd-start" value="${Utils.esc(c.startDate||'')}">
+    <label class="form-label" for="lp-cd-end" style="margin-top:10px">Effective to (blank = current)</label><input type="date" class="form-control" id="lp-cd-end" value="${Utils.esc(c.endDate||'')}">
+    ${used?`<label class="form-label" for="lp-cd-reason" style="margin-top:10px">Reason for correction *</label><textarea class="form-control" id="lp-cd-reason" rows="2" placeholder="e.g. Ben took over in September; handover was logged late."></textarea>`:''}`,used?'Save Correction':'Save Dates',async()=>{
     const start=document.getElementById('lp-cd-start')?.value||'', end=document.getElementById('lp-cd-end')?.value||'', reason=(document.getElementById('lp-cd-reason')?.value||'').trim();
-    if(!start){ toast('Start date is required.','error'); return setTimeout(()=>lpContribDates(cid),0); }
-    if(end&&end<start){ toast('End date cannot be before the start date.','error'); return setTimeout(()=>lpContribDates(cid),0); }
-    if(!reason){ toast('Add a reason for the correction.','error'); return setTimeout(()=>lpContribDates(cid),0); }
+    if(!start){ toast('Effective from is required.','error'); return setTimeout(()=>lpContribDates(cid),0); }
+    if(end&&end<start){ toast('Effective to cannot be before effective from.','error'); return setTimeout(()=>lpContribDates(cid),0); }
+    if(used&&!reason){ toast('Add a reason for the correction.','error'); return setTimeout(()=>lpContribDates(cid),0); }
     const before=`${c.startDate||'—'} → ${c.endDate||'current'}`;
     c.startDate=start; c.endDate=end||null;
     if(!_lpContribCurrent(c)&&c.primary) c.primary=false;
-    if(await _lpPersist(p.id,{contributors:list})){ _lpAudit('update','Learning Program',p.id,`Corrected assignment dates for ${_lpName(c.profileId)} on ${p.code||p.title}: ${before} changed to ${start} → ${end||'current'}. Reason: ${reason}`); renderLearningPrograms(); toast('Assignment dates corrected.','success'); }
+    if(await _lpPersist(p.id,{contributors:list})){ _lpAudit('update','Learning Program',p.id,`Changed assignment dates for ${_lpName(c.profileId)} on ${p.code||p.title}: ${before} changed to ${start} → ${end||'current'}.${reason?' Reason: '+reason:''}`); renderLearningPrograms(); toast('Assignment dates saved.','success'); }
   });
   document.getElementById('mc-ok').className='btn btn-primary';
 }
@@ -11898,7 +11974,6 @@ function _lpCapturePageFields(){
   if(!p || !document.getElementById('lp-d-title')) return;
   const el=id=>document.getElementById(id);
   const val=(id,fallback='')=>el(id)?.value??fallback;
-  if(_lpComplianceSetupOn()&&el('lp-d-compliance')&&!el('lp-d-compliance').disabled) p.complianceClassification=val('lp-d-compliance')||null;
   const deliveryType=val('lp-d-type',p.deliveryType||'');
   const selfLed=_lpProgramTypeValue(deliveryType)==='SLT';
   Object.assign(p,{title:val('lp-d-title',p.title||''),categoryId:val('lp-d-cat',p.categoryId||''),deliveryType:deliveryType?_lpProgramTypeValue(deliveryType):'',version:p.version,effectiveFrom:val('lp-d-from',p.effectiveFrom||''),effectiveTo:val('lp-d-to',p.effectiveTo||''),description:val('lp-desc',p.description||''),resourceUrl:val('lp-resource-url',p.resourceUrl||''),lmsCourseUrl:val('lp-lms-course-url',p.lmsCourseUrl||''),checklistTemplateId:selfLed?null:(el('lp-d-checklist')?(val('lp-d-checklist')||null):(p.checklistTemplateId||null)),allowedModalities:[]});
@@ -11962,7 +12037,6 @@ function _lpDetailsPatch(w,before,fail){
     if(patch.resourceUrl!==(before.resourceUrl||'')) changes.push(`program folder "${before.resourceUrl||'none'}" → "${patch.resourceUrl}"`);
   if(patch.description!==(before.description||'').trim()) changes.push('description');
   if(patch.categoryId!==before.categoryId) changes.push(`category ${Sel.nameOf(Store.CATEGORIES,before.categoryId)||'—'} → ${Sel.nameOf(Store.CATEGORIES,patch.categoryId)||'—'}`);
-  if(_lpComplianceSetupOn()&&patch.complianceClassification!==(before.complianceClassification||null)) changes.push('compliance classification');
   if((patch.checklistTemplateId||null)!==(before.checklistTemplateId||null)) changes.push(`default checklist ${ChecklistTemplateDB.byId(before.checklistTemplateId)?.title||'none'} → ${ChecklistTemplateDB.byId(patch.checklistTemplateId)?.title||'none'}`);
   return {patch,changes};
 }
@@ -12287,11 +12361,11 @@ function _lpErrorTargetSelector(message){
   const m=String(message||'');
   if(m.startsWith('Program Title')) return '#lp-d-title';
   if(m.startsWith('Category')) return '#lp-d-cat';
-  if(m.startsWith('Select a Compliance Classification')) return '#lp-d-compliance';
   if(m.startsWith('Delivery Type')) return '#lp-d-type';
   if(m.startsWith('Effective From')) return '#lp-d-from';
   if(m.startsWith('Effective To')) return '#lp-d-to';
   if(/^(?:Program|Project) Folder/.test(m)) return '#lp-resource-url';
+  if(m.startsWith('Tick a Training Owner')) return '#lp-training-contributors';
   if(m.startsWith('Program Ownership')) return '.lp-team-ownership';
   if(/owning department/i.test(m)) return '#lp-own-dept';
   const resource=m.match(/^Learning resource (\d+) needs (a title|a resource type|an audience)/);
@@ -15161,6 +15235,7 @@ LIST_PAGE_COLS[Store.LEARNING_METHODS]=[
    // Unset (null) means it counts: the default every method kept before this flag existed.
    get:it=>it.countsAsLearningTime!==false}
 ];
+
 
 let _lpgOpen=null;    // STABS.id of the list open as a full page, or null for the Lists index
 let _lpgEdit=null;    // {id:'new'|<item id>, draft:{}, err:''} -- one row at a time
