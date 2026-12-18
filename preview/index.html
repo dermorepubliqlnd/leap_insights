@@ -79,6 +79,9 @@
 
 
 
+
+
+
 </style>
   <!-- v5.17a (2026-11-10, per Sandra): date fields always show "MMM DD, YYYY" (e.g. Oct 30, 2026) whatever the browser/computer region.
        Display only — stored values stay YYYY-MM-DD. While a field is focused the browser's own editor shows so typing still works.
@@ -1490,6 +1493,34 @@ button.leap-stepper-step{cursor:pointer}
 .lp-guide-topics h4{font-size:13px;line-height:1.4;color:var(--text)}
 .lp-guide-topics p{margin:2px 0 0;line-height:1.45}
 .lp-help-icon{display:inline-flex}
+
+.lp-published{container-type:inline-size;min-width:0;display:grid;gap:12px}
+@media(min-height:650px){body:has(#view-learning-programs:not(.hidden) .lp-published) .workspace-header{position:sticky;top:var(--topbar-height);z-index:90}}
+.lp-published>.lp-wz-team-grid{gap:12px}
+.lp-published-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+.lp-published-meta>span:not(.badge)+span:not(.badge)::before{content:"·";margin-inline-end:10px;color:var(--text3)}
+.lp-published-tabs{display:flex;flex-wrap:wrap;gap:0 8px;border-bottom:1px solid var(--border)}
+.lp-published-tabs .eval-tab{min-width:0;white-space:normal}
+.lp-published-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.lp-published-metric{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--r);border:1px solid var(--border-lt);background:var(--lp-section-tint);min-width:0;font-size:12px;overflow-wrap:anywhere}
+.lp-published-metric>span{display:inline-flex;color:var(--lp-section-icon);flex:none}
+.lp-published-metric strong{display:block;font-size:16px}
+.lp-published-table{max-width:100%;overflow-x:auto}
+.lp-published-table .dash-tbl{min-width:520px;width:100%}
+.lp-published-table .dash-tbl :is(td,th){padding:6px 8px;vertical-align:middle}
+.lp-published-table .lp-link-btn{margin:0;white-space:normal;text-align:start}
+.lp-published-table td small{display:block}
+.lp-published-table .lp-published-empty{text-align:center;padding:20px 8px}
+.lp-published-table .lp-impl-status-completed{background:#e4f3e9;color:#15803d}
+.lp-published-table .lp-impl-status-scheduled{background:var(--pri-lt);color:var(--pri-h)}
+.lp-published-table .lp-impl-status-tentative{background:#fdf1dd;color:#854d0e}
+.lp-published-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(124px,100%),1fr));align-items:end;gap:8px;margin-bottom:10px}
+.lp-published-filters label{min-width:0;font-size:12px;font-weight:600;color:var(--text2)}
+.lp-published-filters .form-control{display:block;width:100%;min-width:0;margin-top:3px}
+.lp-published .lp-published-timeline{grid-template-columns:repeat(auto-fit,minmax(min(144px,100%),1fr));overflow:visible}
+.lp-published-timeline .lp-tl2-item{white-space:normal;overflow-wrap:anywhere}
+.lp-published .lp-create-res .lp-tbl-scroll{max-width:100%}
+@container(max-width:720px){.lp-published-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .lp-wz-team-table{overflow-x:auto}
 .lp-wz-team-table thead th{background:var(--pri-lt);color:var(--text2)}
 .lp-wz-team-table .lp-prow{padding:0;border:0;background:none}
@@ -1782,7 +1813,7 @@ button.leap-stepper-step{cursor:pointer}
     .lp-card.lp-design-card[data-lp-design-phase]{padding:0}
     .lp-design-card[data-lp-design-phase="obj"]{--lp-section-tint:#e4f3e9;--lp-section-icon:#15803d}
     .lp-design-card[data-lp-design-phase="pre"]{--lp-section-tint:#fdf1dd;--lp-section-icon:#a45700}
-    .lp-design-card[data-lp-design-phase="during"]{--lp-section-tint:#e9f1fc;--lp-section-icon:var(--pri-h)}
+    .lp-design-card:is([data-lp-design-phase="during"],[data-lp-design-phase="timeline"]){--lp-section-tint:#e9f1fc;--lp-section-icon:var(--pri-h)}
     .lp-design-card[data-lp-design-phase="post"]{--lp-section-tint:#eeeafd;--lp-section-icon:var(--purple)}
     .lp-design-card[data-lp-design-phase="res"]{--lp-section-tint:#fae5ef;--lp-section-icon:#ad1457}
     .lp-design-card .lp-design-phase-hd{align-items:center;flex-wrap:wrap;gap:4px 12px;margin:0;padding:6px 12px;border-radius:15px 15px 0 0;background:var(--lp-section-tint)}
@@ -4357,7 +4388,7 @@ const STORE_VER    = 'v3';
 const SUPABASE_URL = 'https://catvpurbyvsnijxpzwoh.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNhdHZwdXJieXZzbmlqeHB6d29oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ2MDM5ODgsImV4cCI6MjEwMDE3OTk4OH0.PQVc0ku3jnb3Z87SUPaP37_20pOZIfpXvQDjnAeHvbc';
 // Preview builds tag every request so database rules can be staged preview-only (2026-10-29, per Sandra).
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, window.LEAP_CHANNEL==='preview'?{global:{headers:{'x-app-channel':'preview','x-leap-compliance-workflow':'v3'}}}:{});
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, window.LEAP_CHANNEL==='preview'?{global:{headers:{'x-app-channel':'preview','x-leap-compliance-workflow':'v4'}}}:{});
 
 /* ── FIELD MAPPING HELPERS (snake_case columns <-> camelCase app objects) ─────────────────── */
 // Explicit per-table maps are used (rather than a generic snake<->camel converter) because a
@@ -6497,6 +6528,9 @@ function _lpProgramTypeLabel(type){ return ['SLT','Self-led'].includes(type)?'Se
 function _lpProgramTypeValue(type){ return ['SLT','Self-led'].includes(type)?'SLT':'ILT'; }
 function _lpTypes(){ return LP_TYPES.slice(); }
 const LP_ASSESS=['None','Pre-test','Post-test','Pre & Post'];
+const LP_PUBLISHED_TABS=[['overview','Overview'],['curriculum','Training Design'],['impl','Implementations'],['audit','History']];
+function _lpPublishedWorkspace(p){ return window.LEAP_CHANNEL==='preview'&&!!p&&['active','inactive'].includes(p.status); }
+function _lpHistorical(p){ return !!p&&(p.status==='inactive'||_lpPublishedWorkspace(p)&&_lpVersionEnded(p)); }
 const LP_TABS=[['overview','Overview'],['curriculum','Curriculum & Agenda'],['evals','Evaluations'],['impl','Implementations'],['audit','Audit Log']]; // v5.03 tabs
 // v5.03 (2026-10-14, per Sandra): evaluation option lists. Each select also offers "Other (specify)" free text.
 const LP_L2_TYPES=['Knowledge Test','Skills Demonstration','Practical Assessment','Observation Checklist','Case Analysis','Confidence Self-Assessment','Commitment / Action Plan'];
@@ -6735,7 +6769,7 @@ function _lpDesignDueLabel(days,direction){
   if(Number(days)===0) return 'Same day';
   return `${days} day${Number(days)===1?'':'s'} ${direction}`;
 }
-const LP_DESIGN_SECTIONS=['obj','pre','during','post','res'];
+const LP_DESIGN_SECTIONS=['obj','pre','during','post','timeline','res'];
 const _lpDesignCollapsed=new Set();
 function _lpDesignPhaseKey(p,phase){ return `${p.id}:${phase}`; }
 function _lpDesignIsOpen(p,phase){ return !_lpDesignCollapsed.has(_lpDesignPhaseKey(p,phase)); }
@@ -7990,7 +8024,7 @@ function lpContribFilter(input){
   panel.querySelector('.msdd-empty').classList.toggle('hidden',matches>0);
 }
 function _lpEditableContribution(id){
-  const p=_lpCur(); if(!_lpWizOn(p)||_lpInReview(p)||!_lpEditMode||!_lpCanManageContrib(p)) return null;
+  const p=_lpCur(); if(!(_lpWizOn(p)||_lpPublishedWorkspace(p)&&_lpTab==='overview')||_lpInReview(p)||!_lpEditMode||!_lpCanManageContrib(p)) return null;
   const list=_lpContribList(p), row=list.find(c=>c.id===id);
   if(!row||!_lpContribCurrent(row)) return null;
   const linkedSme=_lpMetaReady()&&LpPeopleDB.forFamily(_lpFamilyId(p),'sme').some(r=>r.profileId===row.profileId);
@@ -8024,7 +8058,7 @@ async function lpContribSaveEdit(form){
   }finally{ submit.disabled=false; }
 }
 async function lpContribSetOwner(id,checked){
-  const p=_lpCur(); if(!_lpWizOn(p)||_lpInReview(p)||!_lpEditMode||!_lpCanManageContrib(p)) return;
+  const p=_lpCur(); if(!(_lpWizOn(p)||_lpPublishedWorkspace(p)&&_lpTab==='overview')||_lpInReview(p)||!_lpEditMode||!_lpCanManageContrib(p)) return;
   const list=_lpContribList(p), selected=list.find(c=>c.id===id);
   if(!selected||!_lpContribCurrent(selected)||(checked&&!DB.byId(selected.profileId))) return;
   if(checked) _lpAssignTrainingOwner(list,selected);
@@ -8118,7 +8152,7 @@ function _lpAccredBadge(r){ const st=_lpAccredState(r), d=LP_ACCRED.find(x=>x[0]
 // v5.04b (2026-10-15, per Sandra): one edit mode for the whole Overview. Team fields edit the page working copy
 // (saved with Save); SMEs / facilitators are linked immediately while editing (they need the saved program record).
 function _lpOverviewEditing(){ return _lpEditMode&&['full','details','smart'].includes(_lpEditScope)&&lpCanEdit(); }
-function _lpCanEditTeam(p){ return !!p&&p.id!=='__draft__'&&p.status!=='inactive'&&_lpOverviewEditing()&&_lpMetaReady(); }
+function _lpCanEditTeam(p){ return !!p&&p.id!=='__draft__'&&!_lpHistorical(p)&&_lpOverviewEditing()&&_lpMetaReady(); }
 function _lpOwnershipText(p){
   if(p.ownership==='ld') return '<span class="badge" style="background:#dcfce7;color:#15803d">L&amp;D</span>';
   if(p.ownership==='non_ld') return `<span class="badge" style="background:#eff6ff;color:#1d4ed8">Non-L&amp;D</span> <span style="font-size:12.5px;color:var(--text2)">${Utils.esc(Sel.nameOf(Store.DEPARTMENTS,p.ownerDepartmentId)||'Department not set')}</span>`;
@@ -8182,6 +8216,7 @@ function _lpResSection(p,resEditHtml){
    Drafts: any program author may set it. Once approved: admins only; Sandra's own changes are auto-approved (E8). */
 const LP_COMPLIANCE_CLASSES={non_compliance:'Non-Compliance',enterprise:'Enterprise Compliance',regulatory:'Regulatory Compliance'};
 function _lpComplianceSetupOn(){ return window.LEAP_CHANNEL==='preview'; }
+function _lpOwnershipRetired(){ return window.LEAP_CHANNEL==='preview'; }
 function _lpComplianceClassLabel(p){ return LP_COMPLIANCE_CLASSES[p?.complianceClassification]||'Unclassified'; }
 function _lpComplianceClassPatch(p){ return _lpComplianceSetupOn()?{complianceClassification:p.complianceClassification||null}:{}; }
 function _lpComplianceField(p,editing,editable){
@@ -9173,7 +9208,7 @@ function _lpTeamHtml(p,setupContributors){
   const draftPeople=`<div class="lp-team-col"><div class="lp-team-h">Subject Matter Experts</div><div class="lp-team-sub">Added after the draft is first saved.</div></div><div class="lp-team-col"><div class="lp-team-h">Accredited Facilitators</div><div class="lp-team-sub">Added after the draft is first saved.</div></div>`;
   // v5.19u (2026-11-16, per Sandra's mockup): two collapsible sections; facilitators hidden for self-led unless already set (H8).
   const slt=!!p.deliveryType&&_lpProgramTypeValue(p.deliveryType)==='SLT', showFac=!slt||LpPeopleDB.forFamily(fid,'facilitator').length>0;
-  if(setupContributors) return `<div class="lp-wz-team-grid">${setupContributors}${showFac?peopleCol('facilitator'):''}</div>`;
+  if(setupContributors) return `<div class="lp-wz-team-grid">${setupContributors}${showFac||_lpPublishedWorkspace(p)?peopleCol('facilitator'):''}</div>`;
   const note=can?'<div class="lp-muted" style="font-size:11px;margin-top:8px">SMEs and facilitators are saved instantly and apply to all versions. Ownership is saved with the page.</div>':'';
   const own=_lpAcc('team','Ownership &amp; Delivery Team','users',`<div class="lp-team-grid${showFac?'':' lp-team-grid-2'}"><div class="lp-team-col">${_lpOwnershipFields(d,editing)}</div>${isDraft?draftPeople:peopleCol('sme')+(showFac?peopleCol('facilitator'):'')}</div>${note}`,'lp-team-card');
   const aud=_lpAcc('aud','Target Audience &amp; Prerequisites','target',`<div class="lp-aud-grid">${audBlock}</div>`);
@@ -9188,7 +9223,7 @@ function _lpBindTeamDraft(w){
 }
 function _lpTeamPatch(w,before){
   if(!_lpMetaReady()) return {};
-  const out={ownership:w.ownership||null,ownerDepartmentId:w.ownership==='non_ld'?(w.ownerDepartmentId||null):null,audienceIds:[...(w.audienceIds||[])],prerequisiteProgramIds:[...(w.prerequisiteProgramIds||[])],prerequisiteItemIds:[...(w.prerequisiteItemIds||[])]};
+  const out={...(_lpOwnershipRetired()?{}:{ownership:w.ownership||null,ownerDepartmentId:w.ownership==='non_ld'?(w.ownerDepartmentId||null):null}),audienceIds:[...(w.audienceIds||[])],prerequisiteProgramIds:[...(w.prerequisiteProgramIds||[])],prerequisiteItemIds:[...(w.prerequisiteItemIds||[])]};
   if(_lpAudOn()){ const al=w.audienceAllLevels??null, ad=w.audienceAllDepartments??null; // v5.20a
     Object.assign(out,{audienceAllLevels:al,audienceLevelIds:al===false?[...(w.audienceLevelIds||[])]:[],audienceAllDepartments:ad,audienceDepartmentIds:ad===false?[...(w.audienceDepartmentIds||[])]:[]}); }
   if(_lpV504Ready()){
@@ -9705,7 +9740,7 @@ function _lpMethodChip(id,i,removable){
    until someone changes the row - at which point it collapses to the one they picked. */
 function _lpMethodCell(a,i,editable,phase='',allowBreaks=false,src='act'){
   const esc=Utils.esc, ids=a.methods||[];
-  const chipsId=(phase==='pre'||phase==='post')?`lp-mchips-${phase}-${i}`:`lp-mchips-${i}`;
+  const chipsId=src!=='act'?`lp-mchips-${phase}-${src}-${i}`:(phase==='pre'||phase==='post')?`lp-mchips-${phase}-${i}`:`lp-mchips-${i}`;
   if(!editable){
     const names=ids.map(id=>_lpAgendaMethodName(id)).filter(Boolean);
     return `<span class="lp-mchips${phase?' lp-design-chips':''}" id="${chipsId}">${names.length?names.map(n=>esc(n)).join(', '):'<span class="lp-muted">&mdash;</span>'}</span>`;
@@ -10017,9 +10052,9 @@ function _lpContribCell(p){
 }
 function _lpRowMenu(p,detail=false){
   const can=lpCanEdit();
-  if(p.status==='inactive') return `<button type="button" class="btn btn-ghost btn-xs" onclick="event.stopPropagation();lpOpen('${p.id}')">Open · Read Only</button>`;
+  if(_lpHistorical(p)) return `<button type="button" class="btn btn-ghost btn-xs" onclick="event.stopPropagation();lpOpen('${p.id}')">Open · Read Only</button>`;
   return `<div class="td-viewmenu-wrap lp-menu-wrap" onclick="event.stopPropagation()">
-    <button type="button" class="${detail?'btn btn-primary btn-sm':'lp-icon-btn'}" title="Program actions" aria-label="Program actions" aria-haspopup="true" onclick="lpToggleMenu(this)">${detail?'Actions ▾':_lpIc(LP_IC.dots)}</button>
+    <button type="button" class="${detail?'btn btn-secondary btn-sm':'lp-icon-btn'}" title="Program actions" aria-label="Program actions" aria-haspopup="true" onclick="lpToggleMenu(this)">${detail?'Actions ▾':_lpIc(LP_IC.dots)}</button>
     <div class="td-viewmenu lp-menu">
       ${detail?'':`<div class="td-viewmenu-item" onclick="lpOpen('${p.id}')">Open</div>`}
       ${detail&&can?(()=>{ /* v5.04c (2026-10-15, per Sandra): edit lives in the Actions menu (one entry per tab). */
@@ -10103,11 +10138,11 @@ function _lpRenderResults(){ const el=document.getElementById('lp-results'); if(
 function lpReset(){ lpF={...lpF,q:'',cat:'all',type:'all',status:'all'}; renderLearningPrograms(); }
 
 /* ── detail page ── */
-function lpOpen(id){ _lpReqEdit=null; _lpReqHist=false; _lpCollapsedParts=new Set(); _lpContribManage=false; _lpPickOpen={sme:false,facilitator:false}; _lpTeamEdit=false; _lpTeamDraft=null; _lpPickQ={sme:'',facilitator:'',prereq:''}; _lpDraft=null; _lpWorking=null; _lpDetailId=id; _lpTab='overview'; _lpEditMode=false; _lpEditScope='full'; _lpShowPastContrib=false; _lpMapQuery=''; _lpMapSelected.clear(); renderLearningPrograms(); _syncHashForCurrentView(); }
+function lpOpen(id){ _lpPublishedFilters=null; _lpReqEdit=null; _lpReqHist=false; _lpCollapsedParts=new Set(); _lpContribManage=false; _lpPickOpen={sme:false,facilitator:false}; _lpTeamEdit=false; _lpTeamDraft=null; _lpPickQ={sme:'',facilitator:'',prereq:''}; _lpDraft=null; _lpWorking=null; _lpDetailId=id; _lpTab='overview'; _lpEditMode=false; _lpEditScope='full'; _lpShowPastContrib=false; _lpMapQuery=''; _lpMapSelected.clear(); renderLearningPrograms(); _syncHashForCurrentView(); }
 function lpBack(){ if(_lpDraft||_lpWorking) return lpCancelDraft(); _lpDetailId=null; renderLearningPrograms(); _syncHashForCurrentView(); }
 function lpSetTab(t){
   _lpTab=t; renderLearningPrograms();
-  if(t==='impl') _lpRefreshMappingLinks();
+  if(t==='impl'&&!_lpPublishedWorkspace(_lpCur())) _lpRefreshMappingLinks();
 }
 async function _lpRefreshMappingLinks(){
   // The catalog cache may be older than another administrator's mapping. Read current
@@ -10130,7 +10165,8 @@ async function _lpRefreshMappingLinks(){
     }
     for(const id of _lpMapSelected) if(!_lpEligibleForLegacyMapping(TrSessionDB.byId(id))) _lpMapSelected.delete(id);
     if(_lpDetailId===programAtStart&&_lpTab==='impl') renderLearningPrograms();
-  }catch(e){ toast('Could not refresh session mappings. Reload the page before mapping.','error'); }
+    return true;
+  }catch(e){ toast('Could not refresh session mappings. Reload the page before mapping.','error'); return false; }
 }
 function _lpMappedSessions(programId){ return (Cache.data[Store.TRSESSIONS]||[]).filter(s=>s.programId===programId).sort((a,b)=>(b.trainingDate||'').localeCompare(a.trainingDate||'')); }
 function _lpSessionLabel(s){ return `${s.code||s.id} · ${s.trainingProgram||'Untitled'}${s.batchNo?' · Batch '+s.batchNo:''}${s.trainingDate?' · '+s.trainingDate:''}`; }
@@ -10144,6 +10180,152 @@ function _lpMappingResultsHtml(){
     .sort((a,b)=>(b.trainingDate||'').localeCompare(a.trainingDate||''));
   return available.length?`<div style="max-height:380px;overflow:auto;border:1px solid var(--border-lt);border-radius:10px">${available.map(s=>`<label class="lp-map-row"><input type="checkbox" ${_lpMapSelected.has(s.id)?'checked':''} onchange="lpMapToggle('${esc(s.id)}',this.checked)"><span><strong>${esc(s.code||s.id)}</strong> · ${esc(s.trainingProgram||'Untitled')}<small>${esc([s.deliveryType,s.batchNo?'Batch '+s.batchNo:null,s.trainingDate,s.status].filter(Boolean).join(' · '))}</small></span></label>`).join('')}</div>`:'<div class="lp-muted" style="padding:16px 0">No unmapped sessions match this search.</div>';
 }
+function _lpPublishedMeta(p){
+  const esc=Utils.esc;
+  const parts=[p.code,Sel.nameOf(Store.CATEGORIES,p.categoryId),p.deliveryType&&_lpProgramTypeLabel(p.deliveryType),_lpVerLabel(p),
+    p.effectiveFrom?'Effective '+Utils.formatDate(p.effectiveFrom):'',p.effectiveTo?'through '+Utils.formatDate(p.effectiveTo):''];
+  return `<span class="lp-published-meta">${parts.filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}${_lpStatusBadge(p)}</span>`;
+}
+function _lpPublishedActions(p){
+  if(_lpHistorical(p)) return '<span class="badge">Read only</span>';
+  if(!lpCanEdit()) return '';
+  if(_lpEditMode) return '<button type="button" class="btn btn-secondary btn-sm" onclick="lpCancelDraft()">Discard</button><button type="button" class="btn btn-primary btn-sm" id="lp-create" onclick="lpSaveDraft()">Save Changes</button>';
+  const tab=_lpTab==='curriculum'?'curriculum':'overview';
+  return `<button type="button" class="btn btn-secondary btn-sm" onclick="lpStartEdit('${Utils.esc(p.id)}',false,'${_lpVersionLocked(p)?'smart':'full'}','${tab}')">${_lpIc(LP_IC.edit,15)} Edit</button>${_lpRowMenu(p,true)}${_lpScheduleBtn(p)}`;
+}
+function _lpPublishedTabs(tab){
+  return `<nav class="lp-published-tabs" aria-label="Training workspace">${LP_PUBLISHED_TABS.map(([key,label])=>`<button type="button" class="eval-tab${key===tab?' active':''}"${key===tab?' aria-current="page"':''} onclick="lpSetTab('${key}')">${label}</button>`).join('')}</nav>`;
+}
+function _lpProgramVersions(p){
+  return LearningProgramDB.all().filter(v=>_lpFamilyId(v)===_lpFamilyId(p)).sort((a,b)=>(b.effectiveFrom||'').localeCompare(a.effectiveFrom||'')||_lpVerLabel(b).localeCompare(_lpVerLabel(a),undefined,{numeric:true}));
+}
+function _lpPublishedMetricStrip(items){
+  return `<div class="lp-published-metrics">${items.map(([label,value,icon,tone])=>`<div class="lp-published-metric lp-wiz-tone-${tone}"><span aria-hidden="true">${_lpIc(icon,20)}</span><div>${Utils.esc(label)}<strong>${Utils.esc(value)}</strong></div></div>`).join('')}</div>`;
+}
+function _lpPublishedMetrics(p){
+  const time=_lpDesignTime(p);
+  const count=_lpProgramVersions(p).reduce((total,v)=>total+_lpMappedSessions(v.id).length,0);
+  const accredited=LpPeopleDB.forFamily(_lpFamilyId(p),'facilitator').filter(r=>_lpAccredState(r)==='accredited').length;
+  return _lpPublishedMetricStrip([
+    ['Scheduled Duration',_lpDurationText(time.during),LP_IC.cal,'blue'],['Total Learning Time',_lpDurationText(time.net),LP_IC.clock,'green'],
+    ['Implementations',count,LP_IC.layers,'purple'],['Accredited Facilitators',accredited,LP_IC.accreditation,'amber']
+  ]);
+}
+function _lpDesignTimeline(p,columns,tones){
+  const esc=Utils.esc, phase='timeline';
+  const columnHtml=columns.map(c=>`<div class="lp-tl2-col"><div class="lp-tl2-hd"><b>${esc(c.label)}</b></div>${c.items.map(item=>`<div class="lp-tl2-item" title="${esc(item.tips.join(' · '))}"><span class="lp-tl2-lv" style="background:${tones[item.lvl][0]};color:${tones[item.lvl][1]}">${item.lvl}</span><span>${esc(item.text)}${item.n>1?' ×'+item.n:''}</span></div>`).join('')}</div>`).join('');
+  return `<section class="card lp-card lp-design-card" data-lp-design-phase="timeline" aria-labelledby="lp-design-heading-timeline">
+    ${_lpDesignHeader(p,phase,'Evaluation Timeline',LP_IC.cal,'')}
+    <div class="lp-design-body" id="lp-design-body-timeline"${_lpDesignIsOpen(p,phase)?'':' hidden'}>${columnHtml?`<div class="lp-published-timeline lp-tl2">${columnHtml}</div>`:'<p class="lp-muted">No evaluations configured.</p>'}</div>
+  </section>`;
+}
+let _lpPublishedFilters=null;
+function _lpPublishedFilterState(p){
+  if(_lpPublishedFilters?.id!==p.id) _lpPublishedFilters={id:p.id,version:_lpHistorical(p)?p.id:'',status:'',from:'',to:'',search:'',auditFrom:'',auditTo:'',auditAction:'',auditQuery:''};
+  return _lpPublishedFilters;
+}
+function lpPublishedFilter(changes){
+  const p=_lpCur(); if(!_lpPublishedWorkspace(p)) return;
+  Object.assign(_lpPublishedFilterState(p),changes);
+  const impl=document.getElementById('lp-published-impl');
+  const audit=document.getElementById('lp-published-audit');
+  if(impl){
+    const {metrics,table}=_lpPublishedImplementationResults(p);
+    document.getElementById('lp-published-impl-metrics').innerHTML=metrics;
+    impl.innerHTML=table;
+  }
+  if(audit) audit.innerHTML=_lpPublishedAuditResults(p);
+}
+function _lpPublishedSelect(label,key,value,options){
+  const esc=Utils.esc;
+  return `<label>${esc(label)}<select class="form-control" onchange="lpPublishedFilter({${key}:this.value})">${options.map(([id,name])=>`<option value="${esc(id)}"${id===value?' selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
+}
+function _lpPublishedInput(label,key,value,type){
+  const esc=Utils.esc;
+  return `<label>${esc(label)}<input class="form-control" type="${type}" value="${esc(value)}" ${type==='search'?'oninput':'onchange'}="lpPublishedFilter({${key}:this.value})"></label>`;
+}
+function _lpPublishedTable(columns,rows,empty){
+  return `<div class="lp-published-table"><table class="dash-tbl"><thead><tr>${columns.map(label=>`<th scope="col">${Utils.esc(label)}</th>`).join('')}</tr></thead>
+    <tbody>${rows||`<tr><td colspan="${columns.length}" class="lp-muted lp-published-empty">${Utils.esc(empty)}</td></tr>`}</tbody></table></div>`;
+}
+const LP_IMPL_STATUSES=[['','All statuses'],['scheduled','Scheduled'],['completed','Completed'],['cancelled','Cancelled'],['tentative','Tentative']];
+function _lpImplFacilitator(s){
+  return _smeName(s)||s.facilitatorName||(s.ownerId?_lpName(s.ownerId):'')||'—';
+}
+function _lpFilteredImplementations(p){
+  const f=_lpPublishedFilterState(p), query=f.search.trim().toLowerCase();
+  return _lpProgramVersions(p).filter(v=>!f.version||v.id===f.version).flatMap(v=>_lpMappedSessions(v.id).filter(s=>{
+    const start=s.trainingDate||'';
+    const end=_tdSessionEndDate(s)||start;
+    return (!f.status||s.status===f.status)&&(!f.from||!!end&&end>=f.from)&&(!f.to||!!start&&start<=f.to)
+      &&(!query||[s.code,s.trainingProgram,s.batchNo,_lpImplFacilitator(s)].some(value=>String(value||'').toLowerCase().includes(query)));
+  }).map(session=>({version:v,session}))).sort((a,b)=>(b.session.trainingDate||'').localeCompare(a.session.trainingDate||''));
+}
+function _lpPublishedImplementationResults(p){
+  const esc=Utils.esc, f=_lpPublishedFilterState(p), items=_lpFilteredImplementations(p), canOpen=Perms.canView('training-delivery'), showUnlink=Auth.isAdmin&&!_lpHistorical(p)&&!_lpEditMode;
+  const ids=new Set(items.map(({session})=>session.id)), reportBySession=new Map(TrainingReportsDB.all().filter(r=>ids.has(r.sessionId)).map(r=>[r.sessionId,r]));
+  const rosters=new Map();
+  for(const row of SessionParticipantsDB.all()){
+    if(!ids.has(row.sessionId)) continue;
+    const roster=rosters.get(row.sessionId)||[];
+    roster.push(row); rosters.set(row.sessionId,roster);
+  }
+  const attendees=session=>(rosters.get(session.id)||[]).filter(r=>_lpAttended(r,session)).length;
+  const metrics=_lpPublishedMetricStrip([
+    ['Total Sessions',items.length,LP_IC.cal,'blue'],
+    ['Completed',items.filter(({session})=>session.status==='completed').length,LP_IC.done,'green'],
+    ['Upcoming',items.filter(({session})=>session.status==='scheduled'&&session.trainingDate>=_lpToday()).length,LP_IC.clock,'purple'],
+    ['Participant Attendances',rosters.size?items.reduce((total,{session})=>total+attendees(session),0):'—',LP_IC.users,'amber']
+  ]);
+  const rows=items.map(({version,session:s})=>{
+    const report=reportBySession.get(s.id), reportLink=report&&canOpen;
+    const status=LP_IMPL_STATUSES.find(([key])=>key===s.status)?.[1]||s.status||'—';
+    const sid=esc(s.id);
+    const sessionLabel=esc(s.code||s.id)+(s.batchNo?' · Batch '+esc(s.batchNo):'');
+    return `<tr><td>${canOpen?`<button type="button" class="lp-link-btn" onclick="lpOpenImplementationSession('${sid}')">${sessionLabel}</button>`:sessionLabel}</td>
+      <td>${s.trainingDate?esc(Utils.formatDate(s.trainingDate)):'—'}</td><td>${esc(_lpImplFacilitator(s))}</td>
+      <td>${rosters.has(s.id)?rosters.get(s.id).length:'—'}</td><td>${esc(_lpSessionVerLabel(s,version))}</td>
+      <td><span class="badge lp-impl-status-${esc(s.status||'')}">${esc(status)}</span></td>
+      <td>${reportLink?`<button type="button" class="lp-link-btn" onclick="lpOpenLinkedReport('${sid}')">View report</button>`:'—'}
+      ${showUnlink&&s.programId===p.id&&s.programLinkOrigin==='catalog_mapping'?` <button type="button" class="btn btn-ghost btn-xs" onclick="lpUnmapSession('${sid}')">Unlink</button>`:''}</td></tr>`;
+  }).join('');
+  const empty=f.status||f.from||f.to||f.search?'No sessions match these filters.':'No sessions linked to the selected version or versions.';
+  return {metrics,table:_lpPublishedTable(['Session / Batch','Date','Facilitator','Participants','Version','Status','Report'],rows,empty)};
+}
+function lpOpenImplementationSession(sessionId){
+  if(!Perms.canView('training-delivery')) return;
+  showView('training-delivery');
+  openTrainingDetail(sessionId);
+}
+function lpOpenLinkedReport(sessionId){
+  if(!Perms.canView('training-delivery')||!TrainingReportsDB.all().some(r=>r.sessionId===sessionId)) return;
+  lpOpenImplementationSession(sessionId);
+  if(_tdDetailId===sessionId) tdDetailSwitchTab('report');
+}
+function _lpPublishedImplementationsHtml(p){
+  const esc=Utils.esc,f=_lpPublishedFilterState(p), admin=Auth.isAdmin&&!_lpEditMode;
+  const versions=[['','All versions'],..._lpProgramVersions(p).map(v=>[v.id,_lpVerLabel(v)+(v.id===p.id?' (Viewing)':'')])];
+  const {metrics,table}=_lpPublishedImplementationResults(p);
+  const controls=`<div class="lp-published-filters">
+    ${_lpPublishedSelect('Version','version',f.version,versions)}${_lpPublishedSelect('Status','status',f.status,LP_IMPL_STATUSES)}
+    ${_lpPublishedInput('From date','from',f.from,'date')}${_lpPublishedInput('To date','to',f.to,'date')}
+    ${_lpPublishedInput('Search sessions','search',f.search,'search')}
+  </div><div id="lp-published-impl">${table}</div>`;
+  const action=admin?'<button type="button" class="btn btn-secondary btn-sm" onclick="lpOpenHistoricalMapping()">Map Historical Sessions</button>':'';
+  const dialog=admin?`<dialog id="lp-published-mapping" class="lp-modal" aria-labelledby="lp-published-map-title"><div class="lp-mo-hd"><h3 id="lp-published-map-title">Map Historical Sessions to ${esc(_lpVerLabel(p))}</h3><button type="button" class="lp-mo-x" aria-label="Close" onclick="this.closest('dialog').close()">${_lpIc(LP_IC.x)}</button></div>
+    <div class="lp-mo-bd"><p class="lp-muted">Choose past or completed sessions that are still unlinked. The selected sessions will be linked to this version.</p>
+    <label>Search unmapped sessions<input id="lp-map-search" class="form-control" type="search" value="${esc(_lpMapQuery)}" oninput="lpMapSearch(this.value)"></label><div id="lp-map-results">${_lpMappingResultsHtml()}</div></div>
+    <div class="lp-wz-foot lp-mo-ft"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button><button type="button" id="lp-map-save" class="btn btn-primary"${_lpMapSelected.size?'':' disabled'} onclick="this.closest('dialog').close();lpMapSessions()">Map Selected Sessions (${_lpMapSelected.size})</button></div></dialog>`:'';
+  return `<div id="lp-published-impl-metrics" aria-live="polite">${metrics}</div>`+
+    _lpWizardSection(p,'lp-published-implementations','Implementations by Version','blue',_lpIc(LP_IC.layers),controls,{collapse:false,action})+dialog;
+}
+async function lpOpenHistoricalMapping(){
+  if(!Auth.isAdmin||_lpEditMode||!_lpPublishedWorkspace(_lpCur())||_lpTab!=='impl') return;
+  const id=_lpDetailId;
+  if(!await _lpRefreshMappingLinks()) return;
+  if(_lpDetailId===id&&_lpTab==='impl') document.getElementById('lp-published-mapping')?.showModal();
+}
+
 function _lpImplementationsHtml(p){
   const esc=Utils.esc, family=LearningProgramDB.all().filter(x=>(x.programFamilyId||x.id)===(p.programFamilyId||p.id))
     .sort((a,b)=>(a.effectiveFrom||'').localeCompare(b.effectiveFrom||''));
@@ -10179,7 +10361,7 @@ function lpMapSessions(){
 function lpUnmapSession(id){
   if(!Auth.isAdmin||!_lpDetailId) return;
   const s=TrSessionDB.byId(id), p=LearningProgramDB.byId(_lpDetailId);
-  if(!s||!p||p.status!=='active'||s.programId!==p.id||s.programLinkOrigin!=='catalog_mapping') return;
+  if(!s||!p||p.status!=='active'||_lpHistorical(p)||s.programId!==p.id||s.programLinkOrigin!=='catalog_mapping') return;
   confirm$('Unlink session',`Remove the program link for <b>${Utils.esc(_lpSessionLabel(s))}</b>? Its session details and reports will remain as saved.`, 'Unlink',async()=>{
     const {data,error}=await sb.from(Store.TRSESSIONS).update({program_id:null,program_link_origin:null,program_linked_at:null}).eq('id',id).eq('program_id',p.id).eq('program_link_origin','catalog_mapping').select().maybeSingle();
     if(error){ _surfaceDbError(error,'Unlink session'); return; }
@@ -10217,7 +10399,7 @@ function _lpDetailHtml(p){
   const can=lpCanEdit(), esc=Utils.esc;
   const wiz=_lpWizOn(p); if(wiz){ const ws=_lpWizStep(p); _lpTab=(LP_WIZ.find(x=>x[0]===ws)||LP_WIZ[0])[4]; } // v5.20b guided setup
   const draft=p.id==='__draft__';
-  const archived=p.status==='inactive', ed=can&&!archived&&_lpEditMode;
+  const workspace=_lpPublishedWorkspace(p), archived=_lpHistorical(p), ed=can&&!archived&&_lpEditMode;
   const scope=ed?_lpEditScope:'', smart=scope==='smart', edFull=ed&&(scope==='full'||smart), edDetails=ed&&(scope==='full'||scope==='details'||smart), edRev=ed&&(scope==='full'||scope==='revision'||smart);
   const used=!draft&&_lpHasUsedSessions(p), locked=!draft&&_lpVersionLocked(p), setupEdit=used&&!locked;
   const dis=on=>on?'':' disabled';
@@ -10232,7 +10414,8 @@ function _lpDetailHtml(p){
     :setupEdit?'Setup Mode is on: versioning is paused for everyone who can edit programs, so changes save in place on this version.'
     :locked?'In use. Overview details (category, description, program folder, checklist, ownership, SMEs, facilitators, contributors) can be edited any time with no version change. Title and agenda wording, timing or order: Log Minor Revision (e.g. v1.1). Anything else, including evaluations: Actions → Deactivate / New Version.'
     :'Active and not yet used: editable until its first Scheduled or Completed session. After that, content changes need a minor revision or a new version.';
-  const tabs=draft?LP_TABS.filter(t=>!['impl','audit'].includes(t[0])):LP_TABS;
+  if(workspace&&_lpTab==='evals') _lpTab='curriculum';
+  const tabs=workspace?LP_PUBLISHED_TABS:draft?LP_TABS.filter(t=>!['impl','audit'].includes(t[0])):LP_TABS;
   if(!tabs.some(t=>t[0]===_lpTab)) _lpTab='overview';
   const saveLabel=scope==='smart'?'Save Changes…':scope==='details'?'Save Changes':scope==='revision'?'Save Revision…':draft||p.status==='draft'?'Save Draft':'Save Changes';
   const canEditContent=can&&!archived&&!ed&&!draft&&!_lpInReview(p); // v5.20b: locked while in review
@@ -10312,7 +10495,7 @@ function _lpDetailHtml(p){
   // v5.04 (2026-10-15, per Sandra): compact list; add/end/main/date controls only in the Overview edit mode.
   const manage=can&&!archived&&ed&&(edFull||scope==='details');
   const cands=_lpCandidates().filter(u=>!csCur.some(c=>c.profileId===u.id));
-  const linkedSmes=wiz&&_lpMetaReady()?LpPeopleDB.forFamily(_lpFamilyId(p),'sme'):[];
+  const linkedSmes=(wiz||workspace)&&_lpMetaReady()?LpPeopleDB.forFamily(_lpFamilyId(p),'sme'):[];
   const manageSmes=_lpCanEditTeam(p);
   const cRow=(c,current,setup=false)=>{
     const canRemove=manage&&(!used||_lpAddedToday(c));
@@ -10496,13 +10679,41 @@ function _lpDetailHtml(p){
   const cps=new Map(); const cp=(key,label,order)=>{ if(!cps.has(key)) cps.set(key,{label,order,items:[]}); return cps.get(key).items; };
   const add=(key,label,order,lvl,text,tip)=>cp(key,label,order).push({lvl,text,tip:tip||text});
   const rLbl=a=>String(a.type).startsWith('Confidence')?'Confidence rating':'Commitment rating'; // v5.11
-  if(ec.l2.enabled) as.filter(a=>a.pre).forEach(a=>add('start','Start of session',-2,'L2',_lpL2IsRating(a)?rLbl(a):'Pre-test',`L2 pre · ${a.name||'Evaluation item'}`));
-  if(ec.l2.enabled) as.filter(a=>a.post).forEach(a=>add('end','End of training',-1,'L2',_lpL2IsRating(a)?rLbl(a):'Post-test',`L2 post · ${a.name||'Evaluation item'}`));
+  const beforeKey=days=>['before-'+days,days?`T−${days} · Before training`:'T0 · Before training',-10-days];
+  const afterKey=days=>days?['day-'+days,`Day ${days}`,days]:['after','After training',0];
+  if(ec.l2.enabled) as.forEach(item=>{
+    const title=item.name||'Assessment';
+    const phase=_lpEvalPhase('l2',item);
+    if(item.pre){
+      const time=phase==='pre'&&item.daysBefore!=null&&item.daysBefore!==''?beforeKey(Number(item.daysBefore)||0):['start','Start of session',-2];
+      add(...time,'L2',title,_lpL2IsRating(item)?rLbl(item):'Pre-test');
+    }
+    if(item.post&&(!workspace||!item.retention||phase!=='post')) add('end','End of training',-1,'L2',title,_lpL2IsRating(item)?rLbl(item):'Post-test');
+    if(item.retention&&item.post) add(...afterKey(Number(item.retentionDays)||0),'L2',title+' · retention','Retention test');
+  });
   if(ec.l1) add('end','End of training',-1,'L1','Post-training survey');
-  const dayKey=d=>d?['d'+d,`Day ${d}`,d]:['after','After training',0];
-  if(ec.l2.enabled) as.filter(a=>a.retention&&a.post).forEach(a=>{ const [k,l,o]=dayKey(Number(a.retentionDays)||0); add(k,l,o,'L2',_lpL2IsRating(a)?rLbl(a)+' re-check':'Retention test',`L2 retention · ${a.name||'Evaluation item'}`); });
-  if(ec.l3.enabled) ec.l3.items.forEach(x=>{ const [k,l,o]=_lpL3IsBaseline(x)?['start','Start of session',-2]:dayKey(Number(x.daysAfter)||0); add(k,l,o,'L3',_lpL3IsBaseline(x)?'Baseline · '+(x.method||'Follow-through'):x.method||'Follow-through',`L3 · ${x.method||'Follow-through'}${x.responsible?' — '+x.responsible:''}`); });
-  if(ec.l4.enabled) ec.l4.items.forEach(x=>{ const [k,l,o]=dayKey(Number(x.daysAfter)||0); add(k,l,o,'L4',x.measure||'Result measure',`L4 · ${x.measure||'Result measure'}${x.target?' — target '+x.target+(x.unit?' '+x.unit:''):''}`); });
+  if(ec.l3.enabled) ec.l3.items.forEach(item=>{
+    const phase=_lpEvalPhase('l3',item);
+    const time=phase==='pre'?beforeKey(Number(item.daysBefore)||0):_lpL3IsBaseline(item)?['start','Start of session',-2]:phase==='during'?['end','End of training',-1]:afterKey(Number(item.daysAfter)||0);
+    add(...time,'L3',item.title||item.method||'Follow-through',item.responsible||item.method);
+  });
+  if(ec.l4.enabled) ec.l4.items.forEach(item=>{
+    const phase=_lpEvalPhase('l4',item);
+    const time=phase==='pre'?beforeKey(Number(item.daysBefore)||0):phase==='during'?['end','End of training',-1]:afterKey(Number(item.daysAfter)||0);
+    add(...time,'L4',item.title||item.measure||'Result measure',item.target?'Target '+item.target+(item.unit?' '+item.unit:''):item.measure);
+  });
+  if(workspace){
+    for(const phase of ['pre','post']){
+      if(phase==='pre'&&!_lpPhasePlan(p)?.preEnabled) continue;
+      for(const row of _lpDesignRows(p,phase)){
+        if(row.src!=='act') continue;
+        const level=String(_lpDesignRowLevel(row)).toUpperCase(), title=_lpDesignRowTitle(row);
+        if(!title||!Object.hasOwn(LV,level)) continue;
+        const days=Number(_lpDesignDueValue(phase,row))||0;
+        add(...(phase==='pre'?beforeKey(days):afterKey(days)),level,title);
+      }
+    }
+  }
   const tlCols=[...cps.values()].sort((a,b)=>a.order-b.order).map(c=>{
     // collapse duplicates within a checkpoint (e.g. 3 pre-tests -> "Pre-test ×3"); tooltip keeps every name
     const g=new Map(); c.items.forEach(i=>{ const k=i.lvl+'|'+i.text; if(!g.has(k)) g.set(k,{...i,n:0,tips:[]}); const e=g.get(k); e.n++; e.tips.push(i.tip); });
@@ -10520,9 +10731,20 @@ function _lpDetailHtml(p){
     <div class="lp-eval-summary"><div class="lp-eval-chips">${lvChip('L1',ec.l1,...LV.L1)}${lvChip('L2',ec.l2.enabled,...LV.L2)}${lvChip('L3',ec.l3.enabled,...LV.L3)}${lvChip('L4',ec.l4.enabled,...LV.L4)}</div>
       <span class="lp-tl2-cap">Hover an item for details</span>${tlHtml}</div>
   </div>`;
+  const timeline=workspace?_lpDesignTimeline(p,tlCols,LV):'';
   const design=()=>_lpDesignSummary(p,sltCur)+_lpObjectivesHtml(p,designEdit)+
     `<div class="lp-design-scroll" role="region" aria-label="Training agenda columns" tabindex="0"><div class="lp-design-scroll-track">${_lpDesignPhaseHtml(p,'pre',designEdit)}${agenda}${_lpDesignPhaseHtml(p,'post',designEdit)}</div></div>`+
-    _lpDesignResources(p,ed&&_lpV504Ready()?_lpResourceEditorHtml(p,wiz?edDetails:can&&!archived):'');
+    timeline+_lpDesignResources(p,ed&&_lpV504Ready()?_lpResourceEditorHtml(p,wiz?edDetails:can&&!archived):'');
+  if(workspace){
+    const content={
+      overview:()=>_lpWizHeading('overview')+_lpTrainingDetailsCards(p,{editing:ed,edRev,edFull,edDetails,published:true})+_lpTeamHtml(p,setupContrib()),
+      curriculum:()=>_lpWizHeading('curr')+(phasedDesign?design():agenda+timeline),
+      impl:()=>_lpPublishedImplementationsHtml(p),
+      audit:()=>_lpPublishedHistoryHtml(p)
+    };
+    const notice=ed&&setupEdit?'<p class="lp-editbar">Setup Mode is on. Changes save to this version.</p>':ed&&smart?'<p class="lp-editbar">LEAP checks whether your changes need a minor revision or a new version when you save.</p>':'';
+    return `<div class="lp-published">${_lpPublishedMetrics(p)}${_lpPublishedTabs(_lpTab)}${notice}${ed?_lpErrorBannerHtml():''}${content[_lpTab]()}</div>`;
+  }
   let body;
   if(_lpTab==='impl') body=_lpImplementationsHtml(p);
   else if(_lpTab==='audit') body=_lpAuditHtml(p);
@@ -10598,8 +10820,8 @@ function _lpActivationIssues(p){ // v5.19s (2026-11-16, per Sandra): all activat
   if(resourceUrl&&!_lpSafeResourceUrl(resourceUrl)) A('folder','Project Folder link must be a full http:// or https:// URL.');
   if(_lpComplianceSetupOn()&&p.status==='draft'&&!_lpLmsUrl(p.lmsCourseUrl)) A('folder',p.lmsCourseUrl?'LMS Course Link must be a full HTTP or HTTPS URL.':'LMS Course Link is missing.');
   // v5.02: ownership is required for programs created from v5.02 onward (existing ones may stay Not Classified).
-  if(_lpMetaReady()&&!p.ownership&&(p.createdAt||'').slice(0,10)>=LP_OWNERSHIP_REQUIRED_FROM) A('own','Program Ownership is required before publishing.');
-  if(p.ownership==='non_ld'&&!p.ownerDepartmentId) A('own','Select the owning department before publishing.');
+  if(!_lpOwnershipRetired()&&_lpMetaReady()&&!p.ownership&&(p.createdAt||'').slice(0,10)>=LP_OWNERSHIP_REQUIRED_FROM) A('own','Program Ownership is required before publishing.');
+  if(!_lpOwnershipRetired()&&p.ownership==='non_ld'&&!p.ownerDepartmentId) A('own','Select the owning department before publishing.');
   const contributors=(p.contributors||[]).filter(c=>_lpContribCurrent(c));
   if(!contributors.length) A('contrib','Add at least one current Contributor before publishing.');
   if(!contributors.some(c=>c.primary)) A('contrib','Mark a Main contributor before publishing.');
@@ -10726,7 +10948,7 @@ function lpReviewReturn(id){
   });
   document.getElementById('mc-ok').className='btn btn-primary';
 }
-const LP_WIZ=[['details','Training Details','Basic information and audience',['info','folder','delivery','aud','own'],'overview'],
+const LP_WIZ=[['details','Training Details','Basic information and audience',['info','folder','delivery','aud',...(_lpOwnershipRetired()?[]:['own'])],'overview'],
   ['team','Contributors & Facilitators','Implementing team and contributors',['contrib'],'overview'],
   ['curr','Training Design','Agenda, evaluations and learning resources',['curr','evals'],'curriculum'],
   ...(_lpComplianceSetupOn()?[]:[['comp','Learning Requirements','Required training rule',['comp'],'overview']]),
@@ -10758,7 +10980,7 @@ function _lpWizStatus(p){
   LP_WIZ.forEach(([k,,,areas])=>{ if(k==='review') return;
     const xs=areas.map(a=>r.find(x=>x.k===a)).filter(x=>x&&x.state!=='na'), miss=xs.filter(x=>x.state==='missing');
     out[k]={state:miss.length?'missing':xs.length&&xs.every(x=>x.state==='optional')?'optional':'done',msgs:miss.flatMap(x=>x.msgs)}; });
-  out.review={state:r.some(x=>x.k==='own'&&x.state==='missing')||Object.values(out).some(x=>x.state==='missing')?'pending':'ready'};
+  out.review={state:Object.values(out).some(x=>x.state==='missing')?'pending':'ready'};
   return out;
 }
 function _lpWizStep(p){
@@ -10834,7 +11056,7 @@ function _lpWizProgress(step,st){
     name,state:states[st?.[key]?.state],current:key===step,action:st?`lpWizGo('${key}','jump')`:''
   })));
 }
-const LP_WIZ_FOLDS={team:['lp-training-contributors','lp-training-facilitators'],curr:LP_DESIGN_SECTIONS.map(phase=>`lp-design-body-${phase}`)};
+const LP_WIZ_FOLDS={overview:['lp-training-contributors','lp-training-facilitators'],team:['lp-training-contributors','lp-training-facilitators'],curr:LP_DESIGN_SECTIONS.map(phase=>`lp-design-body-${phase}`)};
 let _lpWizClosed=new Set();
 function _lpWizFoldKey(p,id){ return p.id+':'+id; }
 function _lpWizFoldOpen(p,id){ return !_lpWizClosed.has(_lpWizFoldKey(p,id)); }
@@ -10862,7 +11084,7 @@ function lpWizBulk(step){
   else ids.forEach(id=>lpWizFold(id,open));
 }
 function _lpWizHeading(step){
-  const label=LP_WIZ.find(([id])=>id===step)?.[1]||'';
+  const label=step==='overview'?'Overview':LP_WIZ.find(([id])=>id===step)?.[1]||'';
   return `<div class="lp-wiz-heading"><h2 class="lp-wz-t" tabindex="-1">${Utils.esc(label)}</h2>${LP_WIZ_FOLDS[step]?`<button type="button" id="lp-wiz-bulk" data-step="${step}" class="btn btn-secondary btn-sm" onclick="lpWizBulk('${step}')">Collapse All</button>`:''}</div>`;
 }
 function _lpWizBar(start,end=''){
@@ -10937,7 +11159,7 @@ function _lpWizardSection(p,id,title,tone,icon,body,{collapse=true,meta='',actio
     <div id="${id}" class="lp-wiz-section-body"${open?'':' hidden'}>${body}</div>
   </section>`;
 }
-function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetails=true}={}){
+function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetails=true,published=false}={}){
   const esc=Utils.esc, isNew=p.id==='__draft__', d=_lpTeamDraft||p;
   const err=k=>isNew&&_lpCreateErrs[k]?`<div class="lp-field-err" role="alert">${esc(_lpCreateErrs[k])}</div>`:'';
   const disabled=allowed=>allowed?'':' disabled';
@@ -10947,6 +11169,12 @@ function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetail
   const field=(label,id,input,value,{required=false,error='',hint=''}={})=>`<div class="lp-info-edit">${editing
     ?`<label for="${id}">${label}${required?' <span class="req">*</span>':''}</label>${input}${error}`
     :`<div class="lp-detail-label">${label}</div><div class="lp-detail-value">${value||'Not set'}</div>`}${hint}</div>`;
+  const checklistOptions=editing&&ilt?ChecklistTemplateDB.all().filter(t=>t.isActive||t.id===p.checklistTemplateId):[];
+  const checklist=ilt&&!isNew?field('Default Trainer Checklist','lp-d-checklist',`<select id="lp-d-checklist" class="form-control"${disabled(edDetails)}><option value="">Select checklist</option>${checklistOptions.map(t=>`<option value="${esc(t.id)}"${t.id===p.checklistTemplateId?' selected':''}>${esc(t.title)}</option>`).join('')}</select>`,esc(ChecklistTemplateDB.byId(p.checklistTemplateId)?.title||'')):'';
+  const editDates=published&&editing?`<div class="lp-create-row">
+    ${field('Effective From','lp-d-from',`<input id="lp-d-from" type="date" class="form-control" value="${esc(p.effectiveFrom||'')}"${disabled(edFull&&_lpEditScope!=='smart')}>`,'')}
+    ${field('Effective To','lp-d-to',`<input id="lp-d-to" type="date" class="form-control" value="${esc(p.effectiveTo||'')}"${disabled(edFull&&_lpEditScope!=='smart')}>`,'')}
+  </div>`:'';
   const typeChange=isNew?`_lpCreateErrClear('type');renderLearningPrograms();document.getElementById('lp-d-type')?.focus({preventScroll:true})`:'lpProgramTypeChanged(this.value)';
   const details=_lpWizardSection(p,'lp-training-details','Training Details','blue',window._ico('clipboard'),`
     ${field('Training Title','lp-d-title',`<input id="lp-d-title" class="form-control" type="text" ${isNew?'maxlength="200" ':''}value="${esc(p.title||'')}" placeholder="e.g. Coaching Fundamentals" aria-required="true" oninput="_lpCreateErrClear('title');_lpWizardTitle(this.value)"${disabled(edRev)}>`,esc(p.title||''),{required:true,error:err('title')})}
@@ -10954,8 +11182,9 @@ function _lpTrainingDetailsCards(p,{editing=true,edRev=true,edFull=true,edDetail
       ${field('Delivery Type','lp-d-type',`<select id="lp-d-type" class="form-control"${isNew?' aria-required="true"':''} onchange="${typeChange}"${disabled(edFull)}><option value="">Select delivery type</option>${_lpTypes().map(t=>`<option value="${t}"${p.deliveryType&&_lpProgramTypeValue(p.deliveryType)===t?' selected':''}>${_lpProgramTypeLabel(t)}</option>`).join('')}</select>`,p.deliveryType?esc(_lpProgramTypeLabel(p.deliveryType)):'',{required:isNew,error:err('type')})}
       ${field('Category','lp-d-cat',`<select id="lp-d-cat" class="form-control"${isNew?' aria-required="true"':''} onchange="_lpCreateErrClear('cat')"${disabled(edDetails)}><option value="">Select category</option>${[...cats,...(currentCategory?[currentCategory]:[])].map(c=>`<option value="${esc(c.id)}"${c.id===p.categoryId?' selected':''}>${esc(c.name)}</option>`).join('')}</select>`,esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||''),{required:isNew,error:err('cat')})}
     </div>
+    ${checklist}${editDates}
     ${_lpComplianceField(p,editing,edDetails)}
-    ${_lpMetaReady()?_lpOwnershipFields(d,editing&&edDetails&&!!_lpTeamDraft,!isNew):''}
+    ${!_lpOwnershipRetired()&&_lpMetaReady()?_lpOwnershipFields(d,editing&&edDetails&&!!_lpTeamDraft,!isNew):''}
     ${field('Training Description','lp-desc',`<textarea id="lp-desc" class="form-control" rows="3" placeholder="Describe the purpose and expected outcomes."${disabled(edDetails)}>${esc(p.description||'')}</textarea>`,esc(p.description||''))}`,{collapse:false});
   const legacyIds=d.audienceIds||[];
   const legacyAudience=editing?`<div class="lp-checklist">${Sel.active(Store.AUDIENCES).map(a=>`<label><input type="checkbox" ${legacyIds.includes(a.id)?'checked':''} onchange="lpTeamToggleAudience('${esc(a.id)}',this.checked)"> ${esc(a.name)}</label>`).join('')}</div>`:`<div class="lp-detail-value">${esc(legacyIds.map(id=>Sel.nameOf(Store.AUDIENCES,id)||'—').join(', ')||'Not set')}</div>`;
@@ -11219,7 +11448,7 @@ function lpAgendaPartDrop(from,to){
 window.addEventListener('beforeunload',e=>{ if(typeof _lpDraft!=='undefined'&&(_lpDraft||_lpWorking||_lpTeamEdit)){ e.preventDefault(); e.returnValue=''; } });
 /* Contributor assignments (v5.00): add / end / main / admin date correction / same-day remove. */
 function _lpContribList(p){ return (p.contributors||[]).map(c=>({...c})); }
-function _lpCanManageContrib(p){ return !!p&&lpCanEdit()&&p.status!=='inactive'&&(!_lpEditMode||['full','details','smart'].includes(_lpEditScope)); }
+function _lpCanManageContrib(p){ return !!p&&lpCanEdit()&&!_lpHistorical(p)&&(!_lpEditMode||['full','details','smart'].includes(_lpEditScope)); }
 /* v5.25b (2026-12-11, per Sandra): single-select searchable people picker, per UI standard B1.
    Deliberately a thin layer over a real <select>, which stays in the DOM as the source of truth:
    every existing reader (lpContribAdd, lpContribSelectPerson, form validation) keeps working
@@ -11411,6 +11640,51 @@ function lpAgendaRemove(i){
     renderLearningPrograms();
   });
 }
+function _lpPublishedAuditEntries(p){
+  const family=_lpProgramVersions(p), versions=new Map(family.map(v=>[v.id,v]));
+  return AuditLog.all().filter(x=>x.module==='Learning Program'&&versions.has(x.entityId)).map(event=>({event,version:versions.get(event.entityId)}))
+    .sort((a,b)=>(b.event.ts||'').localeCompare(a.event.ts||''));
+}
+function _lpPublishedAuditResults(p){
+  const esc=Utils.esc, f=_lpPublishedFilterState(p), query=f.auditQuery.trim().toLowerCase();
+  const dayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Manila'});
+  const clockFormat=new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'});
+  const entries=_lpPublishedAuditEntries(p).filter(({event:e,version})=>{
+    const time=e.ts?new Date(e.ts):null, day=time&&Number.isFinite(+time)?dayFormat.format(time):'';
+    return (!f.auditAction||e.action===f.auditAction)&&(!f.auditFrom||!!day&&day>=f.auditFrom)&&(!f.auditTo||!!day&&day<=f.auditTo)
+      &&(!query||[e.actorName,e.summary,e.action,_lpVerLabel(version)].some(value=>String(value||'').toLowerCase().includes(query)));
+  });
+  const rows=entries.map(({event:e,version})=>{
+    const time=e.ts?new Date(e.ts):null;
+    return `<tr><td>${time&&Number.isFinite(+time)?esc(clockFormat.format(time)):'—'}</td><td>${esc(e.actorName||'—')}</td>
+    <td>${esc(e.action||'—')}</td><td>${esc(e.summary||'—')}</td><td>${esc(_lpVerLabel(version))}</td></tr>`;
+  }).join('');
+  return _lpPublishedTable(['Date & Time','User','Action','Details','Version'],rows,
+    f.auditQuery||f.auditFrom||f.auditTo||f.auditAction?'No audit entries match these filters.':'No audit entries for this program yet.');
+}
+function _lpPublishedHistoryHtml(p){
+  const esc=Utils.esc, family=_lpProgramVersions(p), f=_lpPublishedFilterState(p);
+  const dates=value=>value?esc(Utils.formatDate(value)):'—';
+  const versions=family.map(v=>`<tr><td>${esc(_lpVerLabel(v))}</td><td>${dates(v.effectiveFrom)}</td><td>${v.effectiveTo?dates(v.effectiveTo):'—'}</td>
+    <td>${_lpStatusBadge(v)}</td><td>${v.id===p.id?'<span aria-current="true">Viewing</span>':`<button type="button" class="lp-link-btn" onclick="lpOpen('${esc(v.id)}')">View</button>`}</td></tr>`).join('');
+  const revisions=family.flatMap(v=>(v.revisionHistory||[]).map(entry=>({entry,version:v})))
+    .sort((a,b)=>(b.entry.at||b.entry.date||'').localeCompare(a.entry.at||a.entry.date||''));
+  const revisionRows=revisions.map(({entry:e,version:v})=>`<tr><td>${esc(e.label||`${v.version||'v1'}.${e.revision}`)}</td><td>${dates(e.date)}</td>
+    <td>${esc(e.note||'—')}${e.fields?.length?`<small class="lp-muted">${esc(e.fields.join(', '))}</small>`:''}</td>
+    <td>${esc(e.byName||(e.by?_lpName(e.by):'—'))}</td></tr>`).join('');
+  const actions=[...new Set(_lpPublishedAuditEntries(p).map(({event})=>event.action).filter(Boolean))].sort();
+  const audit=`<div class="lp-published-filters">
+    ${_lpPublishedInput('From date','auditFrom',f.auditFrom,'date')}${_lpPublishedInput('To date','auditTo',f.auditTo,'date')}
+    ${_lpPublishedSelect('Action','auditAction',f.auditAction,[['','All actions'],...actions.map(action=>[action,action])])}
+    ${_lpPublishedInput('Search audit log','auditQuery',f.auditQuery,'search')}
+  </div><div id="lp-published-audit">${_lpPublishedAuditResults(p)}</div>`;
+  return _lpWizardSection(p,'lp-published-versions','Version History','blue',_lpIc(LP_IC.layers),
+      _lpPublishedTable(['Version','Effective From','Effective To','Status','Action'],versions,'No versions recorded.'),{collapse:false,meta:lpSetupModeForMe()?'<span class="badge lp-setup-chip">Setup Mode · Versioning paused</span>':''})+
+    _lpWizardSection(p,'lp-published-revisions','Revision History','purple',_lpIc(LP_IC.ver),
+      _lpPublishedTable(['Revision','Revision Date','Description','Updated By'],revisionRows,'No minor revisions logged.'),{collapse:false})+
+    _lpWizardSection(p,'lp-published-history-audit','Audit Log','amber',_lpIc(LP_IC.checks),audit,{collapse:false});
+}
+
 function _lpAuditHtml(p){
   const esc=Utils.esc;
   const family=LearningProgramDB.all().filter(x=>(x.programFamilyId||x.id)===(p.programFamilyId||p.id)).sort((a,b)=>(a.effectiveFrom||'').localeCompare(b.effectiveFrom||''));
@@ -11428,7 +11702,7 @@ function _lpAuditHtml(p){
 }
 function lpToggleStatus(id){
   const p=LearningProgramDB.byId(id); if(!p||!lpCanEdit()) return;
-  if(p.status==='inactive') return toast('Archived versions are read only.','error');
+  if(_lpHistorical(p)) return toast('Archived versions are read only.','error');
   document.querySelectorAll('.td-viewmenu-wrap.open').forEach(x=>x.classList.remove('open'));
   if(p.status==='draft') return lpPublishVersion(id);
   const next=new Date(_todayStr()+'T12:00:00'); next.setDate(next.getDate()+1);
@@ -11581,7 +11855,7 @@ async function lpPublishVersion(id){
 }
 function lpDelete(id){
   const p=LearningProgramDB.byId(id); if(!p) return;
-  if(p.status==='inactive') return toast('Archived versions are read only.','error');
+  if(_lpHistorical(p)) return toast('Archived versions are read only.','error');
   document.querySelectorAll('.td-viewmenu-wrap.open').forEach(x=>x.classList.remove('open'));
   if(LearningProgramDB.all().some(x=>x.supersedesProgramId===id)){ toast('This program has a newer version. Keep it for version history.','error'); return; }
   if(_lpMappedSessions(id).length){ toast('This program has mapped sessions. Unlink them first, or mark the program Inactive to preserve its history.','error'); return; }
@@ -11605,7 +11879,7 @@ function lpStartDraft(){
   document.getElementById('lp-d-title')?.focus();
 }
 function lpStartEdit(id,inactivate=false,scope='full',tab='overview'){
-  const p=LearningProgramDB.byId(id); if(!p||p.status==='inactive'||!lpCanEdit()) return;
+  const p=LearningProgramDB.byId(id); if(!p||_lpHistorical(p)||!lpCanEdit()) return;
   if(_lpInReview(p)) return toast('This program is in review and locked. Withdraw it first, or ask the approver to return it.','info'); // v5.20b
   document.querySelectorAll('.td-viewmenu-wrap.open').forEach(x=>x.classList.remove('open'));
   const used=_lpVersionLocked(p);
@@ -11675,11 +11949,11 @@ function _lpDetailsPatch(w,before,fail){
   if(ilt&&!w.checklistTemplateId) w.checklistTemplateId=_lpDefaultChecklistId();
   if(ilt&&!w.checklistTemplateId){ fail('More than one trainer checklist is active - choose a Default Trainer Checklist on Program Information.'); return null; }
   if(ilt&&w.checklistTemplateId&&!ChecklistTemplateDB.byId(w.checklistTemplateId)){ fail('Select a valid Checklist Template.'); return null; }
-  if(w.ownership==='non_ld'&&!w.ownerDepartmentId){ fail('Owning department is required for a Non-L&D program.'); return null; }
+  if(!_lpOwnershipRetired()&&w.ownership==='non_ld'&&!w.ownerDepartmentId){ fail('Owning department is required for a Non-L&D program.'); return null; }
   const resErr=_lpResourceError(w); if(resErr){ fail(resErr); return null; }
   const patch={categoryId:w.categoryId,description:w.description.trim(),resourceUrl,...(_lpComplianceSetupOn()?{lmsCourseUrl:lmsCourseUrl||null}:{}),checklistTemplateId:ilt?(w.checklistTemplateId||null):null,..._lpTeamPatch(w,before),..._lpComplianceClassPatch(w),contributors:(w.contributors||[]).map(c=>({...c}))};
   const changes=[], same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
-  if(!same(patch.ownership,before.ownership||null)||!same(patch.ownerDepartmentId,before.ownerDepartmentId||null)) changes.push('ownership');
+  if(!_lpOwnershipRetired()&&(!same(patch.ownership,before.ownership||null)||!same(patch.ownerDepartmentId,before.ownerDepartmentId||null))) changes.push('ownership');
   if((patch.audienceIds&&!same([...patch.audienceIds].sort(),[...(before.audienceIds||[])].sort()))||('audienceAllLevels' in patch&&_lpAudKey(patch)!==_lpAudKey(before))) changes.push('target audience');
   if(patch.prerequisiteProgramIds&&(!same(patch.prerequisiteProgramIds,before.prerequisiteProgramIds||[])||!same(patch.prerequisiteItemIds,before.prerequisiteItemIds||[]))) changes.push('prerequisites');
   if(!same(patch.contributors,before.contributors||[])) changes.push('contributors');
@@ -11795,12 +12069,12 @@ async function _lpSaveScoped(){
     if(ilt&&!w.checklistTemplateId) w.checklistTemplateId=_lpDefaultChecklistId();
     if(ilt&&!w.checklistTemplateId) return fail('More than one trainer checklist is active - choose a Default Trainer Checklist on Program Information.');
     if(ilt&&w.checklistTemplateId&&!ChecklistTemplateDB.byId(w.checklistTemplateId)) return fail('Select a valid Checklist Template.');
-    if(w.ownership==='non_ld'&&!w.ownerDepartmentId) return fail('Owning department is required for a Non-L&D program.');
+    if(!_lpOwnershipRetired()&&w.ownership==='non_ld'&&!w.ownerDepartmentId) return fail('Owning department is required for a Non-L&D program.');
     const resErr=_lpResourceError(w); if(resErr) return fail(resErr);
     const patch={categoryId:w.categoryId,description:w.description.trim(),resourceUrl,...(_lpComplianceSetupOn()?{lmsCourseUrl:lmsCourseUrl||null}:{}),checklistTemplateId:ilt?(w.checklistTemplateId||null):null,..._lpTeamPatch(w,before),contributors:(w.contributors||[]).map(c=>({...c}))};
     const changes=[];
     const same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
-    if(!same(patch.ownership,before.ownership||null)||!same(patch.ownerDepartmentId,before.ownerDepartmentId||null)) changes.push('ownership');
+    if(!_lpOwnershipRetired()&&(!same(patch.ownership,before.ownership||null)||!same(patch.ownerDepartmentId,before.ownerDepartmentId||null))) changes.push('ownership');
     if((patch.audienceIds&&!same([...patch.audienceIds].sort(),[...(before.audienceIds||[])].sort()))||('audienceAllLevels' in patch&&_lpAudKey(patch)!==_lpAudKey(before))) changes.push('target audience');
     if(patch.prerequisiteProgramIds&&(!same(patch.prerequisiteProgramIds,before.prerequisiteProgramIds||[])||!same(patch.prerequisiteItemIds,before.prerequisiteItemIds||[]))) changes.push('prerequisites');
     if(!same(patch.contributors,before.contributors||[])) changes.push('contributors');
@@ -12095,14 +12369,19 @@ function renderLearningPrograms(){
   _lpWizSyncBulk();
   if(!document.getElementById('view-learning-programs').classList.contains('hidden')){
     const creating=p?.id==='__draft__'||_lpWizOn(p);
-    if(creating) _lpWizardTitle(p.title); else document.getElementById('page-title').textContent=PAGE_TITLES['learning-programs'];
-    document.getElementById('page-subtitle').textContent=creating?'':PAGE_SUBTITLES['learning-programs'];
+    const published=_lpPublishedWorkspace(p);
+    if(creating||published) _lpWizardTitle(p.title);
+    else document.getElementById('page-title').textContent=PAGE_TITLES['learning-programs'];
+    const subtitle=document.getElementById('page-subtitle');
+    subtitle.textContent=creating||published?'':PAGE_SUBTITLES['learning-programs'];
+    if(published) subtitle.innerHTML=_lpPublishedMeta(p);
     document.getElementById('topbar-acts').innerHTML=_lpTopbarHtml(p);
     _syncWorkspaceHeader(_hashForView('learning-programs'));
   }
 }
 function _lpWizardTitle(title){ document.getElementById('page-title').textContent=(title||'').trim()||'Create Training'; }
 function _lpTopbarHtml(p){
+  if(_lpPublishedWorkspace(p)) return _lpPublishedActions(p);
   if(p?.id==='__draft__'||_lpWizOn(p)) return `<button type="button" class="btn btn-secondary" id="lp-wiz-help-toggle" aria-controls="lp-wiz-help" aria-haspopup="dialog" aria-expanded="false" onclick="lpWizToggleHelp(true)"><span class="lp-help-icon" aria-hidden="true">${_lpIc(LP_IC.help)}</span>Help</button>`;
   return lpCanEdit()&&!_lpDetailId?`<button type="button" class="btn btn-primary" onclick="lpStartDraft()"><span aria-hidden="true" style="display:inline-flex">${_lpIc(LP_IC.plus)}</span>Add Training</button>`:'';
 }
