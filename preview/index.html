@@ -681,6 +681,11 @@
     @keyframes tin{from{transform:translateY(8px);opacity:0}to{transform:translateY(0);opacity:1}}
     .toast.success{background:#16a34a;color:#fff}.toast.error{background:#dc2626;color:#fff}
     .toast.info{background:#1e40af;color:#fff}.toast.warning{background:#d97706;color:#fff}
+    .toast{max-width:min(560px,92vw);align-items:flex-start}
+    .toast-ic{flex:none;line-height:1.5}
+    .toast-tx{flex:1;min-width:0;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+    .toast-x{flex:none;border:0;background:none;color:inherit;opacity:.75;cursor:pointer;font-size:13px;line-height:1.4;padding:0 0 0 6px}
+    .toast-x:hover{opacity:1}
 
     /* ── MISC ── */
     .empty-state{padding:56px 24px;text-align:center;color:var(--text3)}
@@ -4750,11 +4755,33 @@ function patchToSnake(table,patch){
   return out;
 }
 
+/* v5.45 (2026-12-18, per Sandra): a database rule that fires reads like "new row for relation
+   learning_programs violates check constraint learning_programs_levels_valid". That is the name of
+   the rule, not what is wrong with the record. Each rule LEAP relies on gets a sentence here saying
+   which part of the form to go and fix; anything unrecognised still shows the raw text, since a
+   message nobody wrote is better than a wrong guess. */
+const DB_RULE_MESSAGES={
+  learning_programs_levels_valid:'An evaluation row is incomplete. Every L3 row needs a method and a timing (days after training, or Baseline), and every L4 row needs a measure. Open Training Design and check the Post-Training rows.',
+  learning_programs_assessments_valid:'An L2 assessment row is incomplete. Each one needs a name, Pre or Post ticked, and a pass mark from 0 to 100% where the Requirement is Score.',
+  learning_programs_agenda_valid:'An agenda row is incomplete. Every activity needs a name and a duration in minutes.',
+  learning_programs_active_core_fields:'A published program needs a Category and a Delivery Type. Add them in Training Details.',
+  learning_programs_delivery_parts_range:'The number of delivery parts has to be between 1 and 30.',
+  learning_programs_code_version_unique:'A program with this code and version already exists. Change the version before saving.'
+};
+function _dbRuleMessage(err){
+  const raw=(err&&err.message)?String(err.message):'';
+  for(const [rule,text] of Object.entries(DB_RULE_MESSAGES)) if(raw.includes(rule)) return text;
+  if(err&&err.code==='42501') return 'You do not have permission to change this record. If you think you should, ask an administrator to check your access.';
+  if(err&&err.code==='23505') return 'Something with this name or code already exists. Change it and try again.';
+  if(/Failed to fetch|NetworkError/i.test(raw)) return 'LEAP could not reach the server. Check your connection and try again - nothing was saved.';
+  return '';
+}
 function _surfaceDbError(err,action){
   console.error(action+' failed:', err);
-  const msg=(err&&err.message)?err.message:'Something went wrong.';
-  if(typeof toast==='function') toast(`${action} failed: ${msg}`,'error');
-  else alert(`${action} failed: ${msg}`);
+  const plain=_dbRuleMessage(err);
+  const msg=plain||((err&&err.message)?err.message:'Something went wrong.');
+  if(typeof toast==='function') toast(`${action} failed. ${msg}`,'error');
+  else alert(`${action} failed. ${msg}`);
 }
 
 /* ── IN-MEMORY CACHE ──────────────────────────────────────────────────────────────────────
@@ -5313,7 +5340,21 @@ function confirm$(t,m,ok,cb,infoOnly){ document.getElementById('mc-title').textC
 // synchronous) -- there's no artificial entrance delay in this function. Any lag Sandra sees
 // before an error toast appears is real network/round-trip time (e.g. the delete_user Edge
 // Function running several blocker checks against Supabase), not something this timer controls.
-function toast(msg,type='success'){ const el=document.createElement('div'); el.className=`toast ${type}`; const ico={success:'✓',error:'✕',info:'ℹ',warning:'⚠'}; el.innerHTML=`<span>${ico[type]||'•'}</span> ${Utils.esc(msg)}`; document.getElementById('toasts').appendChild(el); setTimeout(()=>{el.style.cssText='opacity:0;transform:translateY(6px);transition:all .2s';setTimeout(()=>el.remove(),200);},1800); }
+/* v5.45 (2026-12-18, per Sandra): an error stays on screen until it is closed. A confirmation can
+   fade after a second and a half - you already know what you did - but a failure is something to
+   read, and often to act on, and 1.8 seconds was not enough to finish the sentence. Errors and
+   warnings now carry a close button and wait; success and info are unchanged. */
+function toast(msg,type='success'){
+  const el=document.createElement('div');
+  el.className=`toast ${type}`;
+  const ico={success:'✓',error:'✕',info:'ℹ',warning:'⚠'};
+  const sticky=type==='error'||type==='warning';
+  el.innerHTML=`<span class="toast-ic">${ico[type]||'•'}</span><span class="toast-tx">${Utils.esc(msg)}</span>`
+    +(sticky?'<button type="button" class="toast-x" aria-label="Dismiss" onclick="this.parentNode.remove()">✕</button>':'');
+  document.getElementById('toasts').appendChild(el);
+  if(sticky) return;
+  setTimeout(()=>{el.style.cssText='opacity:0;transform:translateY(6px);transition:all .2s';setTimeout(()=>el.remove(),200);},1800);
+}
 function togglePw(id,btn){ const el=document.getElementById(id); el.type=el.type==='password'?'text':'password'; btn.textContent=el.type==='password'?'👁':'🙈'; }
 function showPwStrength(inputId,barId){ const pw=document.getElementById(inputId).value; const s=Utils.pwStrength(pw); const bar=document.getElementById(barId); bar.style.width=s.width||'0'; bar.style.background=s.color; }
 
@@ -6560,6 +6601,20 @@ const LP_L2_RATING_TYPES=['Confidence Self-Assessment','Commitment / Action Plan
 function _lpL2IsRating(a){ return !!a&&LP_L2_RATING_TYPES.includes(String(a.type||'').trim()); }
 /* v5.11: L3 baseline = observed/rated at the start of the session (stored as daysAfter 0, timing 'baseline'). */
 function _lpL3IsBaseline(x){ return !!x&&(x.timing==='baseline'||(x.daysAfter!==''&&x.daysAfter!=null&&Number(x.daysAfter)===0)); }
+/* v5.45 (2026-12-18, per Sandra): the database requires a method on every L3 row and a measure on
+   every L4 row. Training Design stopped collecting either: the Method column writes `methods` (ids)
+   and never the `method` text an L3 row needs, and the Measure column that used to fill `measure`
+   was removed from the table. The rows saved empty and the database refused them with its rule name.
+   Both are derived from what the row already holds - the chosen method's name, or the activity name. */
+function _lpL3MethodText(x){
+  if((x?.method||'').trim()) return x.method.trim();
+  const fromMethods=(x?.methods||[]).map(id=>_lpAgendaMethodName(id)).filter(Boolean).join(' + ');
+  return (fromMethods||String(x?.title||'').trim()).slice(0,200);
+}
+function _lpL4MeasureText(x){
+  if((x?.measure||'').trim()) return x.measure.trim();
+  return String(x?.title||'').trim().slice(0,200);
+}
 const LP_L3_METHODS=['Supervisor Observation','Coaching Check-in','On-the-Job Application Assignment','Behavior Checklist','Follow-up Survey','Self-Assessment','360° Feedback','Work Sample Review'];
 const LP_L3_RESPONSIBLE=['Immediate Supervisor','Department Manager','Trainer','L&D Team','Participant (self)','HR Business Partner'];
 let _lpCollapsedParts=new Set();
@@ -11092,12 +11147,12 @@ function _lpActivationIssues(p){ // v5.19s (2026-11-16, per Sandra): all activat
   }
   if(ec.l3.enabled) for(const [i,x] of ec.l3.items.entries()){
     const days=Number(x.daysAfter);
-    if(!(x.method||'').trim()) A('evals',`L3 item ${i+1} needs a method.`);
+    if(!_lpL3MethodText(x)) A('evals',`L3 item ${i+1} needs a method, or an activity name to use as one.`);
     if(!_lpL3IsBaseline(x)&&(!Number.isInteger(days)||days<1||days>365)) A('evals',`L3 item ${i+1} needs days after training (1–365), or set it as a Baseline.`); // v5.11
   }
   if(ec.l4.enabled) for(const [i,x] of ec.l4.items.entries()){
     const days=Number(x.daysAfter);
-    if(!(x.measure||'').trim()) A('evals',`L4 item ${i+1} needs a measure or behavior.`);
+    if(!_lpL4MeasureText(x)) A('evals',`L4 item ${i+1} needs a measure or behavior - give the row a name.`);
     if(!(x.baseline||'').trim()) A('evals',`L4 item ${i+1} needs a baseline.`);
     if(!(x.target||'').trim()) A('evals',`L4 item ${i+1} needs a target.`);
     if(!Number.isInteger(days)||days<1||days>365) A('evals',`L4 item ${i+1} needs days after training (1–365).`);
@@ -12469,16 +12524,16 @@ async function lpSaveDraft(afterCreate){
   if(ec.l3.enabled) for(const [i,x] of ec.l3.items.entries()){
     const days=String(x.daysAfter??'').trim();
     const base=_lpL3IsBaseline(x); // v5.11: baseline = start of session (daysAfter 0)
-    if(strict&&!(x.method||'').trim()) return fail(`L3 item ${i+1} needs a method.`);
+    if(strict&&!_lpL3MethodText(x)) return fail(`L3 item ${i+1} needs a method, or an activity name to use as one.`);
     if(strict&&!base&&(!/^\d+$/.test(days)||Number(days)<1||Number(days)>365)) return fail(`L3 item ${i+1} needs days after training (1–365), or set it as a Baseline.`);
     if(days&&(!/^\d+$/.test(days)||Number(days)<0||Number(days)>365)) return fail(`L3 item ${i+1} needs days after training from 1–365.`);
-    ec.l3.items[i]={method:(x.method||'').trim(),responsible:(x.responsible||'').trim()||null,daysAfter:base?0:(days?Number(days):null),timing:base?'baseline':'followup',notes:(x.notes||'').trim(),...keepPlanning(x)};
+    ec.l3.items[i]={method:_lpL3MethodText(x),responsible:(x.responsible||'').trim()||null,daysAfter:base?0:(days?Number(days):null),timing:base?'baseline':'followup',notes:(x.notes||'').trim(),...keepPlanning(x)};
   }
   if(ec.l4.enabled) for(const [i,x] of ec.l4.items.entries()){
     const days=String(x.daysAfter??'').trim();
-    if(strict&&!(x.measure||'').trim()) return fail(`L4 item ${i+1} needs a measure or behavior.`);
+    if(strict&&!_lpL4MeasureText(x)) return fail(`L4 item ${i+1} needs a measure or behavior - give the row a name.`);
     if(days&&(!/^\d+$/.test(days)||Number(days)<1||Number(days)>365)) return fail(`L4 item ${i+1} needs days after training from 1–365.`);
-    ec.l4.items[i]={measure:(x.measure||'').trim(),baseline:(x.baseline||'').trim(),target:(x.target||'').trim(),unit:(x.unit||'').trim()||null,daysAfter:days?Number(days):null,...keepPlanning(x)};
+    ec.l4.items[i]={measure:_lpL4MeasureText(x),baseline:(x.baseline||'').trim(),target:(x.target||'').trim(),unit:(x.unit||'').trim()||null,daysAfter:days?Number(days):null,...keepPlanning(x)};
   }
 
   if(LearningProgramDB.all().some(x=>x.id!==p.id&&x.programFamilyId!==(p.programFamilyId||p.id)&&(x.title||'').trim().toLowerCase()===title.toLowerCase())) return fail('A program with this title already exists.');
