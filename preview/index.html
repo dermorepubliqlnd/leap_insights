@@ -11484,7 +11484,11 @@ function _lpWizReviewHtml(p){
   const objectives=_lpTlos(_lpObjectives(p));
   const coverage=_lpObjectiveCoverage(p).elos;
   const linked=coverage.filter(e=>e.evals.length).length;
-  const mapping=coverage.map(e=>`<div class="lp-review-objective"><span class="lp-obj-chip">ELO ${e.no}</span><span title="${esc(e.text)}">${esc(e.text)}<small>${e.evals.length?e.evals.map(r=>esc(_lpDesignRowTitle(r)||'Untitled activity')).join(', '):'—'}</small></span><span class="lp-cov-badge ${e.evals.length?'is-ok':'is-gap'}">${e.evals.length?'Linked':'Not Linked'}</span></div>`).join('');
+  /* v5.52 (2026-12-18, per Sandra): the linked activities are no longer listed under each objective.
+     Every objective tends to link to most of the same evaluations, so the lists repeated almost
+     identically down the card and buried the one thing it is for - whether an objective is covered.
+     The Linked / Not Linked badge carries that on its own. */
+  const mapping=coverage.map(e=>`<div class="lp-review-objective"><span class="lp-obj-chip">ELO ${e.no}</span><span title="${esc(e.text)}">${esc(e.text)}</span><span class="lp-cov-badge ${e.evals.length?'is-ok':'is-gap'}">${e.evals.length?'Linked':'Not Linked'}</span></div>`).join('');
   const time=_lpDesignTime(p);
   const owner=(p.contributors||[]).find(c=>c.trainingOwner&&_lpContribCurrent(c));
   const row=(label,value)=>`<div class="lp-qd-row"><span>${label}</span><span>${value||'—'}</span></div>`;
