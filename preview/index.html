@@ -12320,10 +12320,27 @@ function _lpDetailsPatch(w,before,fail){
      the change_rules list decides; a key the list does not carry keeps the old no-version behaviour. */
   const changes=[], keys=[], same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
   if(!_lpOwnershipRetired()&&(!same(patch.ownership,before.ownership||null)||!same(patch.ownerDepartmentId,before.ownerDepartmentId||null))) changes.push('ownership');
-  if((patch.audienceIds&&!same([...patch.audienceIds].sort(),[...(before.audienceIds||[])].sort()))||('audienceAllLevels' in patch&&_lpAudKey(patch)!==_lpAudKey(before))) keys.push('audience_scope'),changes.push('target audience');
-  if(patch.prerequisiteProgramIds&&(!same(patch.prerequisiteProgramIds,before.prerequisiteProgramIds||[])||!same(patch.prerequisiteItemIds,before.prerequisiteItemIds||[]))) keys.push('prereq_add'),changes.push('prerequisites');
+  /* v5.55: the three audience rules are decided separately, so an admin can make a department
+     change major while leaving a job-level tweak minor. */
+  if('audienceAllLevels' in patch&&(!!patch.audienceAllLevels!==!!before.audienceAllLevels||!!patch.audienceAllDepartments!==!!before.audienceAllDepartments)) keys.push('audience_scope');
+  if(patch.audienceLevelIds&&!same([...patch.audienceLevelIds].sort(),[...(before.audienceLevelIds||[])].sort())) keys.push('audience_levels');
+  if(patch.audienceDepartmentIds&&!same([...patch.audienceDepartmentIds].sort(),[...(before.audienceDepartmentIds||[])].sort())) keys.push('audience_departments');
+  if((patch.audienceIds&&!same([...patch.audienceIds].sort(),[...(before.audienceIds||[])].sort()))||('audienceAllLevels' in patch&&_lpAudKey(patch)!==_lpAudKey(before))){
+    if(!keys.some(x=>x.startsWith('audience_'))) keys.push('audience_scope');
+    changes.push('target audience');
+  }
+  if(patch.prerequisiteProgramIds&&(!same(patch.prerequisiteProgramIds,before.prerequisiteProgramIds||[])||!same(patch.prerequisiteItemIds,before.prerequisiteItemIds||[]))){
+    const n0=(before.prerequisiteProgramIds||[]).length+(before.prerequisiteItemIds||[]).length;
+    const n1=(patch.prerequisiteProgramIds||[]).length+(patch.prerequisiteItemIds||[]).length;
+    keys.push(n1<n0?'prereq_remove':'prereq_add');
+    changes.push('prerequisites');
+  }
   if(!same(patch.contributors,before.contributors||[])) changes.push('contributors');
-  if(patch.learningResources&&_lpResourceKey(patch.learningResources)!==_lpResourceKey(before.learningResources)) keys.push('resource_add'),changes.push('learning resources');
+  if(patch.learningResources&&_lpResourceKey(patch.learningResources)!==_lpResourceKey(before.learningResources)){
+    const r0=(before.learningResources||[]), r1=(patch.learningResources||[]);
+    keys.push(r1.length>r0.length?'resource_add':r1.length<r0.length?'resource_remove':'resource_rename');
+    changes.push('learning resources');
+  }
   if(_lpComplianceSetupOn()&&(patch.lmsCourseUrl||'')!==(before.lmsCourseUrl||'')) keys.push('lms_link'),changes.push('LMS course link updated');
     if(patch.resourceUrl!==(before.resourceUrl||'')) keys.push('folder_link'),changes.push(`program folder "${before.resourceUrl||'none'}" → "${patch.resourceUrl}"`);
   if(patch.description!==(before.description||'').trim()) keys.push('description'),changes.push('description');
@@ -12348,75 +12365,125 @@ function _lpRuleClass(key,builtIn){
 function _lpRuleName(key){ return _lpRule(key)?.name||key; }
 // What kind of change is this? Returns the field names in each group (same rules as the database lock).
 function _lpClassifyEdit(w,before){
-  const J=x=>JSON.stringify(x??null), major=[], minor=[], locked=[];
-  const put=(key,builtIn,label)=>{
-    const c=_lpRuleClass(key,builtIn);
+  /* v5.55 (2026-12-18, per Sandra): detection is now per item, not per group. Each rule key is
+     decided on its own, and every detection carries a plain-language label with a count, so the
+     confirmation dialog can say "1 activity renamed" instead of "agenda wording, minutes, order or
+     methods". `items` is the structured form the dialogs read; `major` / `minor` / `locked` keep the
+     flat labels the save path already used. Rows are matched on their own ids wherever they have
+     them, so a rename reads as a rename rather than a remove plus an add. */
+  const J=x=>JSON.stringify(x??null), major=[], minor=[], locked=[], items=[];
+  const plural=(n,one,many)=>`${n} ${n===1?one:many}`;
+  const put=(key,builtIn,label,count)=>{
+    const c=_lpRuleClass(key,builtIn), rule=_lpRule(key);
+    items.push({key,label,count:count||1,section:rule?.area||'',cls:c,name:rule?.name||key});
     (c==='locked'?locked:c==='major'?major:minor).push(label);
   };
   const a=w.agenda||[], b=before.agenda||[];
-  if(_lpProgramTypeValue(w.deliveryType)!==_lpProgramTypeValue(before.deliveryType)) put('delivery_type','major','delivery type');
-  if(Number(w.deliveryParts||1)!==Number(before.deliveryParts||1)) major.push('number of delivery parts');
-  if(a.length!==b.length){ if(a.length>b.length) put('activity_add','major','topics added'); else put('activity_remove','major','topics removed'); }
-  /* v5.53 (2026-12-18, per Sandra): changing an activity's duration is a MINOR update, so the total
-     changing with it no longer forces a new version. Safe because a session copies the program's
-     duration and agenda onto itself when it is created and never reads them live again - a session
-     already booked at 2 hours stays 2 hours, and only sessions created after the edit pick up 2.5. */
+  if(_lpProgramTypeValue(w.deliveryType)!==_lpProgramTypeValue(before.deliveryType)) put('delivery_type','major','delivery type changed');
+  if(Number(w.deliveryParts||1)!==Number(before.deliveryParts||1)) major.push('number of delivery parts changed');
+  if(a.length!==b.length){
+    if(a.length>b.length) put('activity_add','major',plural(a.length-b.length,'activity added','activities added'),a.length-b.length);
+    else put('activity_remove','major',plural(b.length-a.length,'activity removed','activities removed'),b.length-a.length);
+  }
   const oldParts=new Map(b.filter(item=>item.id).map(item=>[item.id,Number(item.part||1)]));
   if(a.length===b.length&&(a.map(x=>Number(x.part||1)).sort().join()!==b.map(x=>Number(x.part||1)).sort().join()
-    ||a.some(item=>oldParts.has(item.id)&&oldParts.get(item.id)!==Number(item.part||1)))) major.push('topics moved between parts');
-  /* v5.51 (2026-12-18, per Sandra): an evaluation item's NAME is wording, not substance. Fixing a
-     typo in an assessment title kept its meaning, answer and scoring, so it was never worth a new
-     version - but the old comparison included the name and forced one. Names now compare as a minor
-     change; everything that decides what is measured stays major. L4's `measure` is NOT a name: it
-     is what the training should move, so it stays major. */
-  const asm=l=>(l||[]).map(x=>({t:x.type||null,pre:!!x.pre,post:!!x.post,s:x.passingScore==null||x.passingScore===''?null:Number(x.passingScore),r:!!x.retention,rd:x.retention?Number(x.retentionDays):null}));
-  if(J(asm(w.assessments))!==J(asm(before.assessments))) put('activity_score','major','L2 assessments');
-  /* v5.51: L1 rows are compared item by item, the way L3 and L4 are. v5.50 made L1 a list, and
-     until now this still compared it as a single on/off flag - so adding, retiming or re-phasing an
-     L1 row changed nothing in the eyes of the classifier and went out with no version at all. */
-  const ec=x=>{ const c=_lpEvalConfig(x); return {l1:c.l1,l1i:(c.l1Items||[]).map(i=>[(i.methods||[]).slice().sort().join(','),i.phase||'',i.daysBefore??null,i.daysAfter??null]),l2:c.l2.enabled,l3:c.l3.enabled,l3i:c.l3.items.map(i=>[i.method,i.responsible||null,Number(i.daysAfter)||0,i.timing||'']),l4:c.l4.enabled,l4i:c.l4.items.map(i=>[i.measure,i.baseline,i.target,i.unit||null,i.daysAfter==null||i.daysAfter===''?null:Number(i.daysAfter)])}; };
-  if(J(ec(w))!==J(ec(before))) put('activity_level','major','evaluations');
-  /* v5.51: changing what participants are expected to learn is a major revision. */
-  const objs=x=>((_lpObjectives(x)?.tlos)||[]).map(t=>[String(t.text||'').trim(),(t.elos||[]).map(e=>String(e.text||'').trim())]);
-  if(J(objs(w))!==J(objs(before))) put('objective_modify','major','learning objectives');
-  const row=x=>[(x.topic||'').trim(),_lpMinutes(x.duration),Number(x.part||1),(x.methods||[]).slice().sort()];
+    ||a.some(item=>oldParts.has(item.id)&&oldParts.get(item.id)!==Number(item.part||1)))) major.push('activities moved between delivery parts');
+
+  // ── agenda, item by item ──────────────────────────────────────────────────────────────────────
+  const byId=l=>new Map((l||[]).filter(x=>x.id).map(x=>[x.id,x]));
+  const aMap=byId(a), bMap=byId(b);
+  let renamed=0, retimed=0, remethoded=0, reobjectived=0;
+  for(const [id,was] of bMap){
+    const now=aMap.get(id); if(!now) continue;
+    if((now.topic||'').trim()!==(was.topic||'').trim()) renamed++;
+    if(_lpMinutes(now.duration)!==_lpMinutes(was.duration)) retimed++;
+    if(J((now.methods||[]).slice().sort())!==J((was.methods||[]).slice().sort())) remethoded++;
+    if(J(_lpObjIds(now).slice().sort())!==J(_lpObjIds(was).slice().sort())) reobjectived++;
+  }
+  const sameSet=aMap.size===bMap.size&&[...bMap.keys()].every(id=>aMap.has(id));
+  const orderOf=l=>(l||[]).filter(x=>x.id).map(x=>x.id).join(',');
+  if(renamed) put('activity_rename','minor',plural(renamed,'activity renamed','activities renamed'),renamed);
+  if(retimed) put('activity_duration','minor',plural(retimed,'activity duration changed','activity durations changed'),retimed);
+  if(remethoded) put('activity_method','minor',plural(remethoded,'learning method changed','learning methods changed'),remethoded);
+  if(reobjectived) put('activity_objectives','minor',plural(reobjectived,'activity relinked to objectives','activities relinked to objectives'),reobjectived);
+  if(sameSet&&orderOf(a)!==orderOf(b)) put('activity_reorder_in','minor','activities reordered');
+  // Rows with no id yet (added in this edit and not saved) still have to register as SOMETHING.
+  const plainRow=x=>[(x.topic||'').trim(),_lpMinutes(x.duration),Number(x.part||1),(x.methods||[]).slice().sort()];
+  if(a.length===b.length&&!aMap.size&&J(a.map(plainRow))!==J(b.map(plainRow))) put('activity_rename','minor','activity details changed');
+
+  // ── evaluations, split by what actually moved ────────────────────────────────────────────────
+  const evalRows=x=>{ const c=_lpEvalConfig(x); return {
+    l1:(c.l1Items||[]).map(i=>({t:(i.title||'').trim(),m:(i.methods||[]).slice().sort().join(','),ph:i.phase||'',db:i.daysBefore??null,da:i.daysAfter??null})),
+    l2:(x.assessments||[]).map(i=>({t:(i.name||'').trim(),ty:i.type||null,pre:!!i.pre,post:!!i.post,s:i.passingScore==null||i.passingScore===''?null:Number(i.passingScore),r:!!i.retention,rd:i.retention?Number(i.retentionDays):null,ph:i.phase||''})),
+    l3:c.l3.items.map(i=>({t:(i.title||'').trim(),me:i.method||'',ev:i.responsible||null,da:Number(i.daysAfter)||0,tm:i.timing||'',ph:i.phase||''})),
+    l4:c.l4.items.map(i=>({t:(i.title||'').trim(),me:i.measure||'',bl:i.baseline||'',tg:i.target||'',u:i.unit||null,da:i.daysAfter==null||i.daysAfter===''?null:Number(i.daysAfter),ph:i.phase||''}))}; };
+  const E0=evalRows(before), E1=evalRows(w);
+  const counts=e=>({l1:e.l1.length,l2:e.l2.length,l3:e.l3.length,l4:e.l4.length});
+  if(J(counts(E0))!==J(counts(E1))) put('activity_level','major','evaluation items added or removed');
+  const pick=(e,lv,f)=>e[lv].map(f);
+  const diffCount=(lv,f)=>{ const x=pick(E0,lv,f), y=pick(E1,lv,f); let n=0; for(let i=0;i<Math.min(x.length,y.length);i++) if(J(x[i])!==J(y[i])) n++; return n; };
+  const scoreCh=diffCount('l2',i=>[i.ty,i.pre,i.post,i.s,i.r])+diffCount('l4',i=>[i.me,i.bl,i.tg,i.u]);
+  if(scoreCh) put('activity_score','major',plural(scoreCh,'evaluation measure changed','evaluation measures changed'),scoreCh);
+  const timeCh=diffCount('l1',i=>[i.ph,i.db,i.da])+diffCount('l2',i=>[i.ph,i.rd])+diffCount('l3',i=>[i.ph,i.da,i.tm])+diffCount('l4',i=>[i.ph,i.da]);
+  if(timeCh) put('activity_timing','major',plural(timeCh,'evaluation timing changed','evaluation timings changed'),timeCh);
+  const evalCh=diffCount('l3',i=>[i.ev]);
+  if(evalCh) put('activity_evaluator','major',plural(evalCh,'evaluator changed','evaluators changed'),evalCh);
+  const methodCh=diffCount('l1',i=>[i.m])+diffCount('l3',i=>[i.me]);
+  if(methodCh) put('activity_method','minor',plural(methodCh,'evaluation method changed','evaluation methods changed'),methodCh);
+  const nameCh=diffCount('l1',i=>[i.t])+diffCount('l2',i=>[i.t])+diffCount('l3',i=>[i.t])+diffCount('l4',i=>[i.t]);
+  if(nameCh) put('activity_rename','minor',plural(nameCh,'evaluation renamed','evaluations renamed'),nameCh);
+
+  // ── learning objectives, by id ───────────────────────────────────────────────────────────────
+  const objList=x=>{ const out=[]; ((_lpObjectives(x)?.tlos)||[]).forEach(t=>{
+      out.push({id:t.id,text:String(t.text||'').trim()});
+      (t.elos||[]).forEach(e=>out.push({id:e.id,text:String(e.text||'').trim()})); }); return out; };
+  const O0=objList(before), O1=objList(w);
+  const o0=new Map(O0.filter(o=>o.id).map(o=>[o.id,o.text])), o1=new Map(O1.filter(o=>o.id).map(o=>[o.id,o.text]));
+  const oAdded=[...o1.keys()].filter(id=>!o0.has(id)).length;
+  const oRemoved=[...o0.keys()].filter(id=>!o1.has(id)).length;
+  const oModified=[...o1].filter(([id,t])=>o0.has(id)&&o0.get(id)!==t).length;
+  if(oAdded) put('objective_add','major',plural(oAdded,'objective added','objectives added'),oAdded);
+  if(oRemoved) put('objective_remove','major',plural(oRemoved,'objective removed','objectives removed'),oRemoved);
+  if(oModified) put('objective_modify','major',plural(oModified,'objective modified','objectives modified'),oModified);
+  const oOrder=l=>l.filter(o=>o.id).map(o=>o.id).join(',');
+  if(!oAdded&&!oRemoved&&oOrder(O0)!==oOrder(O1)) put('objective_reorder','minor','objectives reordered');
+  if(!o0.size&&!o1.size&&J(O0.map(o=>o.text))!==J(O1.map(o=>o.text))) put('objective_modify','major','learning objectives changed');
+
+  // ── requirements and cross-phase sequence ────────────────────────────────────────────────────
   const originalAgendaIds=new Set(b.map(item=>item.id).filter(Boolean));
   const requirements=program=>{
     const agenda=(program.agenda||[]).flatMap(item=>{
       const rule=_lpRequirementFields(item);
       if(!rule.completionCriteria) return [];
-      const identity=originalAgendaIds.has(item.id)?item.id:J(row(item));
+      const identity=originalAgendaIds.has(item.id)?item.id:J(plainRow(item));
       return [J([identity,rule])];
     }).sort();
     return [agenda,...LP_DESIGN_PHASE_ORDER.map(phase=>_lpDesignRows(program,phase).map(item=>_lpRequirementFields(item.item)))];
   };
-  if(J(requirements(w))!==J(requirements(before))) put('activity_completion','major','activity requirements');
-  const phaseOrder=p=>LP_DESIGN_PHASE_ORDER.map(phase=>_lpDesignRows(p,phase).map(row=>[row.src,row.i]));
-  if(J(phaseOrder(w))!==J(phaseOrder(before))) put('activity_reorder_x','major','activity sequence');
-  if((w.title||'').trim()!==(before.title||'').trim()) put('title_rename','minor','title');
-  if(!major.length&&J(a.map(row))!==J(b.map(row))) put('activity_rename','minor','agenda wording, minutes, order or methods');
-  /* v5.51: adding or replacing a contributor, facilitator or reviewer helps deliver the same
-     training, so it is a minor update rather than a details-only edit. */
-  /* v5.54: split so each contributor rule can be set on its own. Matched on the row's own id where
-     it has one, so a role change on the same assignment reads as a role change, not add + remove. */
+  if(J(requirements(w))!==J(requirements(before))) put('activity_completion','major','completion requirements changed');
+  const phaseOrder=p=>LP_DESIGN_PHASE_ORDER.map(phase=>_lpDesignRows(p,phase).map(r=>[r.src,r.i]));
+  if(J(phaseOrder(w))!==J(phaseOrder(before))) put('activity_reorder_x','major','activities moved between phases');
+
+  if((w.title||'').trim()!==(before.title||'').trim()) put('title_rename','minor','training renamed');
+
+  // ── contributors ─────────────────────────────────────────────────────────────────────────────
   const cById=x=>new Map((x.contributors||[]).filter(c=>c.id).map(c=>[c.id,c]));
   const cKey=x=>new Set((x.contributors||[]).filter(c=>!c.id).map(c=>`${c.profileId}|${c.role||''}`));
   const A=cById(before), B=cById(w), Ak=cKey(before), Bk=cKey(w);
   const gone=[...A.keys()].filter(k=>!B.has(k)).length+[...Ak].filter(k=>!Bk.has(k)).length;
   const came=[...B.keys()].filter(k=>!A.has(k)).length+[...Bk].filter(k=>!Ak.has(k)).length;
-  const roleChanged=[...B].some(([k,c])=>A.has(k)&&(A.get(k).role||'')!==(c.role||''));
+  const roleChanged=[...B].filter(([k,c])=>A.has(k)&&(A.get(k).role||'')!==(c.role||'')).length;
   const ownerOf=x=>(x.contributors||[]).find(c=>c.trainingOwner)?.profileId||null;
   const facil=c=>/facilitat/i.test(c.role||'');
   const cameFacil=[...B].some(([k,c])=>!A.has(k)&&facil(c)), goneFacil=[...A].some(([k,c])=>!B.has(k)&&facil(c));
-  if(came) put(cameFacil?'facilitator_add':'contrib_add','minor','contributor added');
-  if(gone) put(goneFacil?'facilitator_remove':'contrib_remove','minor','contributor removed');
-  if(roleChanged) put('contrib_role','minor','contribution role');
-  if(ownerOf(w)!==ownerOf(before)) put('contrib_owner','minor','training owner');
+  if(came) put(cameFacil?'facilitator_add':'contrib_add','minor',plural(came,'contributor added','contributors added'),came);
+  if(gone) put(goneFacil?'facilitator_remove':'contrib_remove','minor',plural(gone,'contributor removed','contributors removed'),gone);
+  if(roleChanged) put('contrib_role','minor',plural(roleChanged,'contribution role changed','contribution roles changed'),roleChanged);
+  if(ownerOf(w)!==ownerOf(before)) put('contrib_owner','minor','training owner changed');
   const contribRest=x=>(x.contributors||[]).map(c=>[c.profileId,c.startDate||'',c.endDate||'',!!c.primary]).sort();
-  if(!came&&!gone&&!roleChanged&&ownerOf(w)===ownerOf(before)&&J(contribRest(w))!==J(contribRest(before))) put('contrib_role','minor','contributor dates');
-  const evalNames=x=>{ const c=_lpEvalConfig(x); return [(x.assessments||[]).map(i=>(i.name||'').trim()),(c.l1Items||[]).map(i=>(i.title||'').trim()),c.l3.items.map(i=>(i.title||'').trim())]; };
-  if(!major.length&&J(evalNames(w))!==J(evalNames(before))) put('activity_rename','minor','evaluation item wording');
-  return {major,minor,locked};
+  if(!came&&!gone&&!roleChanged&&ownerOf(w)===ownerOf(before)&&J(contribRest(w))!==J(contribRest(before))) put('contrib_role','minor','contributor dates changed');
+
+  return {major,minor,locked,items};
 }
 /* v5.54: a details change can now be minor, major or refused, so it is classified before the save
    branches instead of always falling through to "no version change". The built-in fallback for every
