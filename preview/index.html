@@ -1920,6 +1920,8 @@ button.leap-stepper-step{cursor:pointer}
     .lp-design-methods .lp-mchip{display:block;flex:none;height:20px;line-height:16px;margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .lp-design-methods .lp-mbtn{max-width:100%}
     .lp-design-methods .lp-method-more{margin:2px 0 0}
+    .lp-method-warn{margin-top:4px;font-size:11px;line-height:1.4;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:3px 6px}
+    .lp-mopt-lv{margin-left:6px;padding:0 5px;border-radius:4px;background:#eef2ff;color:#4338ca;font-size:10px;font-weight:700}
     .lp-design-level{display:inline-block;padding:2px 7px;border-radius:5px;font-weight:600}
     .lp-design-level-detail:not(:empty){display:grid;gap:6px;margin-top:6px}
     .lp-design-level-detail label{display:grid;gap:3px;font-size:11px;font-weight:600}
@@ -7569,6 +7571,33 @@ function lpDesignRowMethods(phase,src,i,id){
   }
   renderLearningPrograms();
 }
+/* v5.42: add or remove ONE method on an evaluation row, then let the methods decide the level.
+   The first level-carrying method wins (Settings order); a second measuring method is left on the
+   row and flagged, not dropped, so the designer can see what they picked and split it themselves. */
+function _lpDesignRowItem(p,src,i){
+  if(src==='l2') return (p.assessments||[])[i];
+  if(src==='l3'||src==='l4') return (_lpEvalConfig(p)[src].items||[])[i];
+  return null;
+}
+function lpDesignRowMethodToggle(phase,src,i,id,on){
+  const p=_lpWorking; if(!_lpDesignGuard(p)||!id) return;
+  const item=_lpDesignRowItem(p,src,i); if(!item) return;
+  const cur=new Set(item.methods||[]);
+  if(on) cur.add(id); else cur.delete(id);
+  const order=Sel.all(Store.LEARNING_METHODS).map(m=>m.id);
+  const methods=[...cur].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+  _lpDesignWrite(p,src,i,{methods});
+  const want=_lpMethodSuggestedLevel(methods);
+  const target=(want==='l1'&&phase!=='post')?src:want;
+  if(target!==src){ lpDesignRowLevelChange(phase,src,i,target); return; }  // row moves stores
+  if(src==='l2'){
+    const lead=methods.find(mid=>Sel.byId(Store.LEARNING_METHODS,mid)?.suggestedLevel)||methods[0];
+    const name=lead?_lpAgendaMethodName(lead):'';
+    _lpDesignWrite(p,src,i,{type:name});
+    if(LP_L2_RATING_TYPES.includes(String(name).trim())) _lpDesignWrite(p,src,i,{passingScore:null});
+  }
+  if(!_lpMethodCellRefresh(_lpMethodKey(phase,src,i),methods)) renderLearningPrograms();
+}
 function lpPhaseTrainingMethodOne(phase,i,id){
   if(!Object.hasOwn(LP_DESIGN_PHASES,phase)) return;
   const p=_lpWorking, plan=_lpPhasePlan(p), item=plan?.[phase]?.[i];
@@ -9754,9 +9783,54 @@ function _lpMethodSuggestedLevel(ids){
   }
   return '';
 }
+/* v5.42 (2026-12-18, per Sandra): a row may carry several methods again, but only ONE Kirkpatrick
+   level. A row IS its level in storage - L2 lives in assessments, L3 and L4 in evaluation_config,
+   anything else in the phase plan - so a row measuring at two levels has nowhere to live, and the
+   two would need different fields anyway (a pass mark versus a due date and an evaluator).
+   So the first level-carrying method in Settings order sets the row's level, and a second one that
+   measures somewhere else is flagged on the row rather than silently ignored. Methods that carry no
+   level - discussion, lecture, practice - stack freely and never clash. */
+function _lpMethodLevels(ids){
+  const out=[];
+  for(const id of (ids||[])){
+    const m=Sel.byId(Store.LEARNING_METHODS,id);
+    if(m&&m.suggestedLevel&&!out.includes(m.suggestedLevel)) out.push(m.suggestedLevel);
+  }
+  return out;
+}
+function _lpMethodLevelClash(ids){
+  const levels=_lpMethodLevels(ids);
+  if(levels.length<2) return null;
+  const inForce=levels[0];
+  const others=(ids||[]).map(id=>Sel.byId(Store.LEARNING_METHODS,id))
+    .filter(m=>m&&m.suggestedLevel&&m.suggestedLevel!==inForce);
+  return {inForce,others,levels};
+}
+function _lpMethodClashHtml(ids,key){
+  const clash=_lpMethodLevelClash(ids);
+  if(!clash) return `<span id="lp-mwarn-${key}" hidden></span>`;
+  const esc=Utils.esc, S=LP_DESIGN_EVALS_SHORT;
+  const list=clash.others.map(m=>`${esc(m.name)} (${S[m.suggestedLevel]||m.suggestedLevel})`).join(', ');
+  return `<div class="lp-method-warn" id="lp-mwarn-${key}" role="status" title="A row carries one Kirkpatrick level. Add the other measure as its own row so it can have its own timing and evaluator.">\u26a0 Measured at ${S[clash.inForce]||clash.inForce}. ${list} measure${clash.others.length===1?'s':''} elsewhere \u2014 add as its own row.</div>`;
+}
+// Repaints one method cell in place, so picking several methods does not close the menu each time.
+function _lpMethodCellRefresh(key,ids){
+  const sum=document.getElementById('lp-msum-'+key);
+  if(sum){
+    const names=(ids||[]).map(id=>_lpAgendaMethodName(id)).filter(Boolean);
+    sum.innerHTML=names.length?Utils.esc(names.join(', ')):'<span class="lp-muted">&mdash; Select &mdash;</span>';
+  }
+  const warn=document.getElementById('lp-mwarn-'+key);
+  if(warn) warn.outerHTML=_lpMethodClashHtml(ids,key);
+  return !!sum;
+}
+/* v5.42 (2026-12-18, per Sandra): a during row shows a Kirkpatrick level when one of its methods
+   measures at one - read from the method's Suggested level in Settings. It used to match on the
+   words "assessment" or "evaluation" in the method name, so "Knowledge Check" tagged L2 in Settings
+   showed N/A on the row while the level was quietly set underneath. One source now, not two. */
 function _lpAgendaRequiresLevel(item){
   const methods=item.methods||[];
-  return !methods.some(_lpAgendaBreak)&&methods.some(id=>id==='lm_assessment'||/\b(?:assessments?|evaluations?)\b/i.test(_lpAgendaMethodName(id)));
+  return !methods.some(_lpAgendaBreak)&&!!_lpMethodSuggestedLevel(methods);
 }
 function _lpAgendaLevelHtml(item,planning){
   if(!_lpAgendaRequiresLevel(item)) return '<span class="lp-muted">N/A</span>';
@@ -9788,34 +9862,42 @@ function _lpMethodChip(id,i,removable){
   const [bg,fg]=_lpMethodTone(id), name=_lpAgendaMethodName(id)||'Method unavailable';
   return `<span class="lp-mchip" title="${Utils.esc(name)}" style="background:${bg};color:${fg}">${Utils.esc(name)}${removable?`<button type="button" aria-label="Remove ${Utils.esc(name)}" onclick="lpAgendaMethod(${i},'${Utils.esc(id)}',false)">×</button>`:''}</span>`;
 }
-/* v5.35 (2026-12-17, per Sandra): one method per row, so a plain dropdown instead of a checkbox
-   menu. Rows saved with more than one method still show the extras beside the dropdown, greyed,
-   until someone changes the row - at which point it collapses to the one they picked. */
+/* v5.42 (2026-12-18, per Sandra): several methods per row again. A topic genuinely uses more than
+   one - a facilitated discussion AND a knowledge check - and v5.35's single dropdown made that
+   impossible. Same checkbox popover the objective picker uses, so the two columns behave alike.
+   The level still follows the methods (v5.36); only one of them can set it, and a second that
+   measures somewhere else is flagged under the cell. */
+function _lpMethodKey(phase,src,i){ return `${phase||'cur'}-${src||'act'}-${i}`; }
 function _lpMethodCell(a,i,editable,phase='',allowBreaks=false,src='act'){
   const esc=Utils.esc, ids=a.methods||[];
-  const chipsId=src!=='act'?`lp-mchips-${phase}-${src}-${i}`:(phase==='pre'||phase==='post')?`lp-mchips-${phase}-${i}`:`lp-mchips-${i}`;
+  const key=_lpMethodKey(phase,src,i);
   if(!editable){
     const names=ids.map(id=>_lpAgendaMethodName(id)).filter(Boolean);
-    return `<span class="lp-mchips${phase?' lp-design-chips':''}" id="${chipsId}">${names.length?names.map(n=>esc(n)).join(', '):'<span class="lp-muted">&mdash;</span>'}</span>`;
+    return `<span class="lp-mchips${phase?' lp-design-chips':''}">${names.length?names.map(n=>esc(n)).join(', '):'<span class="lp-muted">&mdash;</span>'}</span>`;
   }
   const forPhase=phase||(allowBreaks?'during':'');
   const opts=(allowBreaks?_lpAgendaMethods(ids):Sel.all(Store.LEARNING_METHODS))
     .filter(m=>m.isActive||ids.includes(m.id))
     .filter(m=>_lpMethodInPhase(m,forPhase,ids))
     .sort((x,y)=>(x.name||'').localeCompare(y.name||''));
-  const cur=ids[0]||'';
-  const extra=ids.slice(1).map(id=>_lpAgendaMethodName(id)).filter(Boolean);
-  const change=src&&src!=='act'
-    ? `lpDesignRowMethods('${phase}','${src}',${i},this.value)`
+  const handler=src&&src!=='act'
+    ? `lpDesignRowMethodToggle('${phase}','${src}',${i},{id},this.checked)`
     : (phase==='pre'||phase==='post')
-      ? `lpPhaseTrainingMethodOne('${phase}',${i},this.value)`
-      : `lpAgendaMethod(${i},this.value,true,false,true)`;
-  const sel=`<select class="form-control" aria-label="Method, row ${i+1}" onchange="${change}">
-    <option value="">&mdash; Select &mdash;</option>
-    ${opts.map(m=>`<option value="${esc(m.id)}"${m.id===cur?' selected':''}${!m.isActive&&m.id!==cur?' disabled':''}>${esc(m.name)}</option>`).join('')}
-  </select>`;
-  const extras=extra.length?`<div class="lp-muted" style="font-size:11px;margin-top:3px" title="Saved with more than one method. Choosing one here replaces them all.">also: ${esc(extra.join(', '))}</div>`:'';
-  return `<div class="lp-design-methods" id="${chipsId}">${sel}${extras}</div>`;
+      ? `lpPhaseTrainingMethod('${phase}',${i},{id},this.checked)`
+      : `lpAgendaMethod(${i},{id},this.checked,true)`;
+  const names=ids.map(id=>_lpAgendaMethodName(id)).filter(Boolean);
+  const summary=names.length?esc(names.join(', ')):'<span class="lp-muted">&mdash; Select &mdash;</span>';
+  const S=LP_DESIGN_EVALS_SHORT;
+  const body=opts.map(m=>{
+    const lv=m.suggestedLevel?` <span class="lp-mopt-lv">${S[m.suggestedLevel]||m.suggestedLevel}</span>`:'';
+    const off=!m.isActive&&!ids.includes(m.id);
+    return `<label class="lp-mopt${off?' is-off':''}" title="${esc(m.name)}${m.suggestedLevel?' \u00b7 measures at '+(S[m.suggestedLevel]||m.suggestedLevel):''}"><input type="checkbox"${off?' disabled':''}${ids.includes(m.id)?' checked':''} onchange="${handler.replace('{id}',`'${esc(m.id)}'`)}"><span class="lp-mopt-t">${esc(m.name)}${lv}</span></label>`;
+  }).join('')||'<div class="lp-objmenu-empty">No methods available for this phase.</div>';
+  return `<div class="lp-design-methods">
+    <div class="td-viewmenu-wrap lp-objwrap" onclick="event.stopPropagation()">
+      <button type="button" class="lp-objbtn" aria-haspopup="true" title="Learning methods used in this activity" onclick="lpMethodMenu(this)"><span id="lp-msum-${key}">${summary}</span><span class="lp-objbtn-car">&#9662;</span></button>
+      <div class="td-viewmenu lp-mmenu lp-objmenu" id="lp-mmenu-${key}">${body}</div>
+    </div>${_lpMethodClashHtml(ids,key)}</div>`;
 }
 function _lpMethodChipsEdit(ids){ return ids.length?ids.map(id=>_lpMethodChip(id,0,false)).join(''):'<span class="lp-muted" style="font-size:11.5px">Select methods</span>'; }
 function _lpUpdateDesignMethods(chips){
@@ -9849,20 +9931,11 @@ function lpPhaseTrainingMethod(phase,i,id,on=true){
   if(on) cur.add(id); else cur.delete(id);
   const order=_lpAgendaMethods().map(m=>m.id);
   item.methods=[...cur].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
-  // v5.32 point 5: fill a BLANK level from the method. Never overwrite one already set.
-  if(on&&!item.evaluation){
-    const lv=_lpMethodSuggestedLevel(item.methods);
-    if(lv&&!(lv==='l1'&&phase!=='post')){
-      toast(`Set to ${LP_DESIGN_EVALS[lv]||lv.toUpperCase()} from the method. Change it on the row if that is not right.`,'info');
-      lpDesignRowLevelChange(phase,'act',i,lv);
-      return;   // the row has moved stores; lpDesignRowLevelChange has re-rendered
-    }
-  }
-  const chips=document.getElementById(`lp-mchips-${phase}-${i}`);
-  if(chips){
-    chips.innerHTML=_lpMethodChipsEdit(item.methods);
-    _lpUpdateDesignMethods(chips);
-  }
+  // v5.42: the methods decide the level (v5.36 rule), and several methods are allowed.
+  const lv=_lpMethodSuggestedLevel(item.methods);
+  const target=(lv&&!(lv==='l1'&&phase!=='post'))?lv:'';
+  if(target){ lpDesignRowLevelChange(phase,'act',i,target); return; }  // the row moves stores and re-renders
+  if(!_lpMethodCellRefresh(_lpMethodKey(phase,'act',i),item.methods)) renderLearningPrograms();
 }
 // Opens the method checklist as a fixed-position popover so the table's scroll area does not clip it.
 function lpMethodMenu(btn){
@@ -9903,10 +9976,9 @@ function lpAgendaMethod(i,id,on,inPlace,single=false){
     item.duration=preset.minutes;
   }
   if(inPlace&&!preset&&!(previousBreak&&on)){
-    const el=document.getElementById('lp-mchips-'+i);
-    if(el){
-      el.innerHTML=_lpMethodChipsEdit(item.methods);
-      _lpUpdateDesignMethods(el);
+    // the same agenda row is drawn on Training Design (during) and on Curriculum (cur)
+    const hit=['during','cur'].some(k=>_lpMethodCellRefresh(`${k}-act-${i}`,item.methods));
+    if(hit){
       const level=document.getElementById('lp-design-during-cell-'+i);
       if(level){
         const planning=item.design||{};
