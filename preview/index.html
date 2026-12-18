@@ -9966,10 +9966,17 @@ function _lpMethodCellRefresh(key,ids){
 /* v5.42 (2026-12-18, per Sandra): a during row shows a Kirkpatrick level when one of its methods
    measures at one - read from the method's Suggested level in Settings. It used to match on the
    words "assessment" or "evaluation" in the method name, so "Knowledge Check" tagged L2 in Settings
-   showed N/A on the row while the level was quietly set underneath. One source now, not two. */
+   showed N/A on the row while the level was quietly set underneath. One source now, not two.
+
+   v5.48 (2026-12-18): except L1. lpAgendaMethod deliberately refuses to put L1 on an agenda row -
+   L1 is the post-training reaction survey for the whole program (evaluation_config.l1), not a row's
+   level - so asking for one here demanded a level the app would never set, and the publish blocker
+   could not be cleared by any action the designer could take. The two rules now read the same. */
 function _lpAgendaRequiresLevel(item){
   const methods=item.methods||[];
-  return !methods.some(_lpAgendaBreak)&&!!_lpMethodSuggestedLevel(methods);
+  if(methods.some(_lpAgendaBreak)) return false;
+  const lv=_lpMethodSuggestedLevel(methods);
+  return !!lv&&lv!=='l1';
 }
 function _lpAgendaLevelHtml(item,planning){
   if(!_lpAgendaRequiresLevel(item)) return '<span class="lp-muted">N/A</span>';
@@ -10169,6 +10176,8 @@ function lpAgendaMethod(i,id,on,inPlace,single=false){
   // v5.36: the method decides the level on an agenda row too, including clearing it.
   if(!preset){
     const lv=_lpMethodSuggestedLevel(item.methods);
+    // v5.48: say why an L1 method leaves the level blank here, instead of doing it silently.
+    if(on&&lv==='l1') toast('L1 is the post-training reaction survey for the whole program, set once in Post-Training \u2014 not a level on an agenda row. The method stays on this row with no level.','info');
     item.design={...item.design,evaluation:(lv&&lv!=='l1')?lv:''};
   }
   if(preset){
