@@ -12334,7 +12334,10 @@ function _lpClassifyEdit(w,before){
   if(_lpProgramTypeValue(w.deliveryType)!==_lpProgramTypeValue(before.deliveryType)) major.push('delivery type');
   if(Number(w.deliveryParts||1)!==Number(before.deliveryParts||1)) major.push('number of delivery parts');
   if(a.length!==b.length) major.push(a.length>b.length?'topics added':'topics removed');
-  else if((_lpAgendaMinutes(a)||0)!==(_lpAgendaMinutes(b)||0)) major.push('total duration');
+  /* v5.53 (2026-12-18, per Sandra): changing an activity's duration is a MINOR update, so the total
+     changing with it no longer forces a new version. Safe because a session copies the program's
+     duration and agenda onto itself when it is created and never reads them live again - a session
+     already booked at 2 hours stays 2 hours, and only sessions created after the edit pick up 2.5. */
   const oldParts=new Map(b.filter(item=>item.id).map(item=>[item.id,Number(item.part||1)]));
   if(a.length===b.length&&(a.map(x=>Number(x.part||1)).sort().join()!==b.map(x=>Number(x.part||1)).sort().join()
     ||a.some(item=>oldParts.has(item.id)&&oldParts.get(item.id)!==Number(item.part||1)))) major.push('topics moved between parts');
@@ -12484,9 +12487,7 @@ async function _lpSaveScoped(){
     if(!Number.isSafeInteger(minutes)||minutes<=0) return fail(`Agenda item ${i+1} needs a positive whole number of minutes.`);
     agenda.push(_lpAgendaRow(a,minutes,Number(a.part||1)));
   }
-  const oldTotal=_lpAgendaMinutes(before.agenda)||0, newTotal=_lpAgendaMinutes(agenda)||0;
   if(agenda.length!==(before.agenda||[]).length) return fail('A minor revision keeps the same agenda topics. Adding or removing topics needs a new version.');
-  if(newTotal!==oldTotal) return fail(`Agenda item minutes must still total ${_lpDurationText(oldTotal)} (now ${_lpDurationText(newTotal)}). Changing the total duration needs a new version.`);
   const pErr=_lpDeliveryPlanError({agenda,deliveryParts:parts}); if(pErr) return fail(pErr);
   const fields=[]; if(title!==before.title) fields.push('title'); if(JSON.stringify(agenda)!==JSON.stringify((before.agenda||[]).map(a=>_lpAgendaRow(a,_lpMinutes(a.duration),Number(a.part||1))))) fields.push('agenda');
   /* v5.51: contributors and evaluation wording are minor changes too, so they can stand on their own
@@ -12513,7 +12514,12 @@ async function _lpSaveScoped(){
       const extra=_lpRevExtra; _lpRevExtra=null;
       const components=_lpAgendaPlanningComponents(w,agenda);
       const planningPatch=JSON.stringify(components)!==JSON.stringify(before.components)?{components}:{};
-      const patch={...(extra?.patch||{}),...minorPatch,title,agenda,revision:nextRev,revisionHistory:[...(before.revisionHistory||[]),entry],...(resChanged?resPatch:{}),...planningPatch};
+      /* v5.53: a revision may now change durations, so the program's own total has to move with the
+         agenda. Without this the rows would say 2.5 hours and durationHours would still read 2. */
+      const revTotal=_lpAgendaMinutes(agenda);
+      const durPatch=revTotal!=null&&revTotal!==(_lpAgendaMinutes(before.agenda)||0)
+        ?{durationMinutes:revTotal,durationHours:Number((revTotal/60).toFixed(2))}:{};
+      const patch={...(extra?.patch||{}),...minorPatch,title,agenda,revision:nextRev,revisionHistory:[...(before.revisionHistory||[]),entry],...(resChanged?resPatch:{}),...planningPatch,...durPatch};
       if(title!==before.title) patch.title=title;
       await finish(patch,`Logged minor revision ${before.code} ${label} (${fields.join(', ')}): ${note}${extra?.changes?.length?`; also (no version change): ${extra.changes.join('; ')}`:''}`,`Revision ${label} saved.`);
     });
@@ -20117,7 +20123,15 @@ async function _tdCreateFromTypePick(deliveryType,programId=''){
       id:program.id,code:program.code,title:program.title,version:program.version,revision:Number(program.revision||0),contributors:(program.contributors||[]).map(c=>({...c})),categoryId:program.categoryId,
       category:Sel.nameOf(Store.CATEGORIES,program.categoryId)||'',deliveryType:program.deliveryType,
       durationHours:program.durationHours,durationMinutes:program.durationMinutes,description:program.description||'',resourceUrl:program.resourceUrl||'',
-      checklistTemplateId:program.checklistTemplateId||null,deliveryParts:program.deliveryParts||1,agenda:(program.agenda||[]).map(x=>({...x})),evaluationConfig:programEval
+      checklistTemplateId:program.checklistTemplateId||null,deliveryParts:program.deliveryParts||1,agenda:(program.agenda||[]).map(x=>({...x})),evaluationConfig:programEval,
+      /* v5.53 (2026-12-18, per Sandra): the phased plan is frozen onto the session too. The agenda and
+         evaluations were already copied here, but `components` - the Pre-Training and Post-Training
+         activity rows, and the objectives - was not, so a minor revision editing the version in place
+         could change a booked session's plan underneath it. Flagged as a known issue since v5.21;
+         closing it now matters because activity duration and wording became minor changes today, and
+         minor changes edit the live version rather than starting a new one. Sessions created before
+         this build have no `components` in their snapshot and keep falling back to the program. */
+      components:(program.components||[]).map(x=>JSON.parse(JSON.stringify(x)))
     }:null;
     // Pencil-book / Tentative (2026-08-19, per Sandra): new sessions default to Tentative status
     // -- only Title + Duration required to save -- so unconfirmed/planned trainings can be seen on
