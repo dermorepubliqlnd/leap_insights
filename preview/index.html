@@ -7311,6 +7311,14 @@ const LP_COMPLETION={completion:'Completion',score:'Score',rating:'Rating'};
    number went invisible while still blocking publication - you could type 85% on the row and still
    be told the row needed a pass mark. The Requirement score now feeds passingScore, which is what
    Attendance & Performance grades against, and the hidden menu action is gone. */
+/* v5.92 (2026-12-23, per Sandra): an L2 taken before the training is a baseline. Its score is recorded for
+   comparison, so there is nothing to pass and no percentage to ask for. */
+const LP_PRETEST_NAME=/\bpre[\s-]*(training|test|assessment|quiz|exam|session)/i;
+function _lpIsBaselineL2(item){
+  if(!item) return false;
+  if('topic' in item) return _lpMethodSuggestedLevel(item.methods)==='l2'&&LP_PRETEST_NAME.test(item.topic||'');
+  return item.pre===true&&!item.post;
+}
 function _lpRequirement(item){
   let kind=Object.hasOwn(LP_COMPLETION,item.completionCriteria)?item.completionCriteria:'';
   // Rows saved before the Requirement column existed carry only passingScore. Read them as Score
@@ -7318,7 +7326,7 @@ function _lpRequirement(item){
   if(!kind&&Number.isFinite(Number(item.passingScore))&&String(item.passingScore??'').trim()!=='') kind='score';
   const threshold=Object.hasOwn(item,'completionThreshold')&&item.completionThreshold!=null?item.completionThreshold
     :kind==='score'?item.passingScore:null;
-  return {kind,threshold:threshold??'',scale:item.completionScale??''};
+  return {kind,threshold:kind==='score'&&_lpIsBaselineL2(item)?'':threshold??'',scale:item.completionScale??''};
 }
 // The pass mark Attendance & Performance grades a post-test against: the Requirement score, or
 // nothing when the designer did not set one. A rating item never has a pass mark.
@@ -7344,6 +7352,7 @@ function _lpRequirementControls(item,action,disabled){
   const select='<select class="form-control" aria-label="Requirement" '+(disabled?'disabled title="Requirements do not apply to breaks and meals"':'onchange="'+action+'\'completionCriteria\',this)"')+'>'+
     _lpDesignOptions(LP_COMPLETION,disabled?'':kind,'None')+'</select>';
   if(disabled||(!isScore&&!isRating)) return select;
+  if(isScore&&_lpIsBaselineL2(item)) return select+'<span class="lp-muted" style="font-size:11.5px">Baseline, no passing score</span>';
   const limit=isScore?' max="100"':scale!==''?' max="'+esc(scale)+'"':'';
   const value='<input class="form-control" type="number" min="0"'+limit+' step="any" required aria-label="'+(isScore?'Required score (%)':'Minimum rating')+
     '" value="'+esc(threshold)+'" oninput="'+action+'\'completionThreshold\',this)">';
@@ -7401,7 +7410,7 @@ function _lpTrainingRequirementIssue(p){
   const message=item=>{
     if(_lpRequirementDisabled(item)) return '';
     const {kind,threshold,scale}=_lpRequirement(item), minimum=Number(threshold), maximum=Number(scale);
-    if(kind==='score'&&(threshold===''||!Number.isFinite(minimum)||minimum<0||minimum>100)) return 'needs a required score from 0 to 100%.';
+    if(kind==='score'&&!_lpIsBaselineL2(item)&&(threshold===''||!Number.isFinite(minimum)||minimum<0||minimum>100)) return 'needs a required score from 0 to 100%.';
     if(kind==='rating'&&(scale===''||!Number.isInteger(maximum)||maximum<1)) return 'needs a positive whole-number rating scale.';
     if(kind==='rating'&&(threshold===''||!Number.isFinite(minimum)||minimum<0||minimum>maximum)) return 'needs a minimum rating between 0 and the rating scale.';
     return '';
@@ -8112,7 +8121,7 @@ function _lpSyncTopicEvals(p){
     const lead=(x.methods||[]).find(id=>Sel.byId(Store.LEARNING_METHODS,id)?.suggestedLevel==='l2')||(x.methods||[])[0];
     x.type=(lead&&_lpAgendaMethodName(lead))||x.type||null;
     // a topic named as a pre-test is taken before the teaching, so it is a baseline and has no pass mark
-    if(isNew){ x.pre=/\bpre[\s-]*(training|test|assessment|quiz|exam|session)/i.test(x.name); x.post=!x.pre; }
+    if(isNew){ x.pre=LP_PRETEST_NAME.test(x.name); x.post=!x.pre; }
     x.passingScore=_lpL2PassMark(x);
     return x;
   });
