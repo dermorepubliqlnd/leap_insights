@@ -614,6 +614,11 @@
     .lpg-chips button.is-on{font-weight:600}
     .lpg-chips.is-ilt button.is-on{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8}
     .lpg-chips.is-slt button.is-on{background:#dcfce7;border-color:#86efac;color:#15803d}
+    .lpg-group th{padding:13px 9px 9px;text-align:left;background:var(--bg3);border-bottom:1px solid var(--border)}
+    .lpg-group span{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--text)}
+    .lpg-group small{font-size:12px;font-weight:500;color:var(--text3)}
+    .lpg-group.is-learning svg{color:#2563eb}
+    .lpg-group.is-evaluation svg{color:#16a34a}
     .lpg-name{font-size:13.5px;color:var(--text)}
     .stg-tbl.lpg-tbl td.lpg-menu{text-align:center}
     .lpg-menu .lp-icon-btn svg{transform:rotate(90deg) scale(1.35)}
@@ -2134,6 +2139,8 @@ button.leap-stepper-step{cursor:pointer}
     .td-viewmenu-wrap.open .lp-mmenu.has-srch{display:flex}
     .lp-mmenu-srch{padding:6px 6px 5px;border-bottom:1px solid var(--border-lt)}
     .lp-mmenu-srch input{height:30px;font-size:12.5px}
+    .lp-mgroup-t{padding:7px 12px 3px;font-size:11px;font-weight:600;color:var(--text3)}
+    .lp-mgroup:not(:has(.lp-mopt:not([style*="none"]))){display:none}
     .lp-mmenu-list{max-height:220px;overflow:auto;padding:4px 0}
     .lp-mmenu-foot{border-top:1px solid var(--border-lt);padding:4px 0 0}
     .lp-mmenu-empty{padding:6px 8px;font-size:11.5px;color:var(--text3)}
@@ -4869,7 +4876,7 @@ const _FIELD_MAPS = {
   // whether it counts as learning time, so one list answers both "what is this activity" and
   // "what does it measure". Both columns are nullable: a method that has neither behaves exactly
   // as it did before this change.
-  learning_methods:{ id:'id', name:'name', isActive:'is_active', suggestedLevel:'suggested_level', countsAsLearningTime:'counts_as_learning_time', applicablePhases:'applicable_phases', availableFor:'available_for', selfLedPhases:'self_led_phases' },
+  learning_methods:{ id:'id', name:'name', isActive:'is_active', suggestedLevel:'suggested_level', countsAsLearningTime:'counts_as_learning_time', applicablePhases:'applicable_phases', availableFor:'available_for', selfLedPhases:'self_led_phases', methodGroup:'method_group' },
   // v5.54 (2026-12-18, per Sandra): which kind of change counts as minor, major or not allowed.
   change_rules:{ id:'id', key:'key', area:'area', name:'name', classification:'classification', detection:'detection', detectGroup:'detect_group', note:'note', sortOrder:'sort_order', isActive:'is_active', updatedAt:'updated_at', updatedBy:'updated_by' },
   // v5.04: dated L1 targets; programFamilyId null = organization default
@@ -6919,7 +6926,11 @@ function _lpDesignTime(p){
   const pre=_lpPhaseMinutes(plan,'pre',p), post=_lpPhaseMinutes(plan,'post',p);
   const during=_lpAgendaMinutes(p.agenda)||0;
   const breaks=_lpAgendaBreakMinutes(p.agenda);
-  return {pre,during,post,breaks,net:pre+(during-breaks)+post,total:pre+during+post};
+  // v5.94: Learning time is a setting on the method, so an activity whose method is off it is planned but not counted.
+  const notCounted=ids=>(ids||[]).length>0&&ids.every(id=>!_lpMethodCountsAsLearningTime(id));
+  const off=[...(plan?.preEnabled?_lpDesignRows(p,'pre'):[]),..._lpDesignRows(p,'post')].reduce((sum,r)=>sum+(notCounted(r.item?.methods)?_lpMinutes(r.item.minutes)||0:0),0)
+    +(p.agenda||[]).reduce((sum,a)=>sum+(!_lpAgendaBreakRow(a)&&notCounted(a.methods)?_lpMinutes(a.duration)||0:0),0);
+  return {pre,during,post,breaks,net:pre+(during-breaks)+post-off,total:pre+during+post};
 }
 /* v5.27a (2026-12-14, per Sandra): Design Summary rebuilt to the mockup - one horizontal band,
    two tiles, and the allocation bar with its legend beside it.
@@ -9996,6 +10007,7 @@ function _lpAgendaBreak(id){
   // falls through to the old preset match, so a method already in the list that has not been
   // flagged yet (including lm_break and lm_lunch themselves) behaves exactly as it did before.
   const m=Sel.byId(Store.LEARNING_METHODS,id);
+  if(m?.suggestedLevel) return undefined;   // v5.94: an L3 or L4 method can be off learning time; it is an evaluation, not a break
   if(m&&m.countsAsLearningTime===false) return {id:m.id,name:m.name,minutes:Number(m.minutes)||15};
   const name=_lpAgendaMethodName(id).trim().toLowerCase();
   return LP_AGENDA_BREAKS.find(method=>method.id===id||method.name.toLowerCase()===name);
@@ -10015,6 +10027,10 @@ function _lpAgendaBreakRow(a){ return (a?.methods||[]).some(_lpAgendaBreak); }
    admin has not tagged yet behaves as it always did. */
 /* v5.91 (2026-12-23, per Sandra): Settings > Learning Methods says which delivery types a method is for, and
    has its own phases for self-led. A method with no answer yet is offered to both, on the phases it has. */
+/* v5.94 (2026-12-23, per Sandra): methods are read in two groups. A method with no group yet follows its
+   level: one that measures something is an evaluation method. */
+const LP_METHOD_GROUPS={learning:'Learning & Application Methods',evaluation:'Assessment & Evaluation Methods'};
+function _lpMethodGroup(m){ return Object.hasOwn(LP_METHOD_GROUPS,m?.methodGroup||'')?m.methodGroup:m?.suggestedLevel?'evaluation':'learning'; }
 function _lpMethodFor(m,type){ return !Array.isArray(m?.availableFor)||m.availableFor.includes(type); }
 function _lpMethodPhases(m,slt){
   const own=slt?m.selfLedPhases:m.applicablePhases;
@@ -10149,11 +10165,12 @@ function _lpMethodCell(a,i,editable,phase='',allowBreaks=false,src='act'){
   const names=ids.map(id=>_lpAgendaMethodName(id)).filter(Boolean);
   const summary=names.length?esc(names.join(', ')):'<span class="lp-muted">&mdash; Select &mdash;</span>';
   const S=LP_DESIGN_EVALS_SHORT;
-  const body=opts.map(m=>{
+  const optHtml=m=>{
     const lv=m.suggestedLevel?` <span class="lp-mopt-lv">${S[m.suggestedLevel]||m.suggestedLevel}</span>`:'';
     const off=!m.isActive&&!ids.includes(m.id);
     return `<label class="lp-mopt${off?' is-off':''}" title="${esc(m.name)}${m.suggestedLevel?' \u00b7 measures at '+(S[m.suggestedLevel]||m.suggestedLevel):''}"><input type="checkbox"${off?' disabled':''}${ids.includes(m.id)?' checked':''} onchange="${handler.replace('{id}',`'${esc(m.id)}'`)}"><span class="lp-mopt-t">${esc(m.name)}${lv}</span></label>`;
-  }).join('')||'<div class="lp-objmenu-empty">No methods available for this phase.</div>';
+  };
+  const body=Object.entries(LP_METHOD_GROUPS).map(([g,label])=>{ const l=opts.filter(m=>_lpMethodGroup(m)===g); return l.length?`<div class="lp-mgroup" role="group" aria-label="${esc(label)}"><div class="lp-mgroup-t">${esc(label)}</div>${l.map(optHtml).join('')}</div>`:''; }).join('')||'<div class="lp-objmenu-empty">No methods available for this phase.</div>';
   return `<div class="lp-design-methods">
     <div class="td-viewmenu-wrap lp-objwrap" onclick="event.stopPropagation()">
       <button type="button" class="lp-objbtn" aria-haspopup="true" title="Learning methods used in this activity" onclick="lpMethodMenu(this)"><span id="lp-msum-${key}">${summary}</span><span class="lp-objbtn-car">&#9662;</span></button>
@@ -14918,6 +14935,10 @@ async function _lpgSave(){
    only click it takes to change something -- every cell on every row is its own control and
    saves itself, so there is no Edit mode to enter and no Save to remember. Only a brand-new
    row is a draft with Save/Cancel, since a blank method cannot be written as you type it. */
+async function lpgMoveGroup(id,g){
+  const tab=_lpgTab(); if(!tab||!Object.hasOwn(LP_METHOD_GROUPS,g)) return;
+  try{ await Sel.update(tab.key,id,{methodGroup:g}); renderSettings(); _lpgFlash(id); }catch(e){ renderSettings(); /* error already surfaced */ }
+}
 let _lpgRename=null;   // v5.93: names read as text; Rename in the row menu opens the box
 function lpgRename(id){
   if(_lpgEdit) return;
@@ -14997,6 +15018,7 @@ function _lpgRow(tab,cols,item){
   const stat=item.isActive?'<span class="badge b-active">Active</span>':'<span class="badge b-inactive">Inactive</span>';
   const togLbl=item.isActive?'Deactivate':'Activate';
   const menu=leapRowActions(item.name,(cols.some(c=>c.plain)?`<button type="button" onclick="lpgRename('${item.id}')">Rename</button>`:'')+
+    ('methodGroup' in item&&item.methodGroup!==undefined?Object.entries(LP_METHOD_GROUPS).filter(([g])=>g!==_lpMethodGroup(item)).map(([g,label])=>`<button type="button" onclick="lpgMoveGroup('${item.id}','${g}')">Move to ${Utils.esc(label)}</button>`).join(''):'')+
     `<button type="button" onclick="toggleSel('${tab.key}','${item.id}')">${togLbl}</button>`+
     (Auth.isAdmin?`<button type="button" class="lp-rowmenu-danger" onclick="deleteSel('${tab.key}','${item.id}')">Delete</button>`:''));
   const cell=c=>c.plain&&_lpgRename!==item.id?`<span class="lpg-name">${Utils.esc(item.name)}</span>`:_lpgCellEditor(c,_lpgValue(c,item),`_lpgSaveField('${item.id}','${c.id}',{v})`,draft);
@@ -15016,7 +15038,11 @@ function _lpgDraftRow(tab,cols){
 function _lpgBodyHtml(tab,cols){
   const items=_lpgVisible(tab);
   const newRow=_lpgEdit?_lpgDraftRow(tab,cols):'';
-  const rows=items.map(it=>_lpgRow(tab,cols,it)).join('');
+  const groups=tab.key===Store.LEARNING_METHODS?LP_METHOD_GROUPS:null, row=it=>_lpgRow(tab,cols,it);
+  const rows=!groups?items.map(row).join(''):Object.entries(groups).map(([g,label])=>{
+    const list=items.filter(it=>_lpMethodGroup(it)===g);
+    return list.length?`<tr class="lpg-group is-${g}"><th scope="colgroup" colspan="${cols.length+2}"><span>${_lpIc(g==='learning'?'<path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.500 2-1.500 5-2 9-1.500V5c-4-.5-7 0-9 1.500ZM12 6.500v13"/>':LP_IC.checks,17)}${Utils.esc(label)}<small>${list.length}</small></span></th></tr>${list.map(row).join('')}`:'';
+  }).join('');
   if(!items.length&&!newRow){
     const q=_lpgSearch.trim();
     const msg=q?`No ${Utils.esc(tab.label.toLowerCase())} match &ldquo;${Utils.esc(q)}&rdquo;`:`No ${Utils.esc(tab.label.toLowerCase())} yet`;
