@@ -2517,11 +2517,16 @@ button.lp-published-metric:focus-visible{outline:2px solid var(--pri);outline-of
 .td-ov-side{display:grid;gap:12px;grid-template-rows:auto 1fr;min-width:0}
 @container(max-width:900px){.td-ov{grid-template-columns:minmax(0,1fr)}}
 .td-kv .lp-detail-label{font-size:12.5px;font-weight:400;color:var(--text2)}.td-kv .lp-detail-value{font-size:14px;font-weight:600;color:var(--text)}
+.td-bulk-steps{list-style:none;margin:0;padding:0;display:grid;gap:20px}.td-bulk-steps li{display:flex;gap:12px}.td-bulk-steps li>b{flex:none;width:26px;height:26px;border-radius:50%;background:var(--pri-lt);color:var(--pri);display:inline-flex;align-items:center;justify-content:center;font-size:13px}.td-bulk-steps li>div{flex:1;min-width:0}
+.td-bulk-steps strong{font-size:14px;font-weight:600;line-height:26px}.td-bulk-steps p{margin:0 0 10px;font-size:13px;line-height:1.5;color:var(--text2)}.td-bulk-steps .btn{display:inline-flex;align-items:center;gap:6px}.td-bulk-steps small{display:block;margin-top:6px;font-size:12px;color:var(--text2)}
+.td-bulk-drop{display:block;position:relative;padding:20px 14px;border:1.5px dashed #94a3b8;border-radius:10px;text-align:center;font-size:13.5px;cursor:pointer}.td-bulk-drop:hover,.td-bulk-drop.is-over,.td-bulk-drop:focus-within{border-color:var(--pri);background:#eff6ff}.td-bulk-drop u{color:var(--pri);font-weight:600}.td-bulk-drop input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.td-bulk-note{margin:18px 0 0;padding:9px 12px;border-radius:8px;background:#f5f8fc;font-size:12.5px;color:var(--text2)}
 .td-ns-lead{margin:2px 0 6px;font-size:13.5px;color:var(--text2);display:flex;align-items:center;gap:8px}.td-ns-lead svg{color:#15803d;flex:none}
 .td-ns{list-style:none;margin:0;padding:0}
 .td-ns li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--border-lt)}
 .td-ns li>div{flex:1;min-width:180px}.td-ns strong{display:block;font-size:14px;font-weight:600;color:var(--text)}.td-ns li span{font-size:12.5px;color:var(--text2)}
 .td-ns .form-control{width:158px;height:36px}.td-ns .btn{min-width:104px;justify-content:center}
+.td-ns li.is-wait strong,.td-sec-wait,.td-sec-wait h3,.td-sec-wait p{color:#64748b}.td-sec-wait{display:flex;align-items:center;gap:8px;padding:6px 12px;min-height:42px;background:#f8fafc;border-radius:var(--r-lg)}.td-sec-wait p{margin:0 0 0 2px;font-size:12.5px}
 .td-ns-later{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--border-lt);font-size:12.5px;color:var(--text2)}
 .td-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}.td-kv .is-wide{grid-column:1/-1}
 .td-links{display:grid}.td-links>*{display:flex;align-items:center;gap:10px;padding:9px 2px;border:0;border-top:1px solid var(--border-lt);background:none;font:500 13.5px var(--font);color:var(--pri);text-decoration:none;cursor:pointer;text-align:left}.td-links>*:first-child{border-top:0}.td-links span{flex:1}.td-links>*:hover span{text-decoration:underline}
@@ -4416,6 +4421,12 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
 </div>
 
 <!-- ══ MODAL: RECORDING EXEMPTION REQUEST (2026-08-06) ═════════════ -->
+<div id="modal-tda-bulk" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="tda-bulk-title" onclick="if(event.target===this)closeModal('tda-bulk')" onkeydown="if(event.key==='Escape')closeModal('tda-bulk')">
+  <div class="modal modal-sm">
+    <div class="modal-hdr"><span class="modal-title" id="tda-bulk-title">Bulk Upload</span><button type="button" class="modal-close" aria-label="Close" onclick="closeModal('tda-bulk')">✕</button></div>
+    <div class="modal-body" id="tda-bulk-body"></div>
+  </div>
+</div>
 <div id="modal-recording-exemption" class="modal-overlay" onclick="if(event.target===this)closeModal('recording-exemption')">
   <div class="modal modal-sm">
     <div class="modal-hdr">
@@ -20528,9 +20539,7 @@ function _tdaRenderAttendanceTab(s){
       <div style="font-weight:700;font-size:14.5px">Participant Roster</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-sm btn-secondary" onclick="_tdaToggleAddPicker()">+ Add Participant</button>
-        <button class="btn btn-sm btn-secondary" onclick="document.getElementById('tda-csv-input').click()">⇪ Add Multiple (CSV)</button>
-        <input type="file" id="tda-csv-input" accept=".csv" style="display:none" onchange="_tdaHandleCSVFile(this.files[0])">
-        <button class="btn btn-sm btn-ghost" onclick="_tdaDownloadCSVTemplate()">⇩ Download Template</button>
+        <button type="button" class="btn btn-sm btn-secondary" aria-haspopup="dialog" onclick="_tdaBulkOpen('roster')">${_lpIc('<path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',14)} Bulk Upload</button>
         ${selCount?`<select id="tda-bulk-status" class="form-control" style="width:auto;padding:5px 8px;font-size:12.5px">
           ${Object.keys(_TDA_STATUS_STYLE).map(k=>`<option value="${k}">${_TDA_STATUS_STYLE[k].label}</option>`).join('')}
         </select>
@@ -20562,7 +20571,7 @@ function _tdaRenderAttendanceTab(s){
   // _tdaRowHtml/_tdaAddPickerRowHtml render zero score columns here.
   const addRow=(!locked&&_tdPartAddPickerOpen)?_tdaAddPickerRowHtml(dayList,isExternal,[]):'';
   const bodyRows=rows.map((r,i)=>_tdaRowHtml(r,i,locked,dayList,isExternal,[])).join('');
-  const emptyRow=`<tr><td colspan="${theadCols.length}" style="text-align:center;padding:36px 10px;color:var(--text3);font-size:13px">No participants added yet. Use "+ Add Participant" or "Add Multiple (CSV)" above.</td></tr>`;
+  const emptyRow=`<tr><td colspan="${theadCols.length}" style="text-align:center;padding:36px 10px;color:var(--text3);font-size:13px">No participants yet. Use Add Participant or Bulk Upload above.</td></tr>`;
   const tbody=addRow+(bodyRows||(addRow?'':emptyRow));
 
   // External Sessions (2026-08-19, per Sandra): no attendance status legend applies since
@@ -20676,7 +20685,9 @@ function _tdaRenderAssessmentsTab(s,part=''){   // v5.69: part 'day' or 'later' 
   }).join('');
   const tbody=bodyRows;
 
-  const legend=`<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--text3);margin-top:10px">
+  // v5.86, per Sandra: no notes under the session-day scores; the Gain heading explains itself on hover.
+  if(part==='day') thead=thead.replace(/<th([^>]*)>([^<]*Gain)/g,'<th$1 title="Normalized gain: (Post − Pre) ÷ (100 − Pre). A 100% pre-test is left out.">$2');
+  const legend=part==='day'?'':`<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--text3);margin-top:10px">
       ${_tdaAssessments.some(a=>a.pre)?'<span>Normalized Gain = (Post − Pre) ÷ (100 − Pre): the share of the possible improvement achieved. A 100% pre-test is left out.</span>':''}
       ${_tdaRetItems.map(a=>{const due=_tdaRetentionDue(s,a);return `<span>Retention · ${Utils.esc(a.name)}: post-test re-taken ${Number(a.retentionDays)||'—'} days after training${due?` — due <b>${Utils.esc(Utils.formatDate(due))}</b>`:''} · passing ${a.passingScore??'—'}%</span>`;}).join('')}
       <span>A participant marked fully Absent on Attendance shows "Absent" here instead of an editable score.</span>
@@ -20687,9 +20698,7 @@ function _tdaRenderAssessmentsTab(s,part=''){   // v5.69: part 'day' or 'later' 
       <div style="font-weight:700;font-size:14.5px">Assessment Scores</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         ${locked?`<div style="font-size:12px;color:var(--text3);display:flex;align-items:center;gap:6px">🔒 Locked — session tagged Complete${_tdaRetItems.length?' · Retention scores stay open':''}</div>`:`
-        <button class="btn btn-sm btn-secondary" onclick="document.getElementById('tda-assess-csv-input').click()">⇪ Import Scores (CSV)</button>
-        <input type="file" id="tda-assess-csv-input" accept=".csv" style="display:none" onchange="_tdaAssessHandleCSVFile(this.files[0])">
-        <button class="btn btn-sm btn-ghost" onclick="_tdaAssessDownloadCSVTemplate()">⇩ Download Template</button>`}
+        <button type="button" class="btn btn-sm btn-secondary" aria-haspopup="dialog" onclick="_tdaBulkOpen('scores')">${_lpIc('<path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',14)} Bulk Upload</button>`}
       </div>
     </div>`;
 
@@ -21099,13 +21108,33 @@ function _tdaBulkRemove(){
 // Role / Supervisor columns. Fully manual, matching the Add Participant row -- no system-user
 // lookup/matching, since rosters here are entered by hand rather than linked to profiles.
 function _tdaParseCSV(text){
-  const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(l=>l.length);
-  if(!lines.length) return {header:[],rows:[]};
-  const header=lines[0].split(',').map(h=>h.trim().toLowerCase());
-  const rows=lines.slice(1).map(l=>l.split(',').map(c=>c.trim()));
-  return {header,rows};
+  const [head,...rows]=_cmpCsvParse(String(text||'').replace(/^\uFEFF/,''));   // reads quoted values, so "Dela Cruz, Juan" stays one name
+  return {header:(head||[]).map(h=>h.toLowerCase()),rows};
 }
 
+/* v5.87 (2026-12-23, per Sandra): one Bulk Upload button; both steps show together, so a person who already has the
+   file goes straight to step 2. Used by the roster and the session-day scores. */
+const TDA_BULK={
+  roster:{title:'Bulk Upload Participants',input:'tda-csv-input',tpl:'_tdaDownloadCSVTemplate()',fill:'Fill in Employee ID, Name and Department, one person per row. Replace the sample row.',after:'New people are added to the roster. Anyone already on it is skipped.',run:f=>_tdaHandleCSVFile(f)},
+  scores:{title:'Bulk Upload Scores',input:'tda-assess-csv-input',tpl:'_tdaAssessDownloadCSVTemplate()',fill:'Fill in the scores, one person per row. Employee IDs must match the roster.',after:'Scores are filled in for people on the roster. Blank cells change nothing.',run:f=>_tdaAssessHandleCSVFile(f)}};
+let _tdaBulkKind='roster';
+function _tdaBulkOpen(kind){
+  _tdaBulkKind=kind; const b=TDA_BULK[kind];
+  document.getElementById('tda-bulk-title').textContent=b.title;
+  document.getElementById('tda-bulk-body').innerHTML=`<ol class="td-bulk-steps"><li><b>1</b><div><strong>Get the template</strong><p>${b.fill}</p><button type="button" class="btn btn-secondary btn-sm" onclick="${b.tpl}">${LT_ICO.dl} Download Template</button><small>Already have the file? Go to step 2.</small></div></li>
+    <li><b>2</b><div><strong>Upload the completed file</strong><p>${b.after}</p><label class="td-bulk-drop" ondragover="event.preventDefault();this.classList.add('is-over')" ondragleave="this.classList.remove('is-over')" ondrop="event.preventDefault();this.classList.remove('is-over');_tdaBulkFile(event.dataTransfer.files[0])"><input type="file" id="${b.input}" accept=".csv,.xlsx,.xls" onchange="_tdaBulkFile(this.files[0])"><span><u>Choose a file</u> or drop it here</span><small>CSV or Excel</small></label></div></li></ol>
+    <p class="td-bulk-note">Check the list afterwards, then click Save Changes to keep it.</p>`;
+  openModal('tda-bulk');
+  document.querySelector('#tda-bulk-body .btn')?.focus();
+}
+async function _tdaBulkFile(file){
+  const b=TDA_BULK[_tdaBulkKind]; if(!file) return;
+  if(!/\.(csv|xlsx|xls)$/i.test(file.name)){ toast('Choose a CSV or Excel file.','error'); return; }
+  try{
+    if(!/\.csv$/i.test(file.name)){ const wb=XLSX.read(await file.arrayBuffer(),{type:'array'}); file=new File([XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]])],'upload.csv'); }
+    b.run(file);
+  }catch(e){ console.error('Bulk upload failed',e); toast('That file could not be read. Save it as CSV and try again.','error'); }
+}
 function _tdaDownloadCSVTemplate(){
   // Phase38 item 4: Employee ID replaces Supervisor as a template column (first position,
   // matching the live roster table order). Department replaces Role (2026-08-06, per Sandra) --
@@ -21173,7 +21202,7 @@ function _tdaHandleCSVFile(file){
       if(employeeId) existingEmpIds.add(employeeId.toLowerCase());
       added++;
     }
-    renderTrainingDetail();
+    closeModal('tda-bulk'); renderTrainingDetail();
     toast(`${added} participant(s) added${skippedDup?`, ${skippedDup} duplicate(s) skipped (Employee ID already in roster)`:''}${skippedBlank?`, ${skippedBlank} row(s) skipped (blank name)`:''}.`, added?'success':'warning');
   };
   reader.readAsText(file);
@@ -21236,7 +21265,7 @@ function _tdaAssessHandleCSVFile(file){
       });
       updated++;
     }
-    renderTrainingDetail();
+    closeModal('tda-bulk'); renderTrainingDetail();
     toast(`${updated} participant(s) updated${skippedNoMatch?`, ${skippedNoMatch} row(s) skipped (Employee ID not found on Attendance roster)`:''}${skippedBlank?`, ${skippedBlank} row(s) skipped (blank Employee ID)`:''}.`, updated?'success':'warning');
   };
   reader.readAsText(file);
@@ -21303,20 +21332,21 @@ function _tdSec(s,id,n,title,icon,tone,state,sub,body,open=true){
 /* v5.76 (2026-12-22, per Sandra): the Learning Library's tinted section headers, and Expand All / Collapse All */
 function _tdPageHead(title){ return `<div class="lp-wiz-heading td-page-head"><h2 class="lp-wz-t">${title}</h2><div><button type="button" class="btn btn-secondary btn-sm" onclick="_tdSecAll(this,true)">Expand All</button><button type="button" class="btn btn-secondary btn-sm" onclick="_tdSecAll(this,false)">Collapse All</button></div></div>`; }
 function _tdSecAll(btn,open){ btn.closest('.td-flow').querySelectorAll('details.td-sec').forEach(d=>{ d.open=open; }); }
+// v5.86 (2026-12-23, per Sandra): topics and scores stay grey until the roster has participants. Anything already entered is kept.
+function _tdSecWait(id,title,why){ return `<section class="card td-sec is-wait" id="${id}" aria-disabled="true"><div class="td-sec-wait">${_lpIc('<rect x="5" y="11" width="14" height="9.5" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',17)}<h3>${title}</h3><p>${why}</p></div></section>`; }
 function _tdDeliveryPage(s,o){
   _tdDelLast=[s.id,o];
   const {rows,locked,readiness:rd}=o, can=_tdCanEditSession(s), days=_tdaDayList(s), multi=days.length>1, esc=Utils.esc;
-  const present=rows.filter(x=>!_tdaIsFullyAbsent(x,days,multi)).length, items=_tdaDayItems(s), later=_tdaRetentionItems(s).filter(a=>!_tdaPostOnDay(a));
+  const present=rows.filter(x=>!_tdaIsFullyAbsent(x,days,multi)).length, items=_tdaDayItems(s);
   const attDone=rows.length>0&&!rd.pendingCount&&!rd.missingDept;
   const attSub=!rows.length?'Add the participants, then record who attended.':[`${rows.length} participant${rows.length===1?'':'s'}`,rd.pendingCount?`${rd.pendingCount} pending`:`${present} attended`,rd.missingDept?`${rd.missingDept} without a department`:''].filter(Boolean).join(' · ');
   const scoreDone=rows.length>0&&!rd.missingScores;
-  const laterNote=later.length?`<p class="td-sec-note">${_lpIc(LP_IC.clock,14)} ${later.map(a=>{const d=_tdaRetentionDue(s,a);return `${esc(a.name)}${d?' is due '+esc(Utils.formatDate(d)):' comes after the training'}`;}).join('; ')}. Record it in Follow-Through. It is not needed to complete delivery.</p>`:'';
   let n=1;
   let html=_tdSec(s,'td-sec-att',n++,'Attendance','users','green',attDone?'done':'need',attSub,`${o.roster}<details class="td-sum"${_tdSecOpen[s.id+'sum']?' open':''} ontoggle="_tdSecOpen['${s.id}sum']=this.open"><summary>Attendance summary</summary>${o.kpi}</details>`,!locked);
-  if(_tdTopicsHere(s)) html+=_tdDeliveryTopics(s,n++);
-  if(items.length) html+=_tdSec(s,'td-sec-scores',n++,'Session-Day Scores','checks','purple',scoreDone?'done':'need',!rows.length?'Add participants first.':rd.missingScores?`${rd.missingScores} of ${present} participant${present===1?'':'s'} still missing a score`:`${present} of ${present} scored`,
-    (rows.length?`${_tdaRenderAssessmentsTab(s,'day')}<details class="td-sum"${_tdSecOpen[s.id+'sum2']?' open':''} ontoggle="_tdSecOpen['${s.id}sum2']=this.open"><summary>Score summary</summary>${_tdaAssessmentKpiHtml(s)}</details>`:'<p class="lp-muted" style="margin:0">Scores open once the roster has participants.</p>')+laterNote,!locked);
-  else html+=laterNote?`<div style="margin-bottom:14px">${laterNote}</div>`:'';
+  const noRoster=!rows.length&&!locked;
+  if(_tdTopicsHere(s)) html+=noRoster&&!_tdTopicsLocked(s)?_tdSecWait('td-sec-topics','Topics Covered','Add participants first'):_tdDeliveryTopics(s,n++);
+  if(items.length) html+=noRoster?_tdSecWait('td-sec-scores','Session-Day Scores','Add participants first'):_tdSec(s,'td-sec-scores',n++,'Session-Day Scores','checks','purple',scoreDone?'done':'need',rd.missingScores?`${rd.missingScores} of ${present} participant${present===1?'':'s'} still missing a score`:`${present} of ${present} scored`,
+    rows.length?`${_tdaRenderAssessmentsTab(s,'day')}<details class="td-sum"${_tdSecOpen[s.id+'sum2']?' open':''} ontoggle="_tdSecOpen['${s.id}sum2']=this.open"><summary>Score summary</summary>${_tdaAssessmentKpiHtml(s)}</details>`:'',!locked);
   if(rd.recordingRequired){
     _tdrEnsureLoaded(s.id);
     const ex=_tdrRecordingExemptionInfo(s,_tdrReport.content), exempt=_tdRecordingExempt(s), pend=_tdrReport.content.recordingExemption?.status==='pending', link=s.recordingLink||'';
@@ -21326,7 +21356,7 @@ function _tdDeliveryPage(s,o){
         :link?`<a href="${esc(_lpSafeResourceUrl(link)||'#')}" target="_blank" rel="noopener">Open recording</a>`:'<p class="lp-muted" style="margin:0">No link yet.</p>'}${ex.banner.replace(/🎥 |✓ /g,'')}${ex.approveBtns}`);
   }
   const ckNote=rd.checklistLeft?`<span>${rd.checklistLeft} pre-training checklist item${rd.checklistLeft===1?' is':'s are'} not ticked. This does not stop you. <button type="button" class="lp-link-btn" onclick="tdDetailSwitchTab('checklist')">Open checklist</button></span>`:'';
-  const need=[!rows.length?['td-sec-att','Participants']:null,rd.pendingCount?['td-sec-att',`Attendance for ${rd.pendingCount}`]:null,rd.missingDept?['td-sec-att',`Department for ${rd.missingDept}`]:null,_tdTopicsNeed(s)?['td-sec-topics',_tdTopicsNeed(s)]:null,rd.missingScores?['td-sec-scores',`Scores for ${rd.missingScores}`]:null,!rd.recordingReady?['td-sec-rec','Recording link']:null].filter(Boolean);
+  const need=[!rows.length?['td-sec-att','Participants']:null,rd.pendingCount?['td-sec-att',`Attendance for ${rd.pendingCount}`]:null,rd.missingDept?['td-sec-att',`Department for ${rd.missingDept}`]:null,rows.length&&_tdTopicsNeed(s)?['td-sec-topics',_tdTopicsNeed(s)]:null,rd.missingScores?['td-sec-scores',`Scores for ${rd.missingScores}`]:null,!rd.recordingReady?['td-sec-rec','Recording link']:null].filter(Boolean);
   const wait=rd.blockers.find(x=>x.startsWith('Delivery can be finalized'));
   const end=locked?`<div class="card td-finish is-done">${_tdHeadIcon('status','green')}<div class="td-finish-t"><strong>Delivery Complete</strong><span>Attendance and session-day scores are locked.</span>${o.blockReason?`<span>${esc(o.blockReason.replace('Attendance & Performance','Attendance'))}</span>`:''}</div>
       ${can&&_tdReportDirty()&&!_tdTopicsLocked(s)?'<span class="td-act is-need">Unsaved changes</span><button type="button" class="btn btn-secondary" onclick="_tdaSaveDraft()">Save Topics</button>':''}${o.canReopen&&can?'<button type="button" class="btn btn-secondary" onclick="_tdaReopenAttendance()">Reopen Delivery</button>':''}<button type="button" class="btn btn-primary" onclick="tdDetailSwitchTab('report')">Go to ${_tdReportWaived(s)?'Survey Results':'Training Report'}</button></div>`
@@ -24555,8 +24585,8 @@ function _tdNextSteps(s){
     if(!start||today<start) return {lead:prep.length?`Get ready for ${start?Utils.formatDate(start):'the training'}.`:`You are ready. Delivery opens on ${Utils.formatDate(start)}.`,items:prep,all:hasCkl?'checklist':'',later:'Delivery, the training report and follow-through come after the training.'};
     const rows=SessionParticipantsDB.all().filter(x=>x.sessionId===s.id), rd=_tdaDeliveryCompletionReadiness(s,rows), topics=_tdTopicsNeed(s);
     if(!rows.length||rd.pendingCount||rd.missingDept) items.push(item('Record attendance',rows.length?`${rows.length} on the roster${rd.pendingCount?` · ${rd.pendingCount} pending`:''}`:'Add the participants first',...tab('attendance')));
-    if(topics) items.push(item('Confirm the topics covered',`${topics} · fills in the training report`,'Open',"_tdGoPart('attendance','td-sec-topics')"));
-    if(rd.l2Required&&(rd.missingScores||!rows.length)) items.push(item('Enter the session-day scores',rows.length?`${rd.missingScores} still missing`:'',...tab('assessments')));
+    if(topics) items.push(rows.length?item('Confirm the topics covered',`${topics} · fills in the training report`,'Open',"_tdGoPart('attendance','td-sec-topics')"):item('Confirm the topics covered','Add participants first','','',{wait:true}));
+    if(rd.l2Required&&(rd.missingScores||!rows.length)) items.push(rows.length?item('Enter the session-day scores',`${rd.missingScores} still missing`,...tab('assessments')):item('Enter the session-day scores','Add participants first','','',{wait:true}));
     if(!rd.recordingReady) items.push(item('Add the recording link','Or request an exemption','Add',"_tdGoPart('attendance','td-sec-rec')"));
     if(!items.length) items.push(today<end?item('Continue delivery',`Delivery can be completed on ${Utils.formatDate(end)}`,...tab('attendance')):item('Mark delivery complete','Everything needed is in',...tab('attendance'),{main:true}));
     // v5.85 (2026-12-23, per Sandra): open preparation is one row at the top. It used to sit behind "View more", as if the checklist had been skipped.
@@ -24587,7 +24617,7 @@ function _tdSessionOverview(s){
   if(_tdcklCanAutoStart(s)) _tdcklAutoStart(s);
   const esc=Utils.esc, n=_tdNextSteps(s), can=_tdCanEditSession(s), max=_tdIltChecklistLike(s)?n.max||4:99, shown=n.items.slice(0,max), over=n.items.length-shown.length;
   const act=x=>!x.btn||(!can&&/Mark Done|Confirm|Add/.test(x.btn))?'':`<button type="button" class="btn ${x.main?'btn-primary':'btn-secondary'}" onclick="${esc(x.go)}">${x.btn}</button>`;
-  const steps=`<p class="td-ns-lead">${n.items.length?'':_lpIc(LP_IC.status,18)}${esc(n.lead)}</p>${shown.length?`<ol class="td-ns">${shown.map(x=>`<li><div><strong${x.help?` title="${esc(x.help)}"`:''}>${esc(x.title)}</strong>${x.sub?`<span>${esc(x.sub)}</span>`:''}</div>${x.roster&&can?`<label class="lp-sr" for="td-ns-roster">Date the roster was received</label><input type="date" id="td-ns-roster" class="form-control" title="Date the roster was received" max="${_todayStr()}" value="${esc(s.rosterConfirmedOn||'')}">`:''}${act(x)}</li>`).join('')}</ol>`:''}
+  const steps=`<p class="td-ns-lead">${n.items.length?'':_lpIc(LP_IC.status,18)}${esc(n.lead)}</p>${shown.length?`<ol class="td-ns">${shown.map(x=>`<li${x.wait?' class="is-wait"':''}><div><strong${x.help?` title="${esc(x.help)}"`:''}>${esc(x.title)}</strong>${x.sub?`<span>${esc(x.sub)}</span>`:''}</div>${x.roster&&can?`<label class="lp-sr" for="td-ns-roster">Date the roster was received</label><input type="date" id="td-ns-roster" class="form-control" title="Date the roster was received" max="${_todayStr()}" value="${esc(s.rosterConfirmedOn||'')}">`:''}${act(x)}</li>`).join('')}</ol>`:''}
     ${over>0?`<button type="button" class="lp-link-btn" onclick="tdDetailSwitchTab('${n.all||'checklist'}')">View ${over} more →</button>`:n.quiet?`<button type="button" class="lp-link-btn" onclick="tdDetailSwitchTab('follow')">View all follow-through →</button>`:''}${n.later?`<p class="td-ns-later">${esc(n.later)}</p>`:''}`;
   const kv=(l,v)=>`<div><div class="lp-detail-label">${l}</div><div class="lp-detail-value">${v||'Not set'}</div></div>`;
   const parts=(s.deliveryPartDates||[]).filter(x=>x?.date);
