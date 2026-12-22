@@ -16237,7 +16237,7 @@ function _tdaAttentionItems(){
   }).map(s=>s.id);
 
   const recordingsMissingIds=liveRows.filter(s=>{
-    return (s.deliveryType==='ILT'||s.deliveryType==='VILT') && !s.recordingLink;
+    return (s.deliveryType==='ILT'||s.deliveryType==='VILT') && !s.recordingLink && !_tdReportWaived(s) && !_tdRecordingExempt(s);   // v5.84: approved exemptions are not missing
   }).map(s=>s.id);
 
   const evalsReadyIds=liveRows.filter(s=>{
@@ -19059,7 +19059,10 @@ async function tdDetailSave(statusChoice,trigger){
   // would throw on null for that type.
   const tddVenueEl=document.getElementById('tdd-venue');
   if(tddVenueEl&&_isOtherVenue(tddVenueEl.value)&&!(document.getElementById('tdd-venue-other')?.value||'').trim()) errs.push(`Please specify the ${_tdVenueTypeFor(deliveryType)==='platform'?'platform':'venue'} name.`);
-  if((deliveryType==='ILT'||deliveryType==='VILT') && d.status==='completed' && !d.recordingLink) errs.push('A recording link is required before marking an ILT/VILT session as Completed.');
+  // v5.84 (2026-12-23, per Sandra): only a real link counts; no recording goes through Not Recorded, which needs approval.
+  // A value that was already saved is left alone, so older sessions with "N/A" can still be edited.
+  if((deliveryType==='ILT'||deliveryType==='VILT') && d.recordingLink && d.recordingLink!==String(s.recordingLink||'').trim() && !_lpSafeResourceUrl(d.recordingLink)) errs.push('Enter a full recording link that starts with https://. If the session was not recorded, leave this blank and use Not Recorded in the Delivery tab.');
+  if((deliveryType==='ILT'||deliveryType==='VILT') && d.status==='completed' && !d.recordingLink && !_tdRecordingExempt(s)) errs.push('A delivered session needs its recording link, or an approved exemption.');
   // Guard (2026-08-10, per Sandra): for ILT/VILT/External, "Completed" is only reachable via
   // Attendance & Performance -> Mark Complete (which validates the roster). The tdd-status <select>
   // no longer offers "Completed" as a choice for these types, but this server-side-of-the-form
