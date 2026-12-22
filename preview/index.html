@@ -780,7 +780,7 @@
     .kpi-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:12px}
     #td-kpis{display:block}
     .td-kpi-note{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--text3);margin:0 2px 9px}
-    .td-kpi-top{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+    .td-kpi-top{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
     .td-kpi-summary-card{background:var(--white);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:var(--sh-sm);min-height:86px;box-sizing:border-box}
     .td-kpi-summary-card.attention{border-color:#fed7aa;background:linear-gradient(135deg,#fff,#fff7ed)}
     .td-kpi-summary-icon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
@@ -800,6 +800,7 @@
     .td-hours-item-label{font-size:11.5px;color:var(--text3);display:flex;align-items:center;gap:6px}
     .td-hours-dot{width:9px;height:9px;border-radius:50%;display:inline-block}
     .td-hours-item-value{font-size:20px;font-weight:700;color:var(--text);margin-top:4px}
+    @media(max-width:1260px){.td-kpi-top{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:1100px){.td-kpi-top{grid-template-columns:repeat(2,minmax(0,1fr))}.td-hours-card{grid-template-columns:1fr}}
     @media(max-width:650px){.td-kpi-top{grid-template-columns:1fr}.td-hours-items{grid-template-columns:1fr;gap:10px}.td-hours-item{border-left:0;padding:0}}
     .td-filter-card{margin-bottom:14px;overflow:visible}
@@ -826,7 +827,8 @@
     .td-filter-active-label{font-size:11px;color:var(--text3);margin-right:2px}
     .td-filter-chip{background:#f1f5f9;border:1px solid var(--border-lt);border-radius:999px;padding:4px 9px;font-size:11.5px;color:var(--text2);display:inline-flex;align-items:center;gap:4px}
     .td-filter-clear-all{font-size:11.5px;color:var(--pri);font-weight:700;text-decoration:none;margin-left:3px}
-    @media(max-width:1280px){.td-filter-toolbar{grid-template-columns:1fr}.td-filter-fields-inline{grid-template-columns:repeat(3,minmax(0,1fr))}.td-filter-view{border-left:0;padding-left:0;justify-content:flex-end}}
+    @media(max-width:1640px){.td-filter-toolbar{grid-template-columns:1fr}.td-filter-view{border-left:0;padding-left:0;justify-content:flex-end}}
+    @media(max-width:1430px){.td-filter-fields-inline{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:840px){.td-filter-fields-inline{grid-template-columns:1fr 1fr}.td-filter-toolbar{padding:12px}.td-filter-active-row{padding:9px 12px}}
     @media(max-width:560px){.td-filter-fields-inline{grid-template-columns:1fr}.td-filter-view{justify-content:flex-start}}
     .td-table-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border-lt);flex-wrap:wrap}
@@ -2377,6 +2379,14 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
 .tdckl-item-tool:hover{background:#e2e8f0}
 
 .td-ilt-optional-eval{margin-top:6px}
+/* v5.67 sessions to confirm */
+.td-kpi-btn{font:inherit;text-align:left;cursor:pointer;width:100%}
+.td-kpi-btn:hover{border-color:#c4b5fd}
+.td-kpi-btn:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.td-kpi-btn.is-on{border-color:#7c3aed;box-shadow:0 0 0 1px #7c3aed}
+.td-confirm-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:12px 16px;border-radius:12px;border:1px solid var(--b);background:var(--s)}
+.td-confirm-bar p{margin:0;flex:1;min-width:220px;font-size:13px;color:var(--text2);line-height:1.5}
+.td-confirm-bar strong{display:block;font-size:14px;color:var(--text)}
 /* v5.61 Training Plan on the session Overview; v5.62 phase colors, time tiles and chips.
    Phase colors are the Learning Library's own: pre amber, during blue, post purple. */
 .td-hi{width:32px;height:32px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--t,#eff6ff);color:var(--c,#1d4ed8)}
@@ -4171,11 +4181,20 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
       </div>
 
       <div id="td-ilt-program-wrap">
-        <label class="form-label" for="td-new-date">Training Date</label>
-        <input type="date" id="td-new-date" class="form-control" style="max-width:210px" onchange="_tdNewDateChanged()" aria-describedby="td-new-date-hint">
-        <div id="td-new-date-hint" style="font-size:12px;color:var(--text2);margin:5px 0 14px">First day of the training. No date yet? Leave this blank and save the session as Tentative.</div>
         <label class="form-label" for="td-ilt-program">Learning Program</label>
-        <select id="td-ilt-program" class="form-control" onchange="_tdNewProgramSummary()"></select>
+        <select id="td-ilt-program" class="form-control" onchange="_tdNewProgramPicked()"></select>
+        <div role="group" aria-labelledby="td-new-dated-q" style="margin-top:16px">
+          <div class="form-label" id="td-new-dated-q" style="margin-bottom:6px">Is the date decided?</div>
+          <div class="ov-seg" style="display:grid;grid-template-columns:repeat(2,1fr);width:100%">
+            <button type="button" class="on" data-td-dated="yes" aria-pressed="true" onclick="_tdSetDated(true)">Yes</button>
+            <button type="button" data-td-dated="no" aria-pressed="false" onclick="_tdSetDated(false)">Not yet</button>
+          </div>
+        </div>
+        <div id="td-new-date-wrap" style="margin-top:12px">
+          <label class="form-label" for="td-new-date">First Day of Training</label>
+          <input type="date" id="td-new-date" class="form-control" style="max-width:210px" onchange="_tdNewDateChanged()">
+        </div>
+        <p id="td-new-undated" class="hidden" style="margin:12px 0 0;padding:9px 12px;border-radius:8px;background:#fff8ea;color:#6b3f06;font-size:12.5px;line-height:1.5">Save the session as <strong>Tentative</strong>. Add the date and confirm the schedule once it is decided.</p>
         <div id="td-new-summary" aria-live="polite"></div>
       </div>
 
@@ -15251,7 +15270,7 @@ const _TD_COL_DEFS=[
     }},
   {id:'status', label:'Session Status', width:120,
     sortVal:s=>_tdStatus(s),
-    cell:s=>_tdStatusBadge(_tdStatus(s))},
+    cell:s=>_tdStatusBadge(_tdStatus(s))+(s.status==='tentative'?'<br>'+_tdConfirmTag(s):'')},
   {id:'doc', label:'Post-Delivery Status', width:165,
     sortVal:s=>_tdDocStatusText(s),
     cell:s=>_tdDocStatus(s)},
@@ -15385,6 +15404,7 @@ function _tdRowComparator(a,b){
   const col=_TD_COL_DEFS.find(c=>c.id===_tdSort.col);
   if(!col||col.noSort) return 0;
   let va=col.sortVal(a), vb=col.sortVal(b);
+  if(col.id==='date'&&!va!==!vb) return va?-1:1;   // v5.67: sessions with no date yet always come last
   if(va==null) va=''; if(vb==null) vb='';
   let cmp = (typeof va==='number'&&typeof vb==='number') ? (va-vb) : String(va).localeCompare(String(vb));
   return _tdSort.dir==='asc'?cmp:-cmp;
@@ -16474,6 +16494,30 @@ function _tdStatus(s){
   return 'Upcoming';
 }
 
+/* v5.67 (2026-12-22, per Sandra): what a tentative session still needs before Confirm Schedule accepts it.
+   Read from the saved record, in the same order as the checks in tdDetailSave. Keep the two in step. */
+function _tdConfirmState(s){
+  if(!s||s.status!=='tentative') return null;
+  const program=s.programLinkOrigin==='program_selection'&&!!s.programId, grp=_tdFieldGroup(s.deliveryType), need=[];
+  const parts=program?Math.max(1,(s.deliveryPlan||[]).length):0, dated=(s.deliveryPartDates||[]).filter(x=>x&&x.date);
+  const noDate=program?dated.length<parts&&!(parts===1&&s.trainingDate):!s.trainingDate;
+  if(noDate) need.push('date');
+  if(program&&(dated.length<parts||dated.some(x=>!x.startTime||!x.endTime))) need.push('start time');
+  if(!noDate&&!program&&_tdShowsDateRange(s.deliveryType)&&s.dateMode!=='specific'&&!s.endDate) need.push('end date');
+  const guest=!s.trainerId&&!!s.guestTrainerName;
+  if((grp==='trainer'||grp==='adhoc')&&!s.trainerId&&!guest) need.push('facilitator');
+  if(guest&&_tdIsLinkedIltSession(s)&&!s.coFacilitatorId) need.push('accountable L&D person');
+  if(grp==='owner'&&!s.ownerId) need.push('owner');
+  if(grp==='external'&&!s.trainingProvider) need.push('training provider');
+  if(_tdShowsModality(s.deliveryType)&&!s.modalityId) need.push('delivery method');
+  if(s.deliveryType==='ILT'){ if(!s.venueId) need.push('venue'); if(!(s.audience||[]).length) need.push('audience'); }
+  return noDate?{key:'date',label:'Needs date',need}:need.length?{key:'confirm',label:'Date to confirm',need}:{key:'ready',label:'Ready to confirm',need};
+}
+const TD_CONFIRM_TONES={date:'background:#fef3c7;color:#854d0e',confirm:'background:#dbeafe;color:#1e40af',ready:'background:#dcfce7;color:#166534'};
+function _tdConfirmTag(s){
+  const c=_tdConfirmState(s); if(!c) return '';
+  return `<span title="${Utils.esc(c.need.length?'Still needed: '+c.need.join(', '):'Everything is filled in')}" style="display:inline-block;margin-top:4px;padding:2px 7px;border-radius:6px;font-size:11.5px;font-weight:600;white-space:nowrap;${TD_CONFIRM_TONES[c.key]}">${c.label}</span>`;
+}
 function _tdStatusBadge(st){
   const map={
     'Tentative':'background:#f1f5f9;color:#475569',
@@ -16861,6 +16905,29 @@ function tdSwitchView(mode){
 // while only the Hours cards respected filters. The Hours cards themselves also switch from being
 // pinned to tdCalCursor's browsing month (which only really made sense for the Calendar sub-view)
 // to the SAME Date filter range as everything else on this page, via the shared tdPeriodRange().
+/* v5.67: sessions waiting to be confirmed. Counted without the Status and Date filters, because a session
+   with no date would otherwise drop out of its own count the moment a period is chosen. */
+function _tdToConfirmRows(){
+  const keep=tdF; tdF={...tdF,status:'all',period:'all'};
+  try{ return _tdFilteredRows().filter(s=>s.status==='tentative'); } finally{ tdF=keep; }
+}
+function _tdToConfirmOn(){ return tdF.status==='Tentative'&&tdF.period==='all'; }
+function tdToggleToConfirm(){
+  const on=!_tdToConfirmOn();
+  tdF.status=on?'Tentative':'all'; if(on) tdF.period='all';
+  _tdSort=on?{col:'date',dir:'asc'}:{col:'created',dir:'desc'};
+  tdPage=1; if(on) tdViewMode='list';
+  renderTrainingDelivery(); _tdRenderActiveFilterChips();
+  document.getElementById('td-to-confirm')?.focus();
+}
+function _tdToConfirmCard(){
+  const rows=_tdToConfirmRows(), n=k=>rows.filter(s=>_tdConfirmState(s)?.key===k).length, on=_tdToConfirmOn();
+  const sub=!rows.length?'Nothing waiting':[n('date')&&`${n('date')} need${n('date')===1?'s':''} date`,n('ready')&&`${n('ready')} ready`].filter(Boolean).join(' · ')||'Dates to confirm';
+  return `<button type="button" id="td-to-confirm" class="td-kpi-summary-card td-kpi-btn${on?' is-on':''}" aria-pressed="${on}" onclick="tdToggleToConfirm()" title="${on?'Show all sessions':'Show sessions waiting to be confirmed'}">
+      <div class="td-kpi-summary-icon" style="background:#f5f3ff;color:#6d28d9">${_tdIconSvg('question','#6d28d9',25)}</div>
+      <div style="min-width:0"><div class="td-kpi-summary-label">To Confirm</div><div class="td-kpi-summary-value">${rows.length}</div><div class="td-kpi-summary-sub">${sub}</div></div>
+    </button>`;
+}
 function renderTDMetrics(){
   const rows=_tdFilteredRows();
   const total=rows.length;
@@ -16894,6 +16961,7 @@ function renderTDMetrics(){
     <div class="td-kpi-note">${_tdIconSvg('info','#64748b',15)}<span>Metrics reflect current filters</span></div>
     <div class="td-kpi-top">
       ${summaryCard('clipboard','#2563eb','#eff6ff','Total Implementations',total,'')}
+      ${_tdToConfirmCard()}
       ${summaryCard('calendar','#a16207','#fff7ed','Upcoming',upcoming,'Next 30 days')}
       ${summaryCard('check','#16a34a','#ecfdf5','Delivery Complete',completed,'')}
       ${summaryCard('alert-triangle','#ea580c','#fff7ed','Report Pending',reportPending,'',reportPending>0)}
@@ -18924,7 +18992,7 @@ function _tdVisibleDetailTabs(s,_tdMoActive,_tdGrp){
 let _tdNewTrainingType='Internal';
 function openTrainingTypePicker(){
   const dateInput=document.getElementById('td-new-date'), pick=document.getElementById('td-ilt-program');
-  if(dateInput) dateInput.value=''; if(pick) pick.value='';
+  if(dateInput) dateInput.value=''; if(pick) pick.value=''; _tdNewFamily=''; _tdSetDated(true);
   const title=document.getElementById('td-type-pick-title');
   if(title) title.textContent='Add Training';
   document.getElementById('td-type-pick-error')?.classList.add('hidden');
@@ -18944,9 +19012,24 @@ function _tdProgramsForDate(date){
     return {p:hit||(date?null:list.find(_lpVersionUpcoming)||null),any:hit||list[list.length-1]};
   }).filter(x=>x.p||date).sort((a,b)=>(a.any.title||'').localeCompare(b.any.title||''));
 }
+let _tdNewDated=true, _tdNewFamily='';
+function _tdNewDate(){ return _tdNewDated?(document.getElementById('td-new-date')?.value||''):''; }
+function _tdSetDated(on){
+  _tdNewDated=!!on;
+  document.querySelectorAll('[data-td-dated]').forEach(b=>{ const me=(b.dataset.tdDated==='yes')===_tdNewDated; b.classList.toggle('on',me); b.setAttribute('aria-pressed',String(me)); });
+  document.getElementById('td-new-date-wrap')?.classList.toggle('hidden',!_tdNewDated);
+  document.getElementById('td-new-undated')?.classList.toggle('hidden',_tdNewDated);
+  _tdNewDateChanged();
+}
+function _tdNewProgramPicked(){
+  const p=LearningProgramDB.byId(document.getElementById('td-ilt-program')?.value||''); _tdNewFamily=p?_lpFamilyId(p):'';
+  document.getElementById('td-type-pick-error')?.classList.add('hidden');
+  _tdNewProgramSummary();
+}
 function _tdPopulateInternalPrograms(keep){
   const select=document.getElementById('td-ilt-program'); if(!select) return;
-  const date=document.getElementById('td-new-date')?.value||'', was=keep||select.value, family=was?_lpFamilyId(LearningProgramDB.byId(was)||{}):'';
+  if(keep) _tdNewFamily=_lpFamilyId(LearningProgramDB.byId(keep)||{});
+  const date=_tdNewDate(), family=_tdNewFamily;   // the choice is remembered even when no version covers the date
   const esc=Utils.esc, rows=_tdProgramsForDate(date);
   select.innerHTML='<option value="">— Select a program —</option>'+rows.map(({p,any})=>p
     ?`<option value="${esc(p.id)}">${esc(p.code||'')} · ${esc(p.title)} · ${esc(_lpVerLabel(p))}${!date&&_lpVersionUpcoming(p)?` — from ${esc(Utils.formatDate(p.effectiveFrom))}`:''}</option>`
@@ -18958,7 +19041,9 @@ function _tdPopulateInternalPrograms(keep){
 function _tdNewDateChanged(){ document.getElementById('td-type-pick-error')?.classList.add('hidden'); _tdPopulateInternalPrograms(); }
 function _tdNewProgramSummary(){
   const box=document.getElementById('td-new-summary'); if(!box) return;
-  const p=LearningProgramDB.byId(document.getElementById('td-ilt-program')?.value||''), date=document.getElementById('td-new-date')?.value||'';
+  const p=LearningProgramDB.byId(document.getElementById('td-ilt-program')?.value||''), date=_tdNewDate();
+  const chosen=!p&&_tdNewFamily&&date?LearningProgramDB.all().find(x=>_lpFamilyId(x)===_tdNewFamily):null;
+  if(chosen){ box.innerHTML=`<p style="margin:12px 0 0;padding:9px 12px;border-radius:8px;background:#fff8ea;color:#6b3f06;font-size:12.5px">${Utils.esc(chosen.title)} has no version available on ${Utils.esc(Utils.formatDate(date))}. Choose another date.</p>`; return; }
   if(!p){ box.innerHTML='<p style="font-size:12px;color:var(--text2);line-height:1.5;margin:8px 0 0">The program supplies the title, duration, agenda, evaluations and checklist. The facilitator, venue and time are entered next.</p>'; return; }
   const esc=Utils.esc, slt=['SLT','Self-led'].includes(p.deliveryType), n=_tdAccreditedFor(p.id,date).length, enroll=_tdEnrollBy(p,date), parts=Number(p.deliveryParts)||1;
   const row=(l,v,warn)=>`<div style="display:grid;grid-template-columns:112px 1fr;gap:8px;padding:5px 0;font-size:12.5px"><span style="color:var(--text2)">${l}</span><span style="color:${warn?'#92400e':'var(--text)'};font-weight:${warn?500:600}">${v}</span></div>`;
@@ -19018,6 +19103,12 @@ function _tdCreateFromProgramPick(){
     return;
   }
   const type=['SLT','Self-led'].includes(p.deliveryType)?'Self-led':p.deliveryType==='VILT'?'VILT':'ILT';
+  if(_tdNewDated&&!_tdNewDate()){
+    const el=document.getElementById('td-type-pick-error');
+    if(el){el.textContent='Enter the first day of training, or choose Not yet.';el.classList.remove('hidden');}
+    document.getElementById('td-new-date')?.focus();
+    return;
+  }
   return _tdCreateFromTypePick(type,id);
 }
 // Program-scoped batch numbering (2026-09-29): batch codes are generated per Learning
@@ -19100,7 +19191,7 @@ async function _tdCreateFromTypePick(deliveryType,programId=''){
     closeModal('td-type-pick');
     openTrainingDetail(rec.id);
     tdDetailToggleEdit();
-    const firstDay=program?document.getElementById('td-new-date')?.value:'', dayInput=document.getElementById('tdd-part-date-0');
+    const firstDay=program?_tdNewDate():'', dayInput=document.getElementById('tdd-part-date-0');
     if(firstDay&&dayInput){ dayInput.value=firstDay; _tddFacilitatorDateChanged(); }   // v5.65: carried over; saved with the rest of the form
   }catch(e){
     if(errEl){ errEl.textContent=e.message||'Could not create the training record. Please try again.'; errEl.classList.remove('hidden'); }
@@ -23022,6 +23113,7 @@ function renderTrainingDetail(){
     ${iltSetup&&_tdDetailEditing?'':`<div style="display:flex;gap:4px;border-bottom:2px solid var(--border);margin:14px 0 16px;flex-wrap:wrap">${tabsHtml}</div>`}
     <div${iltSetup&&_tdDetailEditing?' style="margin-top:14px"':''}>${tabBody}</div>
   `;
+  if(_tdDetailTab==='overview'&&!_tdDetailEditing){ const bar=_tdConfirmBar(s); if(bar) wrap.lastElementChild.insertAdjacentHTML('afterbegin',bar); }   // v5.67
   if(_tdDetailTab==='overview' && _tdDetailEditing){
     _tddPopulateEditDropdowns(s,ownerType);
     _tddSyncIltSetupReport();
@@ -23925,6 +24017,7 @@ function _tdLinkedScheduleCard(s,editing,iltSetup=false){
   const p=_tdLinkedProgramRecord(s);
   const plan=_tdLinkedDeliveryPlan(s,p);
   const historical=_tdIsHistoricalMappedSession(s);
+  const blankText=s.status==='tentative'?'Not set yet':'Not recorded';
   const hasPartSchedule=Array.isArray(s.deliveryPartDates)&&s.deliveryPartDates.some(x=>x&&(x.date||x.startTime||x.endTime));
   const parts=plan.map((part,i)=>{
     const minutes=Number(part.minutes)||0;
@@ -23947,9 +24040,9 @@ function _tdLinkedScheduleCard(s,editing,iltSetup=false){
     return `<div style="border:1px solid var(--border-lt);border-radius:10px;padding:12px 14px;background:#fff">
       ${partHeader}
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
-        <div><span style="font-size:10px;color:var(--text3);display:block">Date</span><strong style="font-size:12.5px">${date?Utils.formatDate(date):'Not recorded'}</strong></div>
-        <div><span style="font-size:10px;color:var(--text3);display:block">Start</span><strong style="font-size:12.5px">${Utils.esc(start||'Not recorded')}</strong></div>
-        <div><span style="font-size:10px;color:var(--text3);display:block">End</span><strong style="font-size:12.5px">${Utils.esc(end||'Not recorded')}</strong></div>
+        <div><span style="font-size:10px;color:var(--text3);display:block">Date</span><strong style="font-size:12.5px">${date?Utils.formatDate(date):blankText}</strong></div>
+        <div><span style="font-size:10px;color:var(--text3);display:block">Start</span><strong style="font-size:12.5px">${Utils.esc(start||blankText)}</strong></div>
+        <div><span style="font-size:10px;color:var(--text3);display:block">End</span><strong style="font-size:12.5px">${Utils.esc(end||blankText)}</strong></div>
       </div>
     </div>`;
   }).join('');
@@ -24015,7 +24108,7 @@ function _tdLinkedSessionInfoCard(s,editing,iltLayout=false){
     return `<div class="card" style="padding:18px 20px;height:100%;box-sizing:border-box">
       <div class="td-hh" style="margin-bottom:16px">${_tdHeadIcon('users','green')}<div style="font-weight:700;font-size:15px">Session Information</div></div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px${iltLayout?';grid-template-columns:repeat(auto-fit,minmax(200px,1fr))':''}">
-        ${item('Session ID',s.code||s.id)}${item('Batch',s.batchNo||'Assigned when saved')}${iltLayout?'':item('Status',_tdSavedStatusLabel(s))}${item('Delivery Method',modality)}${item('Venue / Location',venue)}${item('Audience',audience)}${item('Facilitator',facilitator)}${item('Co-Facilitator',cofac)}${htmlItem('Recording',recordingHtml)}${(s.deliveryType==='ILT'||s.deliveryType==='VILT')?htmlItem('Training Report',Utils.esc(_tdReportReqLabel(s))):''}${notesHtml}
+        ${item('Session ID',s.code||s.id)}${item('Batch',s.batchNo||(s.trainingDate?'Assigned when saved':'Given once a date is saved'))}${iltLayout?'':item('Status',_tdSavedStatusLabel(s))}${item('Delivery Method',modality)}${item('Venue / Location',venue)}${item('Audience',audience)}${item('Facilitator',facilitator)}${item('Co-Facilitator',cofac)}${htmlItem('Recording',recordingHtml)}${(s.deliveryType==='ILT'||s.deliveryType==='VILT')?htmlItem('Training Report',Utils.esc(_tdReportReqLabel(s))):''}${notesHtml}
       </div>
     </div>`;
   }
@@ -24237,7 +24330,7 @@ function _tdLinkedIltProgress(s,editing){
      (checklistCloseout.length?stages.find(stage=>stage.tab==='checklist'):null));
   let guidance='';
   if(cancelled) guidance='This session is cancelled.';
-  else if(tentative) guidance=hasSchedule?'Complete the booking details, then choose Confirm Schedule.':`${plan.length===1?'Add the date and start time':'Add the date and start time of each part'} once decided, then choose Confirm Schedule.`;
+  else if(tentative) guidance=!editing?'':hasSchedule?'Complete the booking details, then choose Confirm Schedule.':`${plan.length===1?'Add the date and start time':'Add the date and start time of each part'} once decided, then choose Confirm Schedule.`;
   else if(!delivered) guidance='Complete delivery from Attendance once its requirements are met.';
   else if(report?.status==='awaiting_email') guidance='Send the report through Outlook, then confirm the sent date in Training Report.';
   else if(!reportDone) guidance=waived?'Submit the survey results.':'Complete the Training Report and mark it ready to email.';
@@ -24345,6 +24438,18 @@ function _tdTrainingPlanCard(s){
   </section>`;
 }
 
+function _tdConfirmBar(s){
+  const c=_tdConfirmState(s); if(!c) return '';
+  const tone={date:'amber',confirm:'blue',ready:'green'}[c.key], can=_tdCanEditSession(s), ilt=_tdIsLinkedIltSession(s);
+  const list=c.need.length>1?c.need.slice(0,-1).join(', ')+' and '+c.need[c.need.length-1]:c.need[0]||'';
+  const title={date:'No date yet',confirm:'Date not confirmed',ready:'Ready to confirm'}[c.key];
+  const text=c.need.length?`Still needed: ${Utils.esc(list)}.`:'Everything is filled in. Confirm the schedule when the date is final.';
+  const btn=!can?'':c.key==='ready'&&ilt?`<button type="button" class="btn btn-primary" onclick="_tdConfirmNow()">Confirm Schedule</button>`
+    :`<button type="button" class="btn ${c.need.length?'btn-primary':'btn-secondary'}" onclick="tdDetailToggleEdit()">${c.need.length?'Add Details':'Edit Session'}</button>`;
+  return `<div class="td-confirm-bar td-${tone}" role="status">${_tdHeadIcon(c.key==='ready'?'checks':'cal',tone)}<p><strong>${title}</strong>${text}</p>${btn}</div>`;
+}
+// Same checks as the form: it opens, is saved as Scheduled, and stays open with the list of issues if any remain.
+function _tdConfirmNow(){ tdDetailToggleEdit(); if(_tdDetailEditing) return tdDetailSave('scheduled'); }
 function _tdLinkedIltSetup(s,editing){
   return `<div class="td-ilt-setup" id="tdd-session-info-card">
     ${_tdLinkedIltProgress(s,editing)}
