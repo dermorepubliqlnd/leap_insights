@@ -24506,7 +24506,7 @@ function _tdLinkedIltProgress(s,editing){
   const checklist=SessionChecklistDB.all().find(row=>row.sessionId===s.id);
   const checklistItems=_tdcklItemsWithStatus(s,checklist).filter(item=>item._status!=='na');
   const checklistDone=checklistItems.filter(item=>item._status==='completed').length;
-  const postWork=cancelled||tentative?[]:_tdPostWork(s), postOpen=postWork.filter(x=>!x.done);
+  const postWork=cancelled||tentative?[]:_tdPostWork(s), postOpen=cancelled||tentative?[]:_tdPostWorkOpen(s);
   const checklistRequired=!waived&&s.checklistTemplateId!==CKTPL_NONE_SENTINEL;
   const scheduleStatus=tentative?'Tentative':cancelled?'Cancelled':'Confirmed';
   const stages=[{name:'Schedule',tab:'overview',icon:'calendar',done:!tentative&&!cancelled,detail:scheduleStatus}];
@@ -24622,7 +24622,8 @@ function _tdActList(s,phase){
 }
 // Planned post-training activities and L2 follow-up tests. L1, L3 and L4 have their own closing rules.
 function _tdPostWork(s){ return _tdActList(s,'post').filter(x=>x.r.src==='act'||x.r.src==='l2'); }
-function _tdPostWorkOpen(s){ return _tdPostWork(s).filter(x=>!x.done); }
+// Until the tracking table is added nobody can mark an activity done, so only L2 tests (done by their scores) can hold a session open.
+function _tdPostWorkOpen(s){ const off=Cache.absent.has('session_activity_progress'); return _tdPostWork(s).filter(x=>!x.done&&!(off&&x.r.src==='act')); }
 function _tdActCell(s,phase,r){
   const x=_tdActState(s,phase,r), esc=Utils.esc, can=_tdActCanEdit(s)&&!!x.key&&!x.auto;
   const by=x.rec?.markedBy?`Marked by ${_lpName(x.rec.markedBy)}, ${_tdcklWhen(x.rec.markedAt)}`:'';
