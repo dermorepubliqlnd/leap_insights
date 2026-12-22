@@ -6243,21 +6243,18 @@ function _ovMetrics(r){
   // Assessment pass rate + knowledge gain (same per-participant rules as the session KPI cards)
   let assessed=0, passed=0; const gains=[];
   done.forEach(s=>{
+    if(['ILT','VILT','Self-led'].includes(s.deliveryType)) gains.push(..._dpKgSession(s).pairs.map(x=>x.g));
     const asmts=_tdaGetAssessments(s); if(!asmts.length) return;
     const rows=SessionParticipantsDB.all().filter(x=>x.sessionId===s.id);
-    const names=asmts.filter(a=>!_lpL2IsRating(a)).map(a=>a.name); // v5.11
     const graded=asmts.filter(a=>_tdaPostOnDay(a)&&a.passingScore!=null);
     const ar=rows.filter(x=>_tdaIsAssessed(x,s));
     if(graded.length&&ar.length){
       assessed+=ar.length;
       passed+=ar.filter(x=>graded.every(a=>{ const v=_tdaGetNamedScore(x,'post',a.name); return v!=null&&Number(v)>=a.passingScore; })).length;
     }
-    const pre=rows.map(x=>_tdaAvgNamedScore(x,'pre',names)).filter(v=>v!=null);
-    const post=rows.map(x=>_tdaAvgNamedScore(x,'post',names)).filter(v=>v!=null);
-    if(pre.length&&post.length) gains.push(_ovAvg(post)-_ovAvg(pre));
   });
   m.pass=assessed?passed/assessed*100:null;
-  m.gain=_ovAvg(gains);
+  m.gain=_ovAvg(gains);   // v5.78 (2026-12-22, per Sandra: "switch everything to normalized gain"): one average over all learner pairs, as in the Knowledge Gain KPI
   // Report submission timeliness: SLA = 2 business days after the session's end date. A report
   // still missing once the SLA window has closed counts as late; one still inside it is skipped.
   const today=_todayStr();
@@ -6494,7 +6491,7 @@ function _ovEffectHtml(m){
     <div class="ov-steps">
       ${step('Reaction',[[_ovFmt(m.csat,'r5'),'Learner Satisfaction (CSAT)']])}
       ${arrow}
-      ${step('Learning',[[_ovFmt(m.pass,'pct'),'Assessment Pass Rate'],[_ovFmt(m.gain,'pts'),'Avg Knowledge Gain']])}
+      ${step('Learning',[[_ovFmt(m.pass,'pct'),'Assessment Pass Rate'],[_ovFmt(m.gain,'pct'),'Normalized Knowledge Gain']])}
       ${arrow}
       ${step('Application',[[_ovFmt(m.l3App,'pct'),'L3 Application Rate'],[`${due} / ${over}`,'L3 Due Soon / Overdue',over?'#dc2626':(due?'#d97706':null)]])}
     </div>
@@ -21378,7 +21375,7 @@ function _tdaRenderAssessmentsTab(s,part=''){   // v5.69: part 'day' or 'later' 
   const tbody=bodyRows;
 
   const legend=`<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--text3);margin-top:10px">
-      ${_tdaAssessments.some(a=>a.pre)?'<span>Gain = Post-Test − Pre-Test, in points</span>':''}
+      ${_tdaAssessments.some(a=>a.pre)?'<span>Normalized Gain = (Post − Pre) ÷ (100 − Pre): the share of the possible improvement achieved. A 100% pre-test is left out.</span>':''}
       ${_tdaRetItems.map(a=>{const due=_tdaRetentionDue(s,a);return `<span>Retention · ${Utils.esc(a.name)}: post-test re-taken ${Number(a.retentionDays)||'—'} days after training${due?` — due <b>${Utils.esc(Utils.formatDate(due))}</b>`:''} · passing ${a.passingScore??'—'}%</span>`;}).join('')}
       <span>A participant marked fully Absent on Attendance shows "Absent" here instead of an editable score.</span>
     </div>`;
@@ -21572,7 +21569,7 @@ function _tdaAssessSlots(a,withRet=false){
 }
 function _tdaAssessColLabel(a,slot,multi){
   const r=_lpL2IsRating(a); // v5.11: confidence / commitment self-ratings (1–5)
-  const base=slot==='pre'?(r?'Pre Rating (1–5)':'Pre-Test'):slot==='post'?(r?'Post Rating (1–5)':'Post-Test'):slot==='ret'?`${r?'Re-check':'Retention'} (Day ${Number(a.retentionDays)||'—'})`:(r?'Change':'Gain');
+  const base=slot==='pre'?(r?'Pre Rating (1–5)':'Pre-Test'):slot==='post'?(r?'Post Rating (1–5)':'Post-Test'):slot==='ret'?`${r?'Re-check':'Retention'} (Day ${Number(a.retentionDays)||'—'})`:(r?'Change':'Normalized Gain');
   return multi?`${a.name} ${base}`:base;
 }
 // Alternating tint per assessment (2026-09-14, per Sandra: "clear distinction between different
@@ -21600,8 +21597,8 @@ function _tdaAssessCellsHtml(r,a,dis,fullyAbsent,bg,retOpts=null){
       return `<td${tdStyle}><div style="display:flex;align-items:center;gap:6px">${scoreInput('ret',(retOpts.disabled||fullyAbsent)?'disabled':'')}${pass===null?'':`<span title="Passing ${a.passingScore}%" style="font-size:11px;font-weight:700;color:${pass?'var(--green)':'var(--red)'}">${pass?'Pass':'Fail'}</span>`}</div></td>`;
     }
     const preVal=_tdaGetNamedScore(r,'pre',a.name), postVal=_tdaGetNamedScore(r,'post',a.name);
-    const gain=(preVal!=null&&postVal!=null)?Math.round((Number(postVal)-Number(preVal))*10)/10:null;
-    const gainHtml=gain===null?'<span style="color:var(--text3)">—</span>':`<span style="color:${gain>0?'var(--green)':gain<0?'var(--red)':'var(--text2)'};font-weight:600">${gain>0?'+':''}${gain}</span>`;
+    const rating=_lpL2IsRating(a), full=!rating&&preVal!=null&&Number(preVal)>=100, gain=(preVal!=null&&postVal!=null&&!full)?(rating?Math.round((Number(postVal)-Number(preVal))*10)/10:Math.round((Number(postVal)-Number(preVal))/(100-Number(preVal))*100)):null;   // v5.78
+    const gainHtml=gain===null?`<span style="color:var(--text3)"${full?' title="Scored 100% on the pre-test, so there was no room to improve. Left out of the average."':''}>—</span>`:`<span style="color:${gain>0?'var(--green)':gain<0?'var(--red)':'var(--text2)'};font-weight:600">${gain>0?'+':''}${gain}${rating?'':'%'}</span>`;
     return `<td${tdStyle}>${gainHtml}</td>`;
   }).join('');
 }
