@@ -15,6 +15,7 @@ alter table public.learning_methods drop constraint if exists learning_methods_g
 alter table public.learning_methods add constraint learning_methods_group_chk check (method_group is null or method_group in ('learning','evaluation'));
 -- the settings before this change, for the rollback
 create table if not exists private.learning_methods_before_20261223 as select * from public.learning_methods;
+alter table private.learning_methods_before_20261223 enable row level security;
 
 do $$
 declare n int; b text[] := array['pre','during','post'];
