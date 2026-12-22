@@ -19170,7 +19170,7 @@ function _tdNewDate(){ return document.getElementById('td-new-date')?.value||'';
 function _tdNewButton(){
   const go=document.getElementById('td-new-go'), hint=document.getElementById('td-new-hint'), date=_tdNewDate(), internal=_tdNewTrainingType==='Internal';
   if(go) go.textContent=internal&&!date?'Create Tentative':'Continue';
-  if(hint) hint.innerHTML=!date?'Leave blank if the schedule is not yet decided.':`${_tdIsWorkDay(date)?'':`<span class="is-warn">${Utils.esc(Utils.formatDate(date))} is a weekend or holiday.</span> `}Complete the booking details on the next page.`;
+  if(hint) hint.innerHTML=!date?'<em>Leave blank if not yet decided.</em>':`${_tdIsWorkDay(date)?'':`<span class="is-warn">${Utils.esc(Utils.formatDate(date))} is a weekend or holiday.</span> `}Complete the booking details on the next page.`;
 }
 function _tdNewProgramPicked(){
   const p=LearningProgramDB.byId(document.getElementById('td-ilt-program')?.value||''); _tdNewFamily=p?_lpFamilyId(p):'';
@@ -19196,8 +19196,7 @@ function _tdNewProgramSummary(){
   const p=LearningProgramDB.byId(document.getElementById('td-ilt-program')?.value||''), date=_tdNewDate();
   const chosen=!p&&_tdNewFamily&&date?LearningProgramDB.all().find(x=>_lpFamilyId(x)===_tdNewFamily):null;
   if(chosen){ box.innerHTML=`<span class="is-warn">${Utils.esc(chosen.title)} has no version available on ${Utils.esc(Utils.formatDate(date))}. Choose another date.</span>`; return; }
-  const parts=Number(p?.deliveryParts)||1;
-  box.textContent=p?`${parts} Delivery Part${parts===1?'':'s'} · ${_lpDurationText(_lpDesignTime(p).during)}`:'';
+  box.textContent='';   // v5.73b: only the 'no version on this date' message shows here
 }
 /* The people who may facilitate this program: its accredited list, on the date of the training. Everyone
    with a LEAP account is L&D; people from the SME & External Contacts list make a session SME-led. */
