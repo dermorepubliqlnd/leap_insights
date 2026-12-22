@@ -2520,6 +2520,7 @@ button.lp-published-metric:focus-visible{outline:2px solid var(--pri);outline-of
 .td-bulk-steps{list-style:none;margin:0;padding:0;display:grid;gap:20px}.td-bulk-steps li{display:flex;gap:12px}.td-bulk-steps li>b{flex:none;width:26px;height:26px;border-radius:50%;background:var(--pri-lt);color:var(--pri);display:inline-flex;align-items:center;justify-content:center;font-size:13px}.td-bulk-steps li>div{flex:1;min-width:0}
 .td-bulk-steps strong{font-size:14px;font-weight:600;line-height:26px}.td-bulk-steps p{margin:0 0 10px;font-size:13px;line-height:1.5;color:var(--text2)}.td-bulk-steps .btn{display:inline-flex;align-items:center;gap:6px}.td-bulk-steps small{display:block;margin-top:6px;font-size:12px;color:var(--text2)}
 .td-bulk-drop{display:block;position:relative;padding:20px 14px;border:1.5px dashed #94a3b8;border-radius:10px;text-align:center;font-size:13.5px;cursor:pointer}.td-bulk-drop:hover,.td-bulk-drop.is-over,.td-bulk-drop:focus-within{border-color:var(--pri);background:#eff6ff}.td-bulk-drop u{color:var(--pri);font-weight:600}.td-bulk-drop input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.td-bulk-lead{margin:0 0 14px;font-size:13.5px;line-height:1.5}.td-bulk-map{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px 14px;align-items:start;max-height:46vh;overflow:auto}.td-bulk-map strong{display:block;font-size:13.5px;font-weight:600;overflow-wrap:anywhere}.td-bulk-map small{display:block;margin-top:2px;font-size:12px;color:var(--text2)}.td-bulk-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .td-bulk-note{margin:18px 0 0;padding:9px 12px;border-radius:8px;background:#f5f8fc;font-size:12.5px;color:var(--text2)}
 .td-ns-lead{margin:2px 0 6px;font-size:13.5px;color:var(--text2);display:flex;align-items:center;gap:8px}.td-ns-lead svg{color:#15803d;flex:none}
 .td-ns{list-style:none;margin:0;padding:0}
@@ -14985,8 +14986,7 @@ function toggleSel(key,id){
 // CSV bulk-import + template for name-only Settings lists (Audiences, Departments) (2026-08-06,
 // per Sandra). Same _tdaParseCSV parser reused elsewhere (Attendance roster / Agenda Templates
 // CSV import). One column: Name. Rows matching an existing item (case-insensitive, via
-// Sel.byName) are skipped rather than added as a duplicate, mirroring _tdaResolveDepartmentId's
-// auto-create-if-missing behavior on the Attendance roster's own CSV import.
+// Sel.byName) are skipped rather than added as a duplicate.
 function _selDownloadCSVTemplate(key){
   const example=key===Store.DEPARTMENTS?'Sales':'New Hires';
   const csv=`Name\n${example}\n`;
@@ -21115,11 +21115,11 @@ function _tdaParseCSV(text){
 /* v5.87 (2026-12-23, per Sandra): one Bulk Upload button; both steps show together, so a person who already has the
    file goes straight to step 2. Used by the roster and the session-day scores. */
 const TDA_BULK={
-  roster:{title:'Bulk Upload Participants',input:'tda-csv-input',tpl:'_tdaDownloadCSVTemplate()',fill:'Fill in Employee ID, Name and Department, one person per row. Replace the sample row.',after:'New people are added to the roster. Anyone already on it is skipped.',run:f=>_tdaHandleCSVFile(f)},
+  roster:{title:'Bulk Upload Participants',input:'tda-csv-input',tpl:'_tdaDownloadCSVTemplate()',fill:'An Excel file with one row per person. Department is a dropdown of the current list in LEAP.',after:'New people are added to the roster. Anyone already on it is skipped.',run:f=>_tdaHandleCSVFile(f)},
   scores:{title:'Bulk Upload Scores',input:'tda-assess-csv-input',tpl:'_tdaAssessDownloadCSVTemplate()',fill:'Fill in the scores, one person per row. Employee IDs must match the roster.',after:'Scores are filled in for people on the roster. Blank cells change nothing.',run:f=>_tdaAssessHandleCSVFile(f)}};
 let _tdaBulkKind='roster';
 function _tdaBulkOpen(kind){
-  _tdaBulkKind=kind; const b=TDA_BULK[kind];
+  _tdaBulkKind=kind; _tdaBulkRows=null; const b=TDA_BULK[kind];
   document.getElementById('tda-bulk-title').textContent=b.title;
   document.getElementById('tda-bulk-body').innerHTML=`<ol class="td-bulk-steps"><li><b>1</b><div><strong>Get the template</strong><p>${b.fill}</p><button type="button" class="btn btn-secondary btn-sm" onclick="${b.tpl}">${LT_ICO.dl} Download Template</button><small>Already have the file? Go to step 2.</small></div></li>
     <li><b>2</b><div><strong>Upload the completed file</strong><p>${b.after}</p><label class="td-bulk-drop" ondragover="event.preventDefault();this.classList.add('is-over')" ondragleave="this.classList.remove('is-over')" ondrop="event.preventDefault();this.classList.remove('is-over');_tdaBulkFile(event.dataTransfer.files[0])"><input type="file" id="${b.input}" accept=".csv,.xlsx,.xls" onchange="_tdaBulkFile(this.files[0])"><span><u>Choose a file</u> or drop it here</span><small>CSV or Excel</small></label></div></li></ol>
@@ -21135,38 +21135,61 @@ async function _tdaBulkFile(file){
     b.run(file);
   }catch(e){ console.error('Bulk upload failed',e); toast('That file could not be read. Save it as CSV and try again.','error'); }
 }
+/* v5.88 (2026-12-23, per Sandra): the participant template is an Excel file with LEAP's current departments as a dropdown.
+   The free SheetJS build cannot write a dropdown, so the rule is added to the finished file. */
 function _tdaDownloadCSVTemplate(){
-  // Phase38 item 4: Employee ID replaces Supervisor as a template column (first position,
-  // matching the live roster table order). Department replaces Role (2026-08-06, per Sandra) --
-  // matched against the Departments Settings list on import, auto-creating one if it doesn't
-  // already exist (same pattern as the "Other" venue auto-create).
-  // Assessments split off this tab entirely (2026-09-14, per Sandra) -- this template/import is
-  // attendance-only (Employee ID/Name/Department); assessment scores are bulk-imported separately
-  // from the Assessments tab (_tdaAssessDownloadCSVTemplate/_tdaAssessHandleCSVFile).
-  const csv='Employee ID,Name,Department\nEMP-1234,Juan Dela Cruz,Sales\n';
-  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'participant_upload_template.csv';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
-async function _tdaResolveDepartmentId(name,cacheMap){
-  const trimmed=(name||'').trim();
-  if(!trimmed) return null;
-  const key=trimmed.toLowerCase();
-  if(cacheMap.has(key)) return cacheMap.get(key);
-  const existing=Sel.byName(Store.DEPARTMENTS,trimmed);
-  if(existing){ cacheMap.set(key,existing.id); return existing.id; }
+  const depts=Sel.active(Store.DEPARTMENTS).map(d=>d.name).sort((a,b)=>a.localeCompare(b)), rows=500;
+  if(typeof XLSX==='undefined') return toast('The template is unavailable. Reload the page and try again.','error');
   try{
-    const created=await Sel.add(Store.DEPARTMENTS,{name:trimmed});
-    cacheMap.set(key,created.id);
-    return created.id;
-  }catch(e){ cacheMap.set(key,null); return null; }
+    const wb=XLSX.utils.book_new(), ws=XLSX.utils.aoa_to_sheet([['Employee ID','Name','Department']]);
+    for(let r=1;r<=rows;r++) ws['A'+(r+1)]={t:'s',v:'',z:'@'};   // text, so an ID keeps its leading zeros
+    ws['!ref']='A1:C'+(rows+1); ws['!cols']=[{wch:16},{wch:34},{wch:34}];
+    const dl=XLSX.utils.aoa_to_sheet([['Departments in LEAP'],...depts.map(d=>[d])]); dl['!cols']=[{wch:40}];
+    XLSX.utils.book_append_sheet(wb,ws,'Participants'); XLSX.utils.book_append_sheet(wb,dl,'Departments');
+    const zip=XLSX.CFB.read(new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'})),{type:'array'}), f=XLSX.CFB.find(zip,'/xl/worksheets/sheet1.xml');
+    let xml=new TextDecoder().decode(new Uint8Array(f.content));
+    if(depts.length) xml=xml.replace('</sheetData>',`</sheetData><dataValidations count="1"><dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Department" error="Choose a department from the list." sqref="C2:C${rows+1}"><formula1>Departments!$A$2:$A$${depts.length+1}</formula1></dataValidation></dataValidations>`);
+    f.content=new TextEncoder().encode(xml); f.size=f.content.length;
+    const url=URL.createObjectURL(new Blob([new Uint8Array(XLSX.CFB.write(zip,{type:'array',fileType:'zip',compression:true}))],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    const a=document.createElement('a'); a.href=url; a.download='LEAP_Participant_Template.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(e){ console.error('Participant template failed',e); toast('The template could not be created. Please try again.','error'); }
+}
+/* A file made without the current template can hold departments LEAP does not know. They are never added to Settings
+   from here (they used to be); the person matches each one, once, before anyone is added. */
+function _tdaDeptKey(v){ return String(v||'').toLowerCase().replace(/&/g,' and ').replace(/\b(department|dept)\b\.?/g,' ').replace(/[^a-z0-9\u00c0-\u024f]+/g,' ').trim(); }
+function _tdaDeptGuess(name,list){
+  const k=_tdaDeptKey(name); if(!k) return '';
+  const dist=(a,b)=>{ let p=Array.from({length:b.length+1},(_,i)=>i); for(let i=1;i<=a.length;i++){ const c=[i]; for(let j=1;j<=b.length;j++) c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); p=c; } return p[b.length]; };
+  let best='', score=99; list.forEach(d=>{ const n=_tdaDeptKey(d.name), v=n===k?0:dist(k,n); if(v<score){ score=v; best=d.id; } });
+  return score<=(k.length<3?0:k.length<5?1:Math.max(2,Math.floor(k.length/4)))?best:'';
+}
+let _tdaBulkRows=null;
+function _tdaBulkCheck(list,skipped){   // list: [{name,employeeId,dept}]
+  const depts=Sel.active(Store.DEPARTMENTS).sort((a,b)=>a.name.localeCompare(b.name)), known=new Map(depts.map(d=>[d.name.trim().toLowerCase(),d.id])), odd=new Map();
+  list.forEach(r=>{ const k=(r.dept||'').trim().toLowerCase(); r.departmentId=k?known.get(k)||null:null; if(k&&!r.departmentId) odd.set(k,{label:odd.get(k)?.label||r.dept.trim(),n:(odd.get(k)?.n||0)+1}); });
+  _tdaBulkRows={list,skipped,odd:[...odd.entries()]};
+  if(!odd.size) return _tdaBulkAdd();
+  const e=Utils.esc;
+  document.getElementById('tda-bulk-title').textContent='Check Departments';
+  document.getElementById('tda-bulk-body').innerHTML=`<p class="td-bulk-lead">${odd.size===1?'One department in your file is':odd.size+' departments in your file are'} not in LEAP. Choose the right one before adding the ${list.length} participant${list.length===1?'':'s'}.</p>
+    <div class="td-bulk-map">${_tdaBulkRows.odd.map(([k,o],i)=>{ const g=_tdaDeptGuess(o.label,depts); return `<label for="td-map-${i}"><strong>${e(o.label)}</strong><small>${o.n} participant${o.n===1?'':'s'}</small></label><div><select id="td-map-${i}" class="form-control" onchange="_tdaBulkMapSync()"><option value="">Choose…</option>${depts.map(d=>`<option value="${e(d.id)}"${d.id===g?' selected':''}>${e(d.name)}</option>`).join('')}<option value="__blank__">Leave blank for now</option></select>${g?'<small>Closest match. Please check.</small>':''}</div>`; }).join('')}</div>
+    <p class="td-bulk-note">A department missing from this list is added in Settings first.</p>
+    <div class="td-bulk-foot"><button type="button" class="btn btn-secondary" onclick="_tdaBulkOpen('roster')">Back</button><button type="button" class="btn btn-primary" id="td-map-go" onclick="_tdaBulkMapped()">Add ${list.length} Participant${list.length===1?'':'s'}</button></div>`;
+  _tdaBulkMapSync(); document.getElementById('td-map-0')?.focus();
+}
+function _tdaBulkMapSync(){ const b=document.getElementById('td-map-go'), open=[...document.querySelectorAll('.td-bulk-map select')].filter(x=>!x.value).length; b.disabled=open>0; b.title=open?'Choose a department for each one first':''; }
+function _tdaBulkMapped(){
+  const m=new Map(_tdaBulkRows.odd.map(([k],i)=>[k,document.getElementById('td-map-'+i).value]));
+  _tdaBulkRows.list.forEach(r=>{ const v=m.get((r.dept||'').trim().toLowerCase()); if(v) r.departmentId=v==='__blank__'?null:v; });
+  _tdaBulkAdd();
+}
+function _tdaBulkAdd(){
+  const {list,skipped:k}=_tdaBulkRows; _tdaBulkRows=null;
+  list.forEach(r=>_tdPartRows.push({id:Utils.uid(), sessionId:_tdDetailId, profileId:null, externalName:r.name, employeeId:r.employeeId, departmentId:r.departmentId,
+    attended:false, attendanceStatus:'pending', preTestScore:null, postTestScore:null, preTestScores:{}, postTestScores:{}, remarks:'', notes:'', _isNew:true}));
+  closeModal('tda-bulk'); renderTrainingDetail();
+  const none=list.filter(r=>!r.departmentId).length;
+  toast([`${list.length} participant${list.length===1?'':'s'} added`,none?`${none} without a department`:'',k.dup?`${k.dup} already on the roster`:'',k.blank?`${k.blank} without a name skipped`:''].filter(Boolean).join(', ')+'.',list.length?'success':'warning');
 }
 
 function _tdaHandleCSVFile(file){
@@ -21179,31 +21202,19 @@ function _tdaHandleCSVFile(file){
     // Phase38 item 4: Employee ID replaces Supervisor in the expected CSV columns.
     const empIdIdx=header.findIndex(h=>h.includes('employee'));
     if(nameIdx===-1){
-      toast('CSV must have a Name column.','error');
+      toast('The file needs a Name column. Use the template in step 1.','error');
       return;
     }
-    let added=0, skippedBlank=0, skippedDup=0;
-    const deptCache=new Map();
-    // Duplicate check (2026-08-06, QA pass, per Sandra): re-importing the same CSV (or a file with
-    // overlapping rows) shouldn't double-add the same person. Employee ID is the reliable key
-    // here (unlike Name, which can collide) -- rows with a blank Employee ID skip the dup check
-    // entirely and are always added, since there's nothing reliable to match them against.
-    const existingEmpIds=new Set(_tdPartRows.filter(r=>r.employeeId).map(r=>r.employeeId.trim().toLowerCase()));
+    // Re-importing a file must not add the same person twice. Employee ID is the reliable key; a row without one is always added.
+    const list=[], skipped={dup:0,blank:0}, seen=new Set(_tdPartRows.filter(r=>r.employeeId).map(r=>r.employeeId.trim().toLowerCase()));
     for(const cols of rows){
-      const name=(cols[nameIdx]||'').trim();
-      if(!name){ skippedBlank++; continue; }
-      const employeeId=empIdIdx>=0?(cols[empIdIdx]||'').trim():'';
-      if(employeeId && existingEmpIds.has(employeeId.toLowerCase())){ skippedDup++; continue; }
-      const deptName=deptIdx>=0?(cols[deptIdx]||'').trim():'';
-      const departmentId=deptName?await _tdaResolveDepartmentId(deptName,deptCache):null;
-      _tdPartRows.push({id:Utils.uid(), sessionId:_tdDetailId, profileId:null, externalName:name, employeeId, departmentId,
-        attended:false, attendanceStatus:'pending', preTestScore:null, postTestScore:null, preTestScores:{}, postTestScores:{},
-        remarks:'', notes:'', _isNew:true});
-      if(employeeId) existingEmpIds.add(employeeId.toLowerCase());
-      added++;
+      const name=(cols[nameIdx]||'').trim(), employeeId=empIdIdx>=0?(cols[empIdIdx]||'').trim():'';
+      if(!name){ if(cols.some(Boolean)) skipped.blank++; continue; }
+      if(employeeId&&seen.has(employeeId.toLowerCase())){ skipped.dup++; continue; }
+      if(employeeId) seen.add(employeeId.toLowerCase());
+      list.push({name,employeeId,dept:deptIdx>=0?(cols[deptIdx]||'').trim():''});
     }
-    closeModal('tda-bulk'); renderTrainingDetail();
-    toast(`${added} participant(s) added${skippedDup?`, ${skippedDup} duplicate(s) skipped (Employee ID already in roster)`:''}${skippedBlank?`, ${skippedBlank} row(s) skipped (blank name)`:''}.`, added?'success':'warning');
+    _tdaBulkCheck(list,skipped);
   };
   reader.readAsText(file);
   document.getElementById('tda-csv-input').value='';
