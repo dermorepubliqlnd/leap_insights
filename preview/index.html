@@ -10591,6 +10591,7 @@ function _lpRenderResults(){
   const at=el.querySelector('.lt-wrap')?.scrollLeft||0;
   el.innerHTML=_lpResultsHtml(_lpFiltered());
   const w=el.querySelector('.lt-wrap'); if(w) w.scrollLeft=at;
+  _lpFit();
 }
 function lpReset(){ lpF={...lpF,q:'',cat:'all',type:'all',status:'all'}; ltResetPage('lplib'); renderLearningPrograms(); }
 
@@ -13047,6 +13048,7 @@ function renderLearningPrograms(){
     if(published) subtitle.innerHTML=_lpPublishedMeta(p);
     document.getElementById('topbar-acts').innerHTML=_lpTopbarHtml(p);
     _syncWorkspaceHeader(_hashForView('learning-programs'));
+    if(!p) _lpFit();
   }
 }
 function _lpWizardTitle(title){ document.getElementById('page-title').textContent=(title||'').trim()||'Create Training'; }
@@ -15342,7 +15344,7 @@ function _tdFilteredRows(){
 const TD_LIST_SORT={
   sid:s=>s.code||'', program:s=>(s.trainingProgram||'').toLowerCase(), batch:s=>s.batchNo?String(s.batchNo):'', date:s=>s.trainingDate||'', duration:s=>_tdDurHrs(s),
   person:s=>_tdPersonName(s).replace(/^—$/,'').toLowerCase(), status:s=>_tdStatusLabel(_tdStatus(s)), doc:s=>_tdDocStatusText(s), sla:s=>_tdReportSLADays(s),
-  type:s=>s.deliveryType||'', venue:s=>_venueDisplayName(s)||'', recording:s=>s.recordingLink?1:0, eval:s=>_tdEvalStatusText(s), l3:s=>_tdl3ListSortVal(s),
+  type:s=>s.deliveryType||'', venue:s=>_venueDisplayName(s)||'', recording:s=>s.recordingLink?1:0, eval:s=>_tdEvalStatusText(s),
   created:s=>s.createdAt||'', createdBy:s=>s.createdBy?_tdCreatorName(s.createdBy).toLowerCase():''};
 function _tdRowComparator(a,b){
   const val=TD_LIST_SORT[_tdSort.col]||TD_LIST_SORT.created, x=val(a), y=val(b), blank=v=>v==null||v==='';
@@ -15481,14 +15483,16 @@ function _tdRefresh(){
   _tdFit();
 }
 // The table and the time grid take exactly the room left on screen, so there is one vertical scrollbar, not two.
-function _tdFit(){
-  const el=document.querySelector(tdView==='list'?'#td-list-wrap .lt-wrap':'#td-cal-wrap .td-grid-scroll'); if(!el||!el.offsetParent) return;
+function _fitScroll(el){
+  if(!el||!el.offsetParent) return;
   const at=el.scrollTop; el.style.maxHeight='none';
   const h=el.offsetHeight, over=document.documentElement.scrollHeight-window.innerHeight;
   if(over>0&&h-over>=240) el.style.maxHeight=(h-over)+'px';   // on a very short screen only the page scrolls
   el.scrollTop=at;
 }
-window.addEventListener('resize',()=>{ if(document.getElementById('td-browse-wrap')?.offsetParent) _tdFit(); });
+function _tdFit(){ _fitScroll(document.querySelector(tdView==='list'?'#td-list-wrap .lt-wrap':'#td-cal-wrap .td-grid-scroll')); }
+function _lpFit(){ _fitScroll(document.querySelector('#lp-results .lt-wrap')); }   // Learning Library
+window.addEventListener('resize',()=>{ _tdFit(); _lpFit(); });
 
 /* ── list ── */
 function _tdListTime(s){ const parts=(s.deliveryPartDates||[]).filter(x=>x?.date); if(parts.length>1) return `${parts.length} parts`; const t=s.trainingDate?_tdDayTime(s,s.trainingDate):null; return t?`${_tdTimeText(t.start)} to ${_tdTimeText(t.end)}`:''; }
@@ -15512,7 +15516,6 @@ function _tdListCfg(){
       {id:'type',label:'Type',w:104,sort:'type',render:s=>{ const t=s.deliveryType; return t?`<span class="td-type">${_lpIc({'Self-led':LP_IC.screen,External:TD_IC.external,'Ad-hoc':LP_IC.checks}[t]||LP_IC.user,15)}${e(t)}</span>`:none('Not set'); }},
       {id:'recording',label:'Recording',w:112,cls:'lt-c',sort:'recording',render:s=>_tdRecordingCell(s)},
       {id:'eval',label:'Evaluation',w:160,sort:'eval',render:s=>s.status==='cancelled'?none('—'):_tdEvalStatus(s)},
-      {id:'l3',label:'L3 Evaluation',w:130,sort:'l3',render:s=>s.status==='cancelled'?none('—'):_tdl3ListCell(s)},
       {id:'created',label:'Created Date',w:112,sort:'created',render:s=>_lpLibDate(s.createdAt)},
       {id:'createdBy',label:'Created By',w:140,sort:'createdBy',render:s=>txt(s.createdBy?_tdCreatorName(s.createdBy):'')},
       {id:'venue',label:'Venue',w:150,sort:'venue',off:true,render:s=>txt(_venueDisplayName(s),'Not set')},
@@ -16905,7 +16908,8 @@ function _tdRecordingCell(s){   // v5.82: one play icon instead of a link in wor
   const url=_lpSafeResourceUrl(s.recordingLink), dash=t=>`<span class="lp-muted" title="${t}">—</span>`;
   if(url) return `<a class="td-play" href="${Utils.esc(url)}" target="_blank" rel="noopener" title="Play recording" aria-label="Play recording of ${Utils.esc(s.code||'this session')}" onclick="event.stopPropagation()">${_lpIc(TD_IC.play,20)}</a>`;
   if(_tdIsOwnerType(s.deliveryType)||s.status!=='completed') return dash('No recording');
-  return _tdRecordingExempt(s)?'<span class="lp-muted" title="A recording exemption was approved">Exempt</span>':dash('Not recorded');
+  if(/^n\/?a$/i.test((s.recordingLink||'').trim())&&!_tdRecordingExempt(s)) return '<span class="lp-muted" title="N/A was entered as the recording link. No exemption is on record.">N/A</span>';
+  return _tdRecordingExempt(s)?'<span class="lp-muted" title="A recording exemption was approved">Exempted</span>':dash('Not recorded');
 }
 
 function _tdDateCell(s){
@@ -20232,34 +20236,6 @@ function _tdl3DaysUntil(s){
   if(!s.l3Required||!s.l3DueDate) return null;
   const due=new Date(s.l3DueDate+'T00:00:00'), today=new Date(_todayStr()+'T00:00:00');
   return Math.round((due-today)/86400000);
-}
-// Training Calendar List view column (2026-09-14, per Sandra: "show if there is L3 data pending
-// or N/A or days countdown"). Text/sort value kept separate from the badge markup, same split as
-// _tdReportSLA/_tdReportSLADays and _tdEvalStatus/_tdEvalStatusText above.
-function _tdl3ListCellText(s){
-  if(!s.l3Required) return 'N/A';
-  if(s.l3CompletedAt) return 'Completed';
-  const d=_tdl3DaysUntil(s);
-  if(d==null) return 'Pending';
-  return d<0?`Overdue ${Math.abs(d)}d`:`Due in ${d}d`;
-}
-function _tdl3ListCell(s){
-  if(!s.l3Required) return '<span style="color:var(--text3)">N/A</span>';
-  if(s.l3CompletedAt) return '<span class="badge" style="background:#f0fdf4;color:#16a34a">Completed</span>';
-  const d=_tdl3DaysUntil(s);
-  if(d==null) return '<span class="txt-muted">—</span>';
-  if(d<0) return `<span class="badge" style="background:#fef2f2;color:#dc2626">Overdue ${Math.abs(d)}d</span>`;
-  if(d<=14) return `<span class="badge" style="background:#fffbeb;color:#d97706">Due in ${d}d</span>`;
-  return `<span class="badge" style="background:#f0f9ff;color:#0284c7">Due in ${d}d</span>`;
-}
-// Sort order (2026-09-14): overdue sorts first (most negative days first = most urgent), then
-// pending soonest-due-first, then Completed, then N/A last -- so a compliance-minded sort-by-L3
-// surfaces exactly what needs attention at the top.
-function _tdl3ListSortVal(s){
-  if(!s.l3Required) return 999999;
-  if(s.l3CompletedAt) return 99999;
-  const d=_tdl3DaysUntil(s);
-  return d==null?99998:d;
 }
 const _TDL3_METHOD_LABELS={manager:'Manager Observation',trainer:'Trainer Follow-up',self:'Self-Assessment'};
 function _tdl3MethodsDisplay(s){
