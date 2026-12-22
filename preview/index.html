@@ -1393,9 +1393,16 @@
     /* ── L&D PERFORMANCE — EXECUTIVE OVERVIEW (2026-09-25) ── */
     /* ── LEARNING PROGRAMS (2026-09-25) ── */
     .modal-err.show,#kt-error:not(.hidden),#kstg-error:not(.hidden){display:block}
-    .lp-library-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+    .lp-library-summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:16px}
+    .lp-library-summary .td-kpi-summary-card{width:100%;min-height:72px;padding:12px 14px;text-align:left;font-family:var(--font);cursor:pointer}
+    .lp-library-summary .td-kpi-summary-card:hover{border-color:#bfdbfe}
+    .lp-library-summary .td-kpi-summary-card:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+    .lp-library-summary .td-kpi-summary-card.is-on{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri) inset}
+    .lp-library-summary .td-kpi-summary-icon{width:36px;height:36px}
+    .lp-summary-ilt .td-kpi-summary-icon{color:var(--pri)}
+    .lp-summary-review .td-kpi-summary-icon{color:#7c3aed}
     .lp-library-summary .td-kpi-summary-icon{color:var(--text2)}
-    .lp-library-summary .td-kpi-summary-icon svg{width:30px!important;height:30px!important}
+    .lp-library-summary .td-kpi-summary-icon svg{width:26px!important;height:26px!important}
     .lp-summary-total .td-kpi-summary-icon{color:var(--pri)}
     .lp-summary-published .td-kpi-summary-icon{color:var(--green)}
     .lp-summary-draft .td-kpi-summary-icon{color:var(--amber)}
@@ -1405,7 +1412,30 @@
     .lp-library-tabs .eval-tab.active{color:var(--pri)}
     .lp-library-tab-count{border-radius:4px;padding:1px 6px;background:var(--pri-lt);color:var(--pri);font-size:11px;font-weight:700}
     .lp-library-tabs .eval-tab:focus-visible{outline:2px solid var(--pri);outline-offset:-3px}
-    @media(max-width:960px){.lp-library-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:1100px){.lp-library-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:640px){.lp-library-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    /* v5.60 Learning Library table: opt-in classes on the shared table */
+    .lt-wrap.lt-stick{overflow:auto;max-height:max(420px,calc(100vh - 210px))}
+    .lt-stick table.lt th{position:sticky;top:0;z-index:3;height:54px;white-space:normal;line-height:1.25;padding:0 10px;font-size:11px;letter-spacing:.03em}
+    .lt-stick table.lt th.lt-sticky,.lt-stick table.lt th.lt-actc{z-index:5}
+    .lt-stick table.lt th.lt-sticky{left:0}.lt-stick table.lt th.lt-actc{right:0}
+    .lt-stick .lt-th{overflow:visible}
+    .lt-stick table.lt td{padding:0 10px;height:52px}
+    .lt-stick table.lt tr:focus-within td{background:#f8fafc}
+    .lt-stick th.lt-c,.lt-stick td.lt-c{text-align:center}
+    .lp-toolbar select{max-width:170px}
+    @media(max-width:1500px){.lp-toolbar .lp-search{flex-basis:200px;min-width:150px}.lp-toolbar .ov-filter-l{display:none}.lp-toolbar select{min-width:0;max-width:140px}}
+    .lp-lib-title{display:flex;align-items:center;gap:10px;min-width:0}
+    .lp-lib-title .lp-tile{width:30px;height:30px;border-radius:8px}
+    .lp-lib-link{background:none;border:0;padding:0;font:inherit;font-weight:600;font-size:13px;line-height:1.3;color:var(--text);text-align:left;cursor:pointer;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .lp-lib-link:hover{color:var(--pri);text-decoration:underline}
+    .lp-lib-link:focus-visible,.lp-lib-count:focus-visible,.lp-lib-next:focus-visible{outline:2px solid var(--pri);outline-offset:2px;border-radius:4px}
+    .lp-lib-count{background:none;border:0;padding:4px 8px;font:inherit;font-weight:600;color:var(--pri);cursor:pointer;font-variant-numeric:tabular-nums}
+    .lp-lib-count:hover{text-decoration:underline}
+    .lp-lib-next{display:block;margin-top:3px;background:none;border:0;padding:0;font:inherit;font-size:11px;line-height:1.2;color:#92400e;cursor:pointer;white-space:nowrap}
+    .lp-lib-next.is-review{color:#7e22ce}.lp-lib-next.is-start{color:#0369a1}
+    .lp-lib-next:hover{text-decoration:underline}
+    .lp-lib-cust{color:var(--pri);border-color:var(--pri);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
     @media(max-width:480px){.lp-library-summary .td-kpi-summary-card{padding:12px;gap:8px;min-height:72px}.lp-library-summary .td-kpi-summary-icon{width:32px;height:32px}}
     .lp-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;margin-bottom:12px}
     .lp-toolbar select{padding:8px 10px;border:1.5px solid var(--border);background:var(--white);font-size:12.5px;font-family:var(--font);color:var(--text2);min-width:120px}
@@ -6429,7 +6459,7 @@ const LearningProgramDB={
   all(){ return (Cache.data[Store.LEARNING_PROGRAMS]||[]).slice(); },
   byId(id){ return id==='__draft__'?_lpDraft:(this.all().find(p=>p.id===id)||null); }
 };
-let lpF={tab:'current',q:'',cat:'all',type:'all',status:'all',sort:'updated',view:'list'};
+let lpF={tab:'current',q:'',cat:'all',type:'all',status:'all',sort:'updated',dir:'desc',view:'list'};
 let _lpDetailId=null, _lpTab='overview', _lpEditMode=false;
 let _lpDraft=null, _lpWorking=null, _lpDraftError='';
 let _lpMapQuery='', _lpMapSelected=new Set();
@@ -10140,70 +10170,111 @@ function _l1TargetsTableHtml(fid,canEdit){
 }
 
 /* ── list page ── */
-function _lpCatalogRows(){
-  // One catalog row per Program ID. Older versions remain accessible in Audit Log.
-  const latest=new Map();
-  const versionNumber=p=>Number(String(p.version||'v1').match(/^v(\d+)$/i)?.[1]||0);
-  LearningProgramDB.all().forEach(p=>{
-    const key=p.programFamilyId||p.id;
-    const prior=latest.get(key);
-    const version=versionNumber(p);
-    if(!prior||version>versionNumber(prior)||(version===versionNumber(prior)&&(p.createdAt||'')>(prior.createdAt||''))) latest.set(key,p);
+/* v5.60 (2026-12-22, per Sandra): one row per program, showing the version in use. It used to show the
+   highest version number, so starting a v2 draft made a live v1 look like a draft. A draft, a version
+   in review or one that has not started yet now travels with the row as `next`. */
+function _lpCatalog(){
+  const fams=new Map(), num=p=>Number(String(p.version||'v1').match(/^v(\d+)$/i)?.[1]||0);
+  LearningProgramDB.all().forEach(p=>{ const k=_lpFamilyId(p); if(!fams.has(k)) fams.set(k,[]); fams.get(k).push(p); });
+  const sessions=new Map();
+  (Cache.data[Store.TRSESSIONS]||[]).forEach(s=>{ if(s.programId){ if(!sessions.has(s.programId)) sessions.set(s.programId,[]); sessions.get(s.programId).push(s); } });
+  const out=[];
+  fams.forEach((vs,fid)=>{
+    vs.sort((a,b)=>num(b)-num(a)||(b.createdAt||'').localeCompare(a.createdAt||''));
+    const draft=vs.find(p=>p.status==='draft')||null, live=vs.filter(p=>p.status==='active');
+    const now=live.find(p=>!_lpVersionUpcoming(p)&&!_lpVersionEnded(p)), soon=live.find(_lpVersionUpcoming)||null;
+    const p=now||soon||live[0]||draft||vs[0];
+    if(p.status==='inactive'&&p.retirementReason!=='discontinued') return;
+    const next=draft&&draft!==p?draft:soon&&soon!==p?soon:null;
+    const all=vs.flatMap(v=>sessions.get(v.id)||[]), done=all.filter(s=>s.status==='completed').length, off=all.filter(s=>s.status==='cancelled').length, pencil=all.filter(s=>s.status==='tentative').length;
+    out.push({p,fid,draft,next,created:vs.map(v=>v.createdAt||'').filter(Boolean).sort()[0]||'',
+      updated:[p,next].map(v=>v?.updatedAt||v?.createdAt||'').sort().pop()||'',
+      impl:{count:all.length-off,done,off,pencil,open:all.length-off-done-pencil}});
   });
-  return [...latest.values()].filter(p=>p.status!=='inactive'||p.retirementReason==='discontinued');
+  return out;
 }
-function _lpFiltered(catalog=_lpCatalogRows()){
-  const q=lpF.q.trim().toLowerCase();
-  const today=_lpToday();
-  const rows=catalog.filter(p=>{
+function _lpLibOwner(p){ const c=(p.contributors||[]).find(x=>x.trainingOwner&&_lpContribCurrent(x)); return c?_lpName(c.profileId):''; }
+// Both durations come from _lpDesignTime, the calculation Training Design shows. Nothing is worked out here.
+function _lpLibTime(p){
+  const t=_lpDesignTime(p), slt=_lpProgramTypeValue(p.deliveryType)==='SLT';
+  return {session:slt?null:t.during||null,learning:t.net||null};
+}
+function _lpLibMins(m){ return m?`${Math.floor(m/60)}h ${String(m%60).padStart(2,'0')}m`:'<span class="lp-muted">—</span>'; }
+function _lpLibIs(r,status){
+  if(status==='active') return r.p.status==='active';
+  if(status==='draft') return !!r.draft&&!_lpInReview(r.draft)&&r.p.status!=='inactive';
+  if(status==='review') return !!r.draft&&_lpInReview(r.draft)&&r.p.status!=='inactive';
+  return true;
+}
+const LP_LIB_SORT={
+  code:r=>r.p.code||'', title:r=>(r.p.title||'').toLowerCase(), type:r=>_lpProgramTypeLabel(r.p.deliveryType),
+  cat:r=>(Sel.nameOf(Store.CATEGORIES,r.p.categoryId)||'').toLowerCase(), session:r=>_lpLibTime(r.p).session, learning:r=>_lpLibTime(r.p).learning,
+  owner:r=>_lpLibOwner(r.p).toLowerCase(), version:r=>_lpVerLabel(r.p), status:r=>_lpVersionEnded(r.p)?'Ended':r.p.status,
+  impl:r=>r.impl.count, created:r=>r.created, updated:r=>r.updated };
+function _lpFiltered(catalog=_lpCatalog()){
+  const q=lpF.q.trim().toLowerCase(), today=_lpToday();
+  let rows=catalog;
+  // For Review lists the version being reviewed, not the one in use.
+  if(lpF.tab==='review') rows=rows.filter(r=>_lpLibIs(r,'review')).map(r=>({...r,p:r.draft,next:null}));
+  rows=rows.filter(r=>{
+    const p=r.p, both=r.next?[p,r.next]:[p];
     if((lpF.tab==='archived')!==(p.status==='inactive')) return false;
-    if(lpF.tab==='review'&&!_lpInReview(p)) return false;
-    if(lpF.tab==='mine'&&!(p.contributors||[]).some(c=>c.profileId===Auth.user?.id&&_lpContribActiveOn(c,today))) return false;
-    if(lpF.status!=='all'&&(p.status||'active')!==lpF.status) return false;
+    if(lpF.tab==='mine'&&!both.some(v=>(v.contributors||[]).some(c=>c.profileId===Auth.user?.id&&_lpContribActiveOn(c,today)))) return false;
+    if(lpF.status!=='all'&&!_lpLibIs(r,lpF.status)) return false;
     if(lpF.cat!=='all'&&p.categoryId!==lpF.cat) return false;
     if(lpF.type!=='all'&&_lpProgramTypeValue(p.deliveryType)!==lpF.type) return false;
-    if(q){
-      const hay=[p.code,p.title,Sel.nameOf(Store.CATEGORIES,p.categoryId),...(p.contributors||[]).map(c=>_lpName(c.profileId))].join(' ').toLowerCase();
-      if(!hay.includes(q)) return false;
-    }
+    if(q&&!both.flatMap(v=>[v.code,v.title,Sel.nameOf(Store.CATEGORIES,v.categoryId),...(v.contributors||[]).map(c=>_lpName(c.profileId))]).join(' ').toLowerCase().includes(q)) return false;
     return true;
   });
-  if(lpF.sort==='title') rows.sort((a,b)=>(a.title||'').localeCompare(b.title||''));
-  else rows.sort((a,b)=>(b.updatedAt||b.createdAt||'').localeCompare(a.updatedAt||a.createdAt||''));
-  return rows;
+  const val=LP_LIB_SORT[lpF.sort]||LP_LIB_SORT.updated, dir=lpF.dir==='asc'?1:-1, blank=v=>v==null||v==='';
+  const key=new Map(rows.map(r=>[r,val(r)]));
+  return rows.sort((a,b)=>{ const x=key.get(a), y=key.get(b);
+    if(blank(x)||blank(y)) return blank(x)-blank(y)||(a.p.code||'').localeCompare(b.p.code||'');   // blanks last, either way
+    const c=typeof x==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true});
+    return c*dir||(a.p.code||'').localeCompare(b.p.code||''); });
 }
 function _lpSetLibraryTab(tab){
   lpF.tab=tab;
   lpF.status='all';
+  ltResetPage('lplib');
   renderLearningPrograms();
   document.getElementById('lp-library-tab-'+tab)?.focus({preventScroll:true});
 }
+// The cards are quick filters over All Programs. They overlap by design: a program can be Instructor-Led and Published.
 function _lpLibrarySummary(catalog){
-  const totals={published:0,draft:0,archived:0};
-  catalog.forEach(p=>{
-    if(p.status==='inactive') totals.archived++;
-    else if(p.status==='draft') totals.draft++;
-    else totals.published++;
-  });
+  const rows=catalog.filter(r=>r.p.status!=='inactive'), n=f=>rows.filter(f).length, type=t=>r=>_lpProgramTypeValue(r.p.deliveryType)===t;
+  const clean=lpF.type==='all'&&lpF.status==='all'&&lpF.cat==='all'&&!lpF.q.trim();
   const cards=[
-    ['total','Total Learning Programs',catalog.length,_lpIc(LP_IC.layers)],
-    ['published','Published',totals.published,_lpIc(LP_IC.status)],
-    ['draft','Drafts',totals.draft,_lpIc(LP_IC.edit)],
-    ['archived','Archived',totals.archived,window._ico('archive')]
+    ['total','Total Programs',rows.length,_lpIc(LP_IC.layers),clean],
+    ['ilt','Instructor-Led',n(type('ILT')),_lpIc('<path d="M12 4 2 9l10 5 10-5-10-5Z"/><path d="M6 11.2V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.8M22 9v6"/>'),lpF.type==='ILT'],
+    ['slt','Self-Led',n(type('SLT')),_lpIc('<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>'),lpF.type==='SLT'],
+    ['published','Published',n(r=>_lpLibIs(r,'active')),_lpIc(LP_IC.status),lpF.status==='active'],
+    ['draft','Drafts',n(r=>_lpLibIs(r,'draft')),_lpIc(LP_IC.edit),lpF.status==='draft'],
+    ...(_lpRevOn()?[['review','For Review',n(r=>_lpLibIs(r,'review')),window._ico('clipboard'),lpF.status==='review']]:[])
   ];
-  return `<section class="lp-library-summary" aria-label="Learning Library totals">${cards.map(([id,label,total,icon])=>`
-    <div class="td-kpi-summary-card lp-summary-${id}"><span class="td-kpi-summary-icon" aria-hidden="true">${icon}</span>
-      <div><div class="td-kpi-summary-value">${total.toLocaleString()}</div><div class="td-kpi-summary-label">${label}</div></div>
-    </div>`).join('')}</section>`;
+  return `<section class="lp-library-summary" aria-label="Learning Library totals and quick filters">${cards.map(([id,label,total,icon,on])=>{
+    const sel=lpF.tab==='current'&&on;
+    return `
+    <button type="button" id="lp-card-${id}" class="td-kpi-summary-card lp-summary-${id}${sel?' is-on':''}" aria-pressed="${sel}" title="${id==='total'?'Show all programs':sel?'Clear this filter':'Show only: '+label}" onclick="lpLibCard('${id}')"><span class="td-kpi-summary-icon" aria-hidden="true">${icon}</span>
+      <span><span class="td-kpi-summary-value" style="display:block">${total.toLocaleString()}</span><span class="td-kpi-summary-label" style="display:block">${label}</span></span>
+    </button>`; }).join('')}</section>`;
+}
+function lpLibCard(id){
+  const fresh=lpF.tab!=='current', flip=(k,v)=>{ lpF[k]=!fresh&&lpF[k]===v?'all':v; };
+  if(id==='total'||fresh) Object.assign(lpF,{tab:'current',q:'',cat:'all',type:'all',status:'all'});
+  if(id==='ilt') flip('type','ILT'); if(id==='slt') flip('type','SLT');
+  if(id==='published') flip('status','active'); if(id==='draft') flip('status','draft'); if(id==='review') flip('status','review');
+  ltResetPage('lplib'); renderLearningPrograms();
+  document.getElementById('lp-card-'+id)?.focus({preventScroll:true});
 }
 function _lpLibraryTabs(catalog){
   const tabs=[
-    ['current','Current Programs',_lpIc(LP_IC.grid)],
+    ['current','All Programs',_lpIc(LP_IC.grid)],
     ['mine','My Contributions',_lpIc(LP_IC.user)],
     ...(_lpRevOn()?[['review','For Review',window._ico('clipboard')]]:[]),
     ['archived','Archived',window._ico('archive')]
   ];
-  const pending=_lpCanApprove()?catalog.filter(_lpInReview).length:0;
+  const pending=_lpCanApprove()?catalog.filter(r=>_lpLibIs(r,'review')).length:0;
   return `<div class="dmain-tabs lp-library-tabs" role="group" aria-label="Learning Library views">${tabs.map(([id,label,icon])=>`
     <button type="button" id="lp-library-tab-${id}" class="eval-tab${lpF.tab===id?' active':''}" aria-pressed="${lpF.tab===id}" aria-controls="lp-results" onclick="_lpSetLibraryTab('${id}')">
       <span aria-hidden="true">${icon}</span>${label}${id==='review'&&pending?`<span class="lp-library-tab-count" aria-label="${pending} awaiting review">${pending}</span>`:''}
@@ -10215,25 +10286,21 @@ function _lpContribCell(p){
   const shown=cs.slice(0,2).map(c=>`<div class="lp-person">${_lpAva(c.profileId,c.role)}<div style="min-width:0"><div class="lp-person-n">${Utils.esc(_lpName(c.profileId))}</div><div class="lp-person-r">${Utils.esc(c.role||'')}</div></div></div>`).join('');
   return shown+(cs.length>2?`<div class="lp-person-more">+${cs.length-2} more</div>`:'');
 }
-function _lpRowMenu(p,detail=false){
-  const can=lpCanEdit();
-  if(_lpHistorical(p)) return `<button type="button" class="btn btn-ghost btn-xs" onclick="event.stopPropagation();lpOpen('${p.id}')">Open · Read Only</button>`;
-  return `<div class="td-viewmenu-wrap lp-menu-wrap" onclick="event.stopPropagation()">
-    <button type="button" class="${detail?'btn btn-secondary btn-sm':'lp-icon-btn'}" title="Program actions" aria-label="Program actions" aria-haspopup="true" onclick="lpToggleMenu(this)">${detail?'Actions ▾':_lpIc(LP_IC.dots)}</button>
-    <div class="td-viewmenu lp-menu">
-      ${detail?'':`<div class="td-viewmenu-item" onclick="lpOpen('${p.id}')">Open</div>`}
-      ${detail&&can?(()=>{ /* v5.04c (2026-10-15, per Sandra): edit lives in the Actions menu (one entry per tab). */
-        const lk=_lpVersionLocked(p), it=(tab,scope,label,title='')=>`<div class="td-viewmenu-item" ${title?`title="${Utils.esc(title)}"`:''} onclick="lpStartEdit('${p.id}',false,'${scope}','${tab}')">${label}</div>`;
-        // v5.19r (2026-11-16, per Sandra; Assessment 04 H10): editing moved to the visible Edit button in the header;
-        // Actions keeps the lifecycle items (minor revision, new version / discontinue, delete).
-        return ''; // v5.19t: Log Minor Revision folded into Edit (LEAP decides minor vs new version on save)
-      })():''}
-      ${can&&!detail&&!_lpVersionLocked(p)?`<div class="td-viewmenu-item" onclick="lpOpenForm('${p.id}')" title="${_lpHasUsedSessions(p)?'Setup Mode: versioning is paused, so changes save in place on this version.':'Active programs can be corrected until their first Scheduled or Completed implementation.'}">${p.status==='active'?(_lpHasUsedSessions(p)?'Edit Program (Setup Mode)':'Edit Program Setup'):'Edit Draft'}</div>`:''}
-      ${can&&!detail&&p.status==='active'&&_lpVersionLocked(p)?`${detail?'':`<div class="td-viewmenu-item" onclick="lpStartEdit('${p.id}',false,'details')" title="Resource link, description, category and default checklist. No version change.">Edit Details</div>`}<div class="td-viewmenu-item" onclick="lpStartEdit('${p.id}',false,'revision','curriculum')" title="Title and agenda wording, timing or order. Same topics, same total duration. Saved as ${Utils.esc((p.version||'v1')+'.'+(Number(p.revision||0)+1))}.">Log Minor Revision</div>`:''}
-      ${can?`<div class="td-viewmenu-item" onclick="lpToggleStatus('${p.id}')">${p.status==='draft'?'Publish Version':p.status==='inactive'?'Reactivate':'Deactivate / New Version'}</div>`:''}
-      ${Auth.isAdmin?`<div class="td-viewmenu-item" style="color:var(--red)" onclick="lpDelete('${p.id}')">Delete</div>`:''}
-    </div>
-  </div>`;
+// Same actions, wording and permissions as before; listed once for the table and the cards.
+function _lpRowActions(p,next){
+  const can=lpCanEdit(), id=p.id, out=[];
+  if(_lpHistorical(p)) return [{label:'Open · Read Only',run:()=>lpOpen(id)}];
+  out.push({label:'Open',run:()=>lpOpen(id)});
+  if(next) out.push({label:`Open ${_lpVerLabel(next)} ${next.status==='draft'?(_lpInReview(next)?'(In Review)':'Draft'):'(Upcoming)'}`,run:()=>lpOpen(next.id)});
+  if(can&&!_lpVersionLocked(p)) out.push({label:p.status==='active'?(_lpHasUsedSessions(p)?'Edit Program (Setup Mode)':'Edit Program Setup'):'Edit Draft',run:()=>lpOpenForm(id)});
+  if(can&&p.status==='active'&&_lpVersionLocked(p)) out.push({label:'Edit Details',run:()=>lpStartEdit(id,false,'details')},{label:'Log Minor Revision',run:()=>lpStartEdit(id,false,'revision','curriculum')});
+  if(can) out.push({label:p.status==='draft'?'Publish Version':p.status==='inactive'?'Reactivate':'Deactivate / New Version',run:()=>lpToggleStatus(id)});
+  if(Auth.isAdmin) out.push({label:'Delete',danger:true,run:()=>lpDelete(id)});
+  return out;
+}
+function _lpRowMenu(p,next){
+  _ltRowMenus['lplib|'+p.id]=_lpRowActions(p,next);
+  return `<button type="button" class="lp-icon-btn" title="Program actions" aria-label="Actions for ${Utils.esc(p.title)}" aria-haspopup="menu" onclick="event.stopPropagation();ltMenu(event,'lplib|${p.id}')">${_lpIc(LP_IC.dots)}</button>`;
 }
 function lpToggleMenu(btn){
   const w=btn.closest('.td-viewmenu-wrap'); const was=w.classList.contains('open');
@@ -10248,22 +10315,82 @@ function _lpAttended(r,s){
 function _lpAttendeeCount(s){
   return SessionParticipantsDB.all().filter(r=>r.sessionId===s.id&&_lpAttended(r,s)).length;
 }
-function _lpImplCell(p){ const n=_lpMappedSessions(p.id).length; return `<span title="Sessions linked to this version">${n}</span>`; }
+function _lpImplTip(m){
+  const parts=[m.done&&`${m.done} completed`,m.open&&`${m.open} scheduled`,m.pencil&&`${m.pencil} tentative`].filter(Boolean).join(', ');
+  return `All versions of this program${parts?': '+parts:''}.${m.off?` ${m.off} cancelled not counted.`:''}`;
+}
+function _lpImplCell(r){
+  const tip=Utils.esc(_lpImplTip(r.impl));
+  if(r.p.status==='draft'||!(r.impl.count||r.impl.off)) return `<span title="${tip}">${r.impl.count}</span>`;
+  return `<button type="button" class="lp-lib-count" title="${tip} Open Implementations." aria-label="${r.impl.count} implementations of ${Utils.esc(r.p.title)}" onclick="event.stopPropagation();lpOpen('${r.p.id}');lpSetTab('impl')">${r.impl.count}</button>`;
+}
+function _lpNextTag(r){
+  const n=r.next; if(!n) return '';
+  const [cls,text]=n.status!=='draft'?['is-start',`${n.version} starts ${Utils.formatDate(n.effectiveFrom)}`]:_lpInReview(n)?['is-review',`${n.version} In Review`]:['',`${n.version} ${n.reviewStatus==='returned'?'Returned':'Draft'}`];
+  return `<button type="button" class="lp-lib-next ${cls}" title="Open ${Utils.esc(_lpVerLabel(n))}" onclick="event.stopPropagation();lpOpen('${n.id}')">${Utils.esc(text)}</button>`;
+}
+function _lpLibDate(ts){ return ts?Utils.esc(Utils.formatDate(_mnlDateOf(ts))):'<span class="lp-muted">—</span>'; }
+function _lpLibCfg(){
+  const e=Utils.esc, none='<span class="lp-muted">Not set</span>';
+  return {key:'lplib',wrapCls:'lt-stick',colsTitle:'Customize View',colsHint:'Tick to show, drag to reorder. Drag a heading edge in the table to change its width. Saved for you in this browser.',
+    sort:{col:lpF.sort,dir:lpF.dir},onSort:'lpLibSort',rowClick:r=>`lpOpen('${r.p.id}')`,rerender:_lpRenderResults,
+    onReset:()=>{ lpF.sort='updated'; lpF.dir='desc'; const x=document.getElementById('lp-sort'); if(x) x.outerHTML=_lpSortSelect(); },
+    cols:[
+      {id:'code',label:'Program ID',w:118,sort:'code',fixed:'first',render:r=>`<span class="lt-code">${e(r.p.code||'—')}</span>`},
+      {id:'title',label:'Program Title',w:228,sort:'title',keep:true,render:r=>`<div class="lp-lib-title">${_lpTile(r.p)}<button type="button" class="lp-lib-link" title="${e(r.p.title)}" onclick="event.stopPropagation();lpOpen('${r.p.id}')">${e(r.p.title)}</button></div>`},
+      {id:'type',label:'Delivery Type',w:92,sort:'type',render:r=>`<span class="badge" style="background:#eff6ff;color:#1d4ed8" title="${_lpProgramTypeLabel(r.p.deliveryType)}">${_lpProgramTypeValue(r.p.deliveryType)==='SLT'?'Self-led':'ILT'}</span>`},
+      {id:'cat',label:'Category',w:194,sort:'cat',render:r=>{ const n=e(Sel.nameOf(Store.CATEGORIES,r.p.categoryId)||'—'); return `<span title="${n}">${n}</span>`; }},
+      {id:'session',label:'Session Duration',w:92,sort:'session',render:r=>`<span title="Scheduled session time, breaks included">${_lpLibMins(_lpLibTime(r.p).session)}</span>`},
+      {id:'learning',label:'Total Learning Hours',w:104,sort:'learning',render:r=>`<span title="Pre-, in- and post-training learning time, breaks excluded">${_lpLibMins(_lpLibTime(r.p).learning)}</span>`},
+      {id:'owner',label:'Training Owner',w:154,sort:'owner',render:r=>{ const n=e(_lpLibOwner(r.p)); return n?`<span title="${n}">${n}</span>`:none; }},
+      {id:'contrib',label:'Contributors',w:180,off:true,render:r=>{ const n=e((r.p.contributors||[]).filter(c=>_lpContribCurrent(c)).map(c=>_lpName(c.profileId)).join(', ')); return n?`<span title="${n}">${n}</span>`:'<span class="lp-muted">None yet</span>'; }},
+      {id:'version',label:'Version',w:80,sort:'version',render:r=>e(_lpVerLabel(r.p))},
+      {id:'status',label:'Status',w:128,sort:'status',render:r=>_lpStatusBadge(r.p)+_lpNextTag(r)},
+      {id:'impl',label:'Implemen&shy;tations',w:104,sort:'impl',cls:'lt-c',render:_lpImplCell},
+      {id:'created',label:'Date Created',w:112,sort:'created',render:r=>_lpLibDate(r.created)},
+      {id:'updated',label:'Last Updated',w:112,sort:'updated',render:r=>_lpLibDate(r.updated)},
+      {id:'acts',label:'Actions',w:72,cls:'lt-c',fixed:'last',render:r=>_lpRowMenu(r.p,r.next)}
+    ]};
+}
+function _lpSaveLibView(){ const p=_ltPrefs('lplib'); p.view=lpF.view; p.sort=[lpF.sort,lpF.dir]; _ltSave('lplib',p); }
+let _lpLibFor='';
+function _lpLoadLibView(){   // once per signed-in person
+  const me=Auth.user?.id||''; if(_lpLibFor===me) return; _lpLibFor=me;
+  const p=_ltPrefs('lplib'); lpF.view=p.view==='grid'?'grid':'list';
+  const [col,dir]=Array.isArray(p.sort)?p.sort:[]; [lpF.sort,lpF.dir]=LP_LIB_SORT[col]?[col,dir==='asc'?'asc':'desc']:['updated','desc'];
+}
+function lpLibSort(col){
+  if(lpF.sort===col) lpF.dir=lpF.dir==='asc'?'desc':'asc';
+  else { lpF.sort=col; lpF.dir=['session','learning','impl','created','updated'].includes(col)?'desc':'asc'; }
+  _lpSaveLibView(); ltResetPage('lplib');
+  const x=document.getElementById('lp-sort'); if(x) x.outerHTML=_lpSortSelect();
+  _lpRenderResults();
+}
+function lpLibSortPick(v){ [lpF.sort,lpF.dir]=v.split(':'); _lpSaveLibView(); ltResetPage('lplib'); _lpRenderResults(); }
+function lpLibView(v){ lpF.view=v; _lpSaveLibView(); renderLearningPrograms(); }
+function _lpSortSelect(){
+  const cur=`${lpF.sort}:${lpF.dir}`, base=[['updated:desc','Recently Updated'],['created:desc','Recently Created'],['title:asc','Title A–Z']];
+  if(!base.some(b=>b[0]===cur)){ const c=_lpLibCfg().cols.find(x=>x.sort===lpF.sort); base.push([cur,`${(c?.label||'Column').replace('&shy;','')} ${lpF.dir==='asc'?'↑':'↓'}`]); }
+  return `<select id="lp-sort" aria-label="Sort by" onchange="lpLibSortPick(this.value)">${base.map(([v,l])=>`<option value="${v}"${v===cur?' selected':''}>${l}</option>`).join('')}</select>`;
+}
 function _lpListHtml(){
-  const catalog=_lpCatalogRows();
+  _lpLoadLibView();
+  const catalog=_lpCatalog();
   const rows=_lpFiltered(catalog);
   const cats=Sel.active(Store.CATEGORIES);
   const opt=(v,l,cur)=>`<option value="${v}"${v===cur?' selected':''}>${Utils.esc(l)}</option>`;
   const showStatus=!['archived','review'].includes(lpF.tab);
+  const change="ltResetPage('lplib');renderLearningPrograms()";
   const toolbar=`<div class="card lp-toolbar">
-      <div class="lp-search">${_lpIc(LP_IC.search)}<input type="search" id="lp-q" aria-label="Search Learning Programs" placeholder="Search ID, title, category, or contributor" value="${Utils.esc(lpF.q)}" oninput="lpF.q=this.value;_lpRenderResults()"></div>
-      <select aria-label="Delivery Type" onchange="lpF.type=this.value;_lpRenderResults()">${opt('all','All Types',lpF.type)}${_lpTypes(true).map(t=>opt(t,_lpProgramTypeLabel(t),lpF.type)).join('')}</select>
-      <select aria-label="Category" onchange="lpF.cat=this.value;_lpRenderResults()">${opt('all','All Categories',lpF.cat)}${cats.map(c=>opt(c.id,c.name,lpF.cat)).join('')}</select>
-      ${showStatus?`<select aria-label="Program status" onchange="lpF.status=this.value;_lpRenderResults()">${opt('all','All Statuses',lpF.status)}${opt('active','Published',lpF.status)}${opt('draft','Drafts',lpF.status)}</select>`:''}
+      <div class="lp-search">${_lpIc(LP_IC.search)}<input type="search" id="lp-q" aria-label="Search Learning Programs" placeholder="Search programs…" title="Search ID, title, category, or contributor" value="${Utils.esc(lpF.q)}" oninput="lpF.q=this.value;ltResetPage('lplib');_lpRenderResults()"></div>
+      <select aria-label="Delivery Type" onchange="lpF.type=this.value;${change}">${opt('all','All Types',lpF.type)}${_lpTypes(true).map(t=>opt(t,_lpProgramTypeLabel(t),lpF.type)).join('')}</select>
+      <select aria-label="Category" onchange="lpF.cat=this.value;${change}">${opt('all','All Categories',lpF.cat)}${cats.map(c=>opt(c.id,c.name,lpF.cat)).join('')}</select>
+      ${showStatus?`<select aria-label="Program status" onchange="lpF.status=this.value;${change}">${opt('all','All Statuses',lpF.status)}${opt('active','Published',lpF.status)}${opt('draft','Drafts',lpF.status)}${_lpRevOn()?opt('review','For Review',lpF.status):''}</select>`:''}
       <button class="btn btn-secondary btn-sm" onclick="lpReset()">Reset</button>
       <div class="lp-toolbar-right">
-        <label class="ov-filter"><span class="ov-filter-l">Sort by</span><select onchange="lpF.sort=this.value;_lpRenderResults()"><option value="updated"${lpF.sort==='updated'?' selected':''}>Recently Updated</option><option value="title"${lpF.sort==='title'?' selected':''}>Title A–Z</option></select></label>
-        <div class="ov-seg"><button type="button" class="${lpF.view==='list'?'on':''}" title="List view" onclick="lpF.view='list';renderLearningPrograms()">${_lpIc(LP_IC.list)}</button><button type="button" class="${lpF.view==='grid'?'on':''}" title="Grid view" onclick="lpF.view='grid';renderLearningPrograms()">${_lpIc(LP_IC.grid)}</button></div>
+        <label class="ov-filter"><span class="ov-filter-l">Sort by</span>${_lpSortSelect()}</label>
+        ${lpF.view==='list'?`<button type="button" class="btn btn-secondary btn-sm lt-cols-btn lp-lib-cust" aria-haspopup="dialog" onclick="_ltCfg.lplib=_lpLibCfg();ltColsPanel(event,'lplib')">${LT_ICO.cols} Customize View</button>`:''}
+        <div class="ov-seg"><button type="button" class="${lpF.view==='list'?'on':''}" title="List view" aria-pressed="${lpF.view==='list'}" onclick="lpLibView('list')">${_lpIc(LP_IC.list)}</button><button type="button" class="${lpF.view==='grid'?'on':''}" title="Grid view" aria-pressed="${lpF.view==='grid'}" onclick="lpLibView('grid')">${_lpIc(LP_IC.grid)}</button></div>
       </div>
     </div>`;
   return _lpLibrarySummary(catalog)+_lpLibraryTabs(catalog)+toolbar+`<div id="lp-results">${_lpResultsHtml(rows)}</div>`;
@@ -10272,35 +10399,31 @@ function _lpResultsHtml(rows){
   if(!rows.length){
     const none=!LearningProgramDB.all().length;
     const filtered=lpF.q.trim()||lpF.cat!=='all'||lpF.type!=='all'||lpF.status!=='all';
-    const emptyTitles={current:'No current programs',mine:'No programs with your current contributions',review:'No programs awaiting review',archived:'No archived programs'};
-    const hint=none&&lpCanEdit()?'Use Add Training to create the first Learning Program.':filtered?'Try adjusting the search or filters.':'';
+    const emptyTitles={current:'No programs yet',mine:'No programs with your current contributions',review:'No programs awaiting review',archived:'No archived programs'};
+    const hint=none&&lpCanEdit()?'Use Add Learning Program to create the first one.':filtered?'Try adjusting the search or filters.':'';
     return `<div class="card"><div class="empty-state"><div style="color:var(--text3);margin-bottom:10px">${_lpIc(LP_IC.layers)}</div><div class="empty-title">${none?'No programs yet':filtered?'No programs match these filters':emptyTitles[lpF.tab]}</div>${hint?`<div class="lp-muted" style="font-size:13px;margin-top:4px">${hint}</div>`:''}</div></div>`;
   }
+  const page=_ltSlice('lplib',rows), pager=_ltPagerNumbered('lplib',rows.length,rows.length===1?'program':'programs');
   if(lpF.view==='grid'){
-    return `<div class="lp-grid">${rows.map(p=>`<div class="card lp-gcard" onclick="lpOpen('${p.id}')">
-        <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">${_lpTile(p)}${_lpRowMenu(p)}</div>
+    _ltCfg.lplib=_lpLibCfg();
+    return `<div class="lp-grid">${page.map(r=>{ const p=r.p; return `<div class="card lp-gcard" onclick="lpOpen('${p.id}')">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">${_lpTile(p)}${_lpRowMenu(p,r.next)}</div>
         <div class="lp-code" style="margin-top:10px">${Utils.esc(p.code||'')}</div>
         <div class="lp-gtitle" style="margin-top:2px">${Utils.esc(p.title)}</div>
         <div class="lp-gmeta">${Utils.esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||'—')} · ${Utils.esc(_lpProgramTypeLabel(p.deliveryType))} · ${Utils.esc(_lpVerLabel(p))}</div>
         <div style="margin:10px 0">${_lpContribCell(p)}</div>
-        <div style="display:flex;justify-content:space-between;align-items:center">${_lpStatusBadge(p)}<span class="lp-muted" style="font-size:11.5px">Implementations: ${_lpMappedSessions(p.id).length}</span></div>
-      </div>`).join('')}</div>`;
+        <div style="display:flex;justify-content:space-between;align-items:center"><div>${_lpStatusBadge(p)}${_lpNextTag(r)}</div><span class="lp-muted" style="font-size:11.5px">Implementations: ${_lpImplCell(r)}</span></div>
+      </div>`; }).join('')}</div><div class="lt-card" style="margin-top:14px">${pager}</div>`;
   }
-  return `<div class="card lp-tblcard"><table class="dash-tbl lp-tbl"><thead><tr><th>Training ID</th><th>Training Title</th><th>Delivery Type</th><th>Category</th><th>Version</th><th>Contributors</th><th>Status</th><th>Implementations</th><th>Last Updated</th><th></th></tr></thead><tbody>${rows.map(p=>`<tr onclick="lpOpen('${p.id}')">
-      <td class="lp-code">${Utils.esc(p.code||'—')}</td>
-      <td><div style="display:flex;align-items:center;gap:10px">${_lpTile(p)}<span class="lp-ptitle">${Utils.esc(p.title)}</span></div></td>
-      <td>${_lpTypeBadge(p.deliveryType)}</td>
-      <td>${Utils.esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||'—')}</td>
-      <td>${Utils.esc(_lpVerLabel(p))}</td>
-      <td>${_lpContribCell(p)}</td>
-      <td>${_lpStatusBadge(p)}</td>
-      <td>${_lpImplCell(p)}</td>
-      <td class="lp-updated">${p.updatedAt?Utils.esc(Utils.formatDate(_mnlDateOf(p.updatedAt))):'—'}</td>
-      <td style="text-align:right">${_lpRowMenu(p)}</td>
-    </tr>`).join('')}</tbody></table></div>`;
+  return `<div class="lt-card">${_ltTable(_lpLibCfg(),page)}${pager}</div>`;
 }
-function _lpRenderResults(){ const el=document.getElementById('lp-results'); if(el) el.innerHTML=_lpResultsHtml(_lpFiltered()); }
-function lpReset(){ lpF={...lpF,q:'',cat:'all',type:'all',status:'all'}; renderLearningPrograms(); }
+function _lpRenderResults(){
+  const el=document.getElementById('lp-results'); if(!el) return;
+  const at=el.querySelector('.lt-wrap')?.scrollLeft||0;
+  el.innerHTML=_lpResultsHtml(_lpFiltered());
+  const w=el.querySelector('.lt-wrap'); if(w) w.scrollLeft=at;
+}
+function lpReset(){ lpF={...lpF,q:'',cat:'all',type:'all',status:'all'}; ltResetPage('lplib'); renderLearningPrograms(); }
 
 /* ── detail page ── */
 function lpOpen(id){ _lpPublishedFilters=null; _lpReqEdit=null; _lpReqHist=false; _lpCollapsedParts=new Set(); _lpContribManage=false; _lpPickOpen={sme:false,facilitator:false}; _lpTeamEdit=false; _lpTeamDraft=null; _lpPickQ={sme:'',facilitator:'',prereq:''}; _lpDraft=null; _lpWorking=null; _lpDetailId=id; _lpTab='overview'; _lpEditMode=false; _lpEditScope='full'; _lpShowPastContrib=false; _lpMapQuery=''; _lpMapSelected.clear(); renderLearningPrograms(); _syncHashForCurrentView(); }
@@ -12752,7 +12875,7 @@ function _lpWizardTitle(title){ document.getElementById('page-title').textConten
 function _lpTopbarHtml(p){
   if(_lpPublishedWorkspace(p)) return _lpPublishedActions(p);
   if(p?.id==='__draft__'||_lpWizOn(p)) return `<button type="button" class="btn btn-secondary" id="lp-wiz-help-toggle" aria-controls="lp-wiz-help" aria-haspopup="dialog" aria-expanded="false" onclick="lpWizToggleHelp(true)"><span class="lp-help-icon" aria-hidden="true">${_lpIc(LP_IC.help)}</span>Help</button>`;
-  return lpCanEdit()&&!_lpDetailId?`<button type="button" class="btn btn-primary" onclick="lpStartDraft()"><span aria-hidden="true" style="display:inline-flex">${_lpIc(LP_IC.plus)}</span>Add Training</button>`:'';
+  return lpCanEdit()&&!_lpDetailId?`<button type="button" class="btn btn-primary" onclick="lpStartDraft()"><span aria-hidden="true" style="display:inline-flex">${_lpIc(LP_IC.plus)}</span>Add Learning Program</button>`:'';
 }
 
 
@@ -27493,9 +27616,12 @@ function _ltCols(cfg){
   let order=(p.order||[]).filter(id=>ids.includes(id)); ids.forEach(id=>{ if(!order.includes(id)) order.push(id); });
   const first=cfg.cols.filter(c=>c.fixed==='first').map(c=>c.id), last=cfg.cols.filter(c=>c.fixed==='last').map(c=>c.id);
   order=[...first,...order.filter(id=>!first.includes(id)&&!last.includes(id)),...last];
-  const hidden=p.hidden||{};
-  return order.map(id=>cfg.cols.find(c=>c.id===id)).filter(c=>c&&(c.fixed||!hidden[c.id]));
+  return order.map(id=>cfg.cols.find(c=>c.id===id)).filter(c=>c&&(c.fixed||!_ltIsHidden(p,c)));
 }
+/* v5.60 (2026-12-22, per Sandra): opt-in extras for any list on this table. A column can start hidden
+   (`off`) or always stay visible while still movable (`keep`); a list can wrap its headings and scroll
+   under a fixed header (`wrapCls`) and use numbered pages (`numbered`). Lists that set none are unchanged. */
+function _ltIsHidden(p,c){ if(c.keep) return false; const h=(p.hidden||{})[c.id]; return h==null?!!c.off:!!h; }
 function _ltW(cfg,c){ const p=_ltPrefs(cfg.key); return (p.widths&&p.widths[c.id])||c.w||140; }
 function _ltPageSize(key){ const v=_ltPrefs(key).pageSize; return LT_PAGE_SIZES.includes(v)?v:25; }
 function _ltSlice(key,rows){ const st=_ltState[key]=_ltState[key]||{page:1}; const size=_ltPageSize(key), pages=Math.max(1,Math.ceil(rows.length/size)); if(st.page>pages) st.page=pages; if(st.page<1) st.page=1; return rows.slice((st.page-1)*size,st.page*size); }
@@ -27509,7 +27635,7 @@ function _ltTable(cfg,rows){
   const th=cols.map((c,i)=>{ const sorted=!!(cfg.sort&&c.sort&&cfg.sort.col===c.sort), arrow=sorted?(cfg.sort.dir==='asc'?'↑':'↓'):'';
     return (i===fillAt?'<th class="lt-fillc"></th>':'')+`<th data-col="${c.id}" class="${c.fixed==='first'?'lt-sticky ':''}${c.fixed==='last'?'lt-actc ':''}${c.sort?'lt-sortable ':''}${sorted?'lt-sorted':''}" ${c.sort?`onclick="${cfg.onSort}('${c.sort}')" title="Sort by ${c.label}"`:''}><span class="lt-th">${c.label}${c.fixed==='first'?` <span class="lt-lock" title="Fixed column">${LT_ICO.lock}</span>`:''}${c.sort?`<span class="lt-arrow">${arrow||'↕'}</span>`:''}</span>${c.fixed==='last'?'':`<span class="lt-rsz" title="Drag to resize · double-click to fit" onmousedown="ltResizeStart(event,'${cfg.key}','${c.id}')" ondblclick="ltAutoFit(event,'${cfg.key}','${c.id}')" onclick="event.stopPropagation()"></span>`}</th>`; }).join('')+(fillAt===cols.length?'<th class="lt-fillc"></th>':'');
   const body=rows.map(r=>`<tr${cfg.rowClick?` onclick="${cfg.rowClick(r)}" class="lt-click"`:''}>${cols.map((c,i)=>(i===fillAt?'<td class="lt-fillc"></td>':'')+`<td class="${c.fixed==='first'?'lt-sticky ':''}${c.fixed==='last'?'lt-actc ':''}${c.cls||''}">${c.render(r)}</td>`).join('')}${fillAt===cols.length?'<td class="lt-fillc"></td>':''}</tr>`).join('');
-  return `<div class="lt-wrap"><table class="lt" data-lt="${cfg.key}" style="min-width:${total}px"><colgroup>${colgroup}</colgroup><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
+  return `<div class="lt-wrap${cfg.wrapCls?' '+cfg.wrapCls:''}"><table class="lt" data-lt="${cfg.key}" style="min-width:${total}px"><colgroup>${colgroup}</colgroup><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 function _ltSync(key){ const p=_ltPrefs(key), cfg=_ltCfg[key]; if(!cfg) return; document.querySelectorAll(`table[data-lt="${key}"]`).forEach(t=>{ let sum=0; t.querySelectorAll('col[data-col]').forEach(col=>{ const c=cfg.cols.find(x=>x.id===col.dataset.col); const w=(p.widths&&p.widths[col.dataset.col])||(c&&c.w)||140; col.style.width=w+'px'; sum+=w; }); t.style.minWidth=sum+'px'; }); }
 function ltResizeStart(e,key,id){
@@ -27533,6 +27659,14 @@ function _ltPager(key,total){
   return `<div class="lt-pager"><span class="lt-muted">Showing ${from}–${to} of ${total}</span><span style="flex:1"></span>
     <label class="lt-muted" style="display:flex;align-items:center;gap:6px">Rows per page <select class="eval-select" onchange="ltSetSize('${key}',this.value)">${LT_PAGE_SIZES.map(n=>`<option value="${n}"${n===size?' selected':''}>${n}</option>`).join('')}</select></label>
     <button class="btn btn-secondary btn-sm" ${st.page<=1?'disabled':''} onclick="ltGo('${key}',-1)">‹ Prev</button><span class="lt-pg">Page ${st.page} of ${pages}</span><button class="btn btn-secondary btn-sm" ${st.page>=pages?'disabled':''} onclick="ltGo('${key}',1)">Next ›</button></div>`;
+}
+function _ltPagerNumbered(key,total,noun){
+  const st=_ltState[key]=_ltState[key]||{page:1}, size=_ltPageSize(key), pages=Math.max(1,Math.ceil(total/size)), from=total?(st.page-1)*size+1:0, to=Math.min(st.page*size,total);
+  const near=[...new Set([1,st.page-1,st.page,st.page+1,pages])].filter(n=>n>=1&&n<=pages);
+  const nums=near.map((n,i)=>(i&&n-near[i-1]>1?'<span class="lt-muted">…</span>':'')+`<button type="button" class="btn btn-sm ${n===st.page?'btn-primary':'btn-secondary'}" ${n===st.page?'aria-current="page"':''} aria-label="Page ${n}" onclick="ltGo('${key}',${n-st.page})">${n}</button>`).join('');
+  return `<div class="lt-pager"><span class="lt-muted">Showing ${from}–${to} of ${total} ${noun}</span><span style="flex:1"></span>
+    <label class="lt-muted" style="display:flex;align-items:center;gap:6px">Rows per page <select class="eval-select" onchange="ltSetSize('${key}',this.value)">${LT_PAGE_SIZES.map(n=>`<option value="${n}"${n===size?' selected':''}>${n}</option>`).join('')}</select></label>
+    <button type="button" class="btn btn-secondary btn-sm" aria-label="Previous page" ${st.page<=1?'disabled':''} onclick="ltGo('${key}',-1)">‹</button>${nums}<button type="button" class="btn btn-secondary btn-sm" aria-label="Next page" ${st.page>=pages?'disabled':''} onclick="ltGo('${key}',1)">›</button></div>`;
 }
 function ltGo(key,d){ const st=_ltState[key]=_ltState[key]||{page:1}; st.page+=d; const c=_ltCfg[key]; if(c&&c.rerender) c.rerender(); }
 function ltSetSize(key,v){ const p=_ltPrefs(key); p.pageSize=Number(v); _ltSave(key,p); ltResetPage(key); const c=_ltCfg[key]; if(c&&c.rerender) c.rerender(); }
@@ -27568,14 +27702,14 @@ function ltColsPanel(e,key){
   pop.style.left=Math.max(8,Math.min(window.innerWidth-pop.offsetWidth-8,r.right-pop.offsetWidth))+'px'; pop.style.top=(r.bottom+6)+'px';
 }
 function _ltColsRender(key){
-  const cfg=_ltCfg[key], pop=document.getElementById('lt-cols-pop'); if(!cfg||!pop) return; const p=_ltPrefs(key), hidden=p.hidden||{};
+  const cfg=_ltCfg[key], pop=document.getElementById('lt-cols-pop'); if(!cfg||!pop) return; const p=_ltPrefs(key);
   const ids=cfg.cols.map(c=>c.id); let order=(p.order||[]).filter(id=>ids.includes(id)); ids.forEach(id=>{ if(!order.includes(id)) order.push(id); });
   const first=cfg.cols.filter(c=>c.fixed==='first'), last=cfg.cols.filter(c=>c.fixed==='last'), mid=order.map(id=>cfg.cols.find(c=>c.id===id)).filter(c=>!c.fixed);
   const group=`lt-cols-${key}`;
   const row=(c,fixed,i)=>`<div class="lt-col-row${fixed?' fixed':''}" ${fixed?'':reorderTarget(group,c.id,`(from,to)=>ltMoveColumn('${key}',from,to)`)}>
       ${fixed?`<span class="lt-grip off">${LT_ICO.lock}</span>`:reorderGrip(group,c.id)}
-      <label style="display:flex;align-items:center;gap:8px;flex:1;cursor:${fixed?'default':'pointer'}"><input type="checkbox" ${fixed||!hidden[c.id]?'checked':''} ${fixed?'disabled':''} onchange="ltColToggle('${key}','${c.id}',this.checked)"> ${c.label}</label>${fixed?'<span class="lt-muted" style="font-size:11px">Fixed</span>':leapRowActions(c.label,reorderActions(i>0?`ltMoveColumn('${key}','${c.id}','${mid[i-1].id}')`:'',i+1<mid.length?`ltMoveColumn('${key}','${c.id}','${mid[i+1].id}')`:''))}</div>`;
-  pop.innerHTML=`<div class="lt-cols-h">Columns</div>${first.map(c=>row(c,true)).join('')}${mid.map((c,i)=>row(c,false,i)).join('')}${last.map(c=>row(c,true)).join('')}
+      <label style="display:flex;align-items:center;gap:8px;flex:1;cursor:${fixed?'default':'pointer'}"><input type="checkbox" ${fixed||!_ltIsHidden(p,c)?'checked':''} ${fixed||c.keep?'disabled':''} onchange="ltColToggle('${key}','${c.id}',this.checked)"> ${c.label}</label>${fixed?'<span class="lt-muted" style="font-size:11px">Fixed</span>':leapRowActions(c.label,reorderActions(i>0?`ltMoveColumn('${key}','${c.id}','${mid[i-1].id}')`:'',i+1<mid.length?`ltMoveColumn('${key}','${c.id}','${mid[i+1].id}')`:''))}</div>`;
+  pop.innerHTML=`<div class="lt-cols-h">${cfg.colsTitle||'Columns'}</div>${cfg.colsHint?`<div class="lt-muted" style="padding:0 8px 8px;max-width:270px;white-space:normal;line-height:1.4">${cfg.colsHint}</div>`:''}${first.map(c=>row(c,true)).join('')}${mid.map((c,i)=>row(c,false,i)).join('')}${last.map(c=>row(c,true)).join('')}
     <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px"><button class="lt-menu-item" onclick="ltColsReset('${key}')">${LT_ICO.reopen}<span>Reset to default</span></button></div>`;
 }
 function ltMoveColumn(key,from,to){
@@ -27588,8 +27722,8 @@ function ltMoveColumn(key,from,to){
   _ltColsRender(key); if(cfg.rerender) cfg.rerender();
   focusReorderActions(`lt-cols-${key}`,from);
 }
-function ltColToggle(key,id,on){ const p=_ltPrefs(key); p.hidden=p.hidden||{}; if(on) delete p.hidden[id]; else p.hidden[id]=true; _ltSave(key,p); const c=_ltCfg[key]; if(c&&c.rerender) c.rerender(); }
-function ltColsReset(key){ const p=_ltPrefs(key); _ltSave(key,{pageSize:p.pageSize}); _ltColsRender(key); const c=_ltCfg[key]; if(c&&c.rerender) c.rerender(); }
+function ltColToggle(key,id,on){ const p=_ltPrefs(key); p.hidden=p.hidden||{}; if(on){ if(_ltCfg[key]?.cols.find(c=>c.id===id)?.off) p.hidden[id]=false; else delete p.hidden[id]; } else p.hidden[id]=true; _ltSave(key,p); const c=_ltCfg[key]; if(c&&c.rerender) c.rerender(); }
+function ltColsReset(key){ const p=_ltPrefs(key), c=_ltCfg[key]; _ltSave(key,{pageSize:p.pageSize}); if(c&&c.onReset) c.onReset(); _ltColsRender(key); if(c&&c.rerender) c.rerender(); }
 // compact summary cards
 function _ltStat(icon,tone,num,label,onclick,active){ return `<div class="lt-stat${onclick?' click':''}${active?' on':''}" ${onclick?`onclick="${onclick}" role="button" tabindex="0"`:''}><span class="lt-stat-ico lt-t-${tone}">${window._ico?window._ico(icon):''}</span><div><div class="lt-stat-n">${num}</div><div class="lt-stat-l">${label}</div></div></div>`; }
 
