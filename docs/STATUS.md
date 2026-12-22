@@ -84,7 +84,7 @@ Released together because they are coupled: `LP_WIZ` always renders a Learning R
 
 ---
 
-## 1e. Weekend revision log — Preview only, NOT released to Live
+## 1e. Weekend revision log — released to Live in v5.80 (22 Dec 2026)
 
 The owner is testing on Live and feeding back; fixes go to **Preview first** and are released to Live in batches, not one at a time. Keep appending here. Live is on **v5.25** (`index.html` at `10391d6`); anything below marked *Preview* is not on Live yet.
 
@@ -184,6 +184,22 @@ Making Method drive Level needs one unified method list where each entry carries
 **Still not built from the brief, each waiting on a decision:** Activity Type master list, the Required switch question, Material Design 3, and part labels vs a Module structure. See [Training Design Assessment](TRAINING_DESIGN_ASSESSMENT_2026-12-14.md) section 7.
 
 **Before the next release to Live:** record the pre-release SHA, copy `preview/index.html` to `index.html` unchanged, and mark the rows above as released with the date.
+
+---
+
+## 1f. Release to Live — v5.80 (22 Dec 2026)
+
+`preview/index.html` copied to root `index.html` unchanged, at the owner's explicit instruction ("please apply everything in live as I will demo the new functions to the IDs"). Pre-release Live file (v5.25): **`d1a89c2`** — roll back with `git checkout d1a89c2 -- index.html`, then run the undo file of `20261222190000`.
+
+**Live gains** everything built from v5.26 to v5.79: the new Learning Library, Training Design, Revision Rules and Setup Mode, the ILT session flow, delivery, follow-through and the training report changes. The rows in 1e and 2 are therefore released, whatever they say about Preview only.
+
+**Opened for Live in v5.80:** `_lpPublishedWorkspace`, `_lpComplianceSetupOn`, `_lpOwnershipRetired`, the In Review / Returned badges, and saving the program approver switch in User Management. Live now sends `x-leap-compliance-workflow: v4`, and migration `20261222190000` lets the database apply the same publishing rules to it.
+
+**Still Preview only:** Compliance, QA Calibration and Knowledge Base. They have their own database checks.
+
+**Setup Mode was ON at release** and is shared by both sites.
+
+**Tested before release** with stand-in data while running as Live: every page opens for an admin and a trainer; booking, delivery, topics, report. Not tested by the agent while signed in to Live.
 
 ---
 
