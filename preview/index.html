@@ -2454,6 +2454,29 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
 .td-lp-group span{font-size:12px;font-weight:600;color:var(--text2);background:#e8edf3;border-radius:6px;padding:1px 7px}
 .lp-l3-who{font-size:12px;color:var(--text2);margin-top:2px}
 .lp-l3-cover{display:grid;gap:4px;margin-top:4px}
+/* v5.72 session pages, on the Learning Library's parts */
+.td-session-body{min-width:0}
+button.lp-published-metric{font:inherit;font-size:12px;text-align:left;cursor:pointer;color:inherit}
+button.lp-published-metric:hover{border-color:var(--lp-section-icon)}
+button.lp-published-metric:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.td-session .lp-published-metric strong{font-size:15px;line-height:1.35}
+.td-session .lp-published-metric small{display:block;font-size:12px;color:var(--text2)}
+.td-session .lp-published-tabs .eval-tab{color:var(--text2);gap:6px}.td-session .lp-published-tabs .eval-tab.active{color:var(--pri)}
+@container(max-width:760px){.td-session .lp-published-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.td-tab-ok{display:inline-flex;color:#15803d}.td-tab-n{font-size:11.5px;font-weight:600;background:#fdf1dd;color:#8a4b00;border-radius:6px;padding:1px 6px}
+.td-ov{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px;margin-top:10px;align-items:stretch}
+.td-ov-side{display:grid;gap:12px;grid-template-rows:auto 1fr;min-width:0}
+@container(max-width:900px){.td-ov{grid-template-columns:minmax(0,1fr)}}
+.td-ns-lead{margin:2px 0 6px;font-size:13.5px;color:var(--text2);display:flex;align-items:center;gap:8px}.td-ns-lead svg{color:#15803d;flex:none}
+.td-ns{list-style:none;margin:0;padding:0}
+.td-ns li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--border-lt)}
+.td-ns li>div{flex:1;min-width:180px}.td-ns strong{display:block;font-size:14px;font-weight:600;color:var(--text)}.td-ns li span{font-size:12.5px;color:var(--text2)}
+.td-ns .form-control{width:158px;height:36px}.td-ns .btn{min-width:104px;justify-content:center}
+.td-ns-later{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--border-lt);font-size:12.5px;color:var(--text2)}
+.td-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}.td-kv .is-wide{grid-column:1/-1}
+.td-links{display:grid}.td-links>*{display:flex;align-items:center;gap:10px;padding:9px 2px;border:0;border-top:1px solid var(--border-lt);background:none;font:500 13.5px var(--font);color:var(--pri);text-decoration:none;cursor:pointer;text-align:left}.td-links>*:first-child{border-top:0}.td-links span{flex:1}.td-links>*:hover span{text-decoration:underline}
+.td-plan.is-page{padding:0;margin-top:10px;gap:12px}.td-plan.is-page .td-plan-sum{background:#fff}
+.td-session .td-ilt-setup-actions{margin:0}
 .td-rec{display:flex;gap:8px;flex-wrap:wrap}.td-rec input{flex:1;min-width:240px}
 .td-finish{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px}
 .td-finish-t{flex:1;min-width:220px}.td-finish-t strong{display:block;font-size:14px;color:var(--text)}
@@ -15368,7 +15391,7 @@ const _TD_COL_DEFS=[
   {id:'recording', label:'Recording', width:110,
     sortVal:s=>s.recordingLink?1:0,
     cell:s=>`<span style="font-size:13px">${_tdRecordingCell(s)}</span>`},
-  {id:'eval', label:'Trainer Evaluation', width:140,
+  {id:'eval', label:'Evaluation', width:140,
     sortVal:s=>_tdEvalStatusText(s),
     cell:s=>_tdEvalStatus(s)},
   {id:'l3', label:'L3 Evaluation', width:130,
@@ -16811,7 +16834,26 @@ function _tdReportSLA(s){
   return `<span class="badge" style="background:#fee2e2;color:#dc2626">Late (${days}d)</span>`;
 }
 
+/* v5.72 (2026-12-22, per Sandra: "see if a session has been evaluated regardless of who facilitated"): one answer
+   per session. L&D-led sessions use the Trainer Evaluation, SME-led sessions the SME Observation. No score is
+   shown here; opening the record still follows its own access rules. */
+function _tdSessionEval(s){
+  if(_tdIsOwnerType(s.deliveryType)||s.status==='cancelled') return {key:'na',label:'Not applicable'};
+  const ev=EvalDB.all().filter(e=>e.sessionId===s.id&&(e.status==='completed'||e.status==='pending_ack')).sort((a,b)=>String(b.evaluationDate||'').localeCompare(String(a.evaluationDate||'')))[0];
+  if(ev) return {key:'done',label:'Evaluated',date:ev.evaluationDate||'',tab:_tdReportWaived(s)?'':'trainer-eval'};
+  // The database only returns evaluations to the facilitator, the evaluator, admins and report viewers.
+  const me=Auth.user||{}, sees=Auth.isAdmin||me.isReportsViewer||s.trainerId===me.id, later=s.status!=='completed'&&(!s.trainingDate||s.trainingDate>_todayStr()), hidden={key:'hidden',label:'Not shown'}, soon={key:'later',label:'Not yet'};
+  if(_tdReportWaived(s)){
+    const o=SmeObsDB.all().filter(x=>x.sessionId===s.id&&x.status==='submitted')[0];
+    if(o) return {key:'done',label:'Evaluated',date:o.validationDate||'',sme:true,tab:_tdSmeObsRequired(s)?'sme-obs':''};
+    if(_tdSmeObsRequired(s)&&later) return {...soon,sme:true};
+    if(_tdSmeObsRequired(s)&&!sees&&!Auth.formAccess(me).trainerEval&&!_tdCanEditSession(s)) return hidden;
+    return _tdSmeObsRequired(s)?{key:'open',label:'Not evaluated',sme:true,tab:'sme-obs'}:{key:'na',label:'Not required',sme:true};
+  }
+  return later?soon:sees?{key:'open',label:'Not evaluated',tab:'trainer-eval'}:hidden;
+}
 function _tdEvalStatus(s){
+  if(_tdReportWaived(s)&&s.status!=='tentative'){ const e=_tdSessionEval(s); return e.key==='done'?`<span class="badge" style="background:#dcfce7;color:#15803d">Evaluated</span>${e.date?`<div style="font-size:10.5px;color:var(--text3);margin-top:2px;white-space:nowrap">${Utils.formatDate(e.date)}</div>`:''}`:e.key!=='open'?`<span style="color:var(--text3)">${e.key==='na'?'Not required':e.label}</span>`:'<span class="badge" style="background:#dbeafe;color:#1d4ed8">Ready for Eval</span>'; }
   // "N/A" means evaluation structurally doesn't apply (Self-led/External, or not confirmed yet).
   // "Awaiting Recording" means it DOES apply but isn't actionable yet -- kept distinct from N/A
   // (2026-08-19, per audit finding) so a list scan can tell "doesn't apply" from "not ready yet".
@@ -16840,6 +16882,7 @@ function _tdReportSLADays(s){
   return _tdBusinessDaysBetween(_tdSessionEndDate(s),rep.submittedAt);
 }
 function _tdEvalStatusText(s){
+  if(_tdReportWaived(s)&&s.status!=='tentative'){ const e=_tdSessionEval(s); return e.key==='done'?'Evaluated':e.key==='na'?'Not required':e.key==='open'?'Ready for Eval':e.label; }
   if(_tdIsOwnerType(s.deliveryType)||s.status==='tentative') return 'N/A';
   const evs=EvalDB.all().filter(e=>e.sessionId===s.id);
   if(!evs.length) return s.recordingLink?'Ready for Eval':'Awaiting Recording';
@@ -19029,7 +19072,7 @@ function _tdrMissingHtml(s){
   const all=_tdrValidateForSubmit(s), topic=all.filter(x=>/topic|Agenda/.test(x)), sum=['Wins & Highlights','Challenges & Areas for Improvement','Recommendations','Pending Actions'].filter(x=>all.includes(x)), l1=all.filter(x=>!topic.includes(x)&&!sum.includes(x));
   const topics=new Set(topic.map(x=>(x.match(/topic (\d+)/)||[,x])[1])).size;
   const groups=[l1.length&&['tdr-s1',`Learner Reaction: ${l1.join(', ')}`],topic.length&&['tdr-s2',`Agenda: ${topics} topic${topics===1?'':'s'}`],sum.length&&['tdr-s3',`Summary: ${sum.join(', ')}`]].filter(Boolean);
-  return groups.length?`${_tdHeadIcon('list','amber',true)}<div class="td-finish-t"><strong>Still needed before Ready to Email</strong><span class="td-need">${groups.map(g=>`<button type="button" onclick="if(!_tdrEditMode)_tdrToggleEditMode(true);_tdShowPart('${g[0]}')">${Utils.esc(g[1])}</button>`).join('')}</span></div>`
+  return groups.length?`${_tdHeadIcon('list','amber',true)}<div class="td-finish-t"><strong>Still needed before Ready to Email</strong><span class="td-need">${groups.map(g=>`<button type="button" onclick="${g[0]==='tdr-s2'&&_tdTopicsHere(s)?`_tdGoPart('attendance','td-sec-topics')`:`if(!_tdrEditMode)_tdrToggleEditMode(true);_tdShowPart('${g[0]}')`}">${Utils.esc(g[1])}</button>`).join('')}</span></div>`
     :`${_tdHeadIcon('status','green',true)}<div class="td-finish-t"><strong>Everything is filled in</strong><span>Choose ${_tdReportWaived(s)?'Submit Survey Results':'Ready to Email'} when you are done.</span></div>`;
 }
 function _tdrRefreshMissing(){ const el=document.getElementById('tdr-missing'), s=TrSessionDB.byId(_tdDetailId); if(el&&s) el.innerHTML=_tdrMissingHtml(s); }
@@ -19054,6 +19097,7 @@ function _tdrCommitRich(key,el){
 const TD_DETAIL_TABS=[
   {id:'overview',label:'Overview'},
   {id:'checklist',label:'Checklist'},
+  {id:'design',label:'Training Design'}, // v5.72: the session's own copy of the program design
   {id:'attendance',label:'Attendance'},
   {id:'assessments',label:'L2 Assessments'},
   {id:'report',label:'Training Report'},
@@ -19069,8 +19113,11 @@ const TD_DETAIL_TABS=[
    attendance, session-day scores, the recording and Mark Delivery Complete, and one Follow-Through page holds
    everything due after training. Old tab names still work and land on the right part of the new pages. */
 function _tdMergedFlow(s){ return !!s&&_tdFieldGroup(s.deliveryType)==='trainer'&&!_tdManualOverrideReport(s); }
+const TD_TAB_ORDER=['overview','checklist','attendance','report','sme-obs','follow','design','trainer-eval','audit','adhoc'];
 const TD_TAB_ALIAS={assessments:['attendance','td-sec-scores'],l3eval:['follow','td-sec-l3'],l4eval:['follow','td-sec-l4'],retention:['follow','td-sec-ret']};
 function _tdTabTarget(s,tab){ return _tdMergedFlow(s)&&TD_TAB_ALIAS[tab]||[tab,'']; }
+// v5.72: the simpler trainer page, for sessions made from a Learning Program
+function _tdNewLook(s){ return _tdMergedFlow(s)&&_tdUsesLinkedProgramOverview(s); }
 function _tdHasFollow(s){ return _tdL3Applicable(s)||_tdL4Applicable(s)||_tdaRetentionItems(s).length>0||_tdPostWork(s).length>0; }
 function _tdVisibleDetailTabs(s,_tdMoActive,_tdGrp){
   if(!s) return [];
@@ -19085,14 +19132,15 @@ function _tdVisibleDetailTabs(s,_tdMoActive,_tdGrp){
     .filter(t=>t.id!=='l4eval'||_tdL4Applicable(s))
     .filter(t=>!_tdMoActive||!(t.id==='checklist'||t.id==='attendance'||t.id==='assessments'||t.id==='report'))
     .filter(t=>_tdGrp!=='adhoc'||t.id==='overview'||t.id==='audit')
-    .filter(t=>s.status!=='tentative'||t.id==='overview'||t.id==='audit')
+    .filter(t=>s.status!=='tentative'||t.id==='overview'||t.id==='audit'||t.id==='design')
     // Self-led/owner-type sessions do not use trainer evaluation.
     .filter(t=>t.id!=='trainer-eval'||(!ownerType&&s.deliveryType!=='Self-led'&&s.deliveryType!=='SLT'))
     .filter(t=>t.id!=='checklist'||!_tdReportWaived(s))
     .filter(t=>t.id!=='sme-obs'||_tdSmeObsRequired(s))
     .filter(t=>t.id!=='trainer-eval'||!_tdReportWaived(s))
+    .filter(t=>t.id!=='design'||(_tdNewLook(s)&&!!_tdPlanProgram(s)))
     .filter(t=>_tdMergedFlow(s)?!['assessments','l3eval','l4eval'].includes(t.id)&&(t.id!=='follow'||_tdHasFollow(s)):t.id!=='follow')
-  ).map(t=>t.id==='attendance'&&_tdMergedFlow(s)?{...t,label:'Delivery'}:t).map(t=>t.id==='report'&&_tdReportWaived(s)?{...t,label:'Survey Results'}:t);
+  ).sort((a,b)=>_tdMergedFlow(s)?TD_TAB_ORDER.indexOf(a.id)-TD_TAB_ORDER.indexOf(b.id):0).map(t=>t.id==='attendance'&&_tdMergedFlow(s)?{...t,label:'Delivery'}:t).map(t=>t.id==='report'&&_tdReportWaived(s)?{...t,label:'Survey Results'}:t);
 }
 
 // Minimal "+ Add Training" flow (2026-07-31): the delivery-type picker modal creates a bare
@@ -19364,6 +19412,7 @@ function _tdOpenL3(id){
   tdDetailSwitchTab('l3eval');
 }
 function closeTrainingDetail(){
+  _tdWorkspaceHeader(null);
   disarmLeaveGuard();
   _tdDetailId=null; _tdDetailEditing=false;
   document.getElementById('td-detail-wrap').classList.add('hidden');
@@ -21937,7 +21986,8 @@ async function _tdaSaveRetention(){
 }
 async function _tdaSaveDraft(){
   try{
-    await _tdaPersistRows();
+    if(TrSessionDB.byId(_tdDetailId)?.status!=='completed'||!_tdMergedFlow(TrSessionDB.byId(_tdDetailId))) await _tdaPersistRows();
+    if(_tdMergedFlow(TrSessionDB.byId(_tdDetailId))) await _tdSaveReportWork();
     renderTrainingDetail();
     toast('Changes saved.','success');
   }catch(e){ /* error already surfaced by SessionParticipantsDB */ }
@@ -21958,6 +22008,7 @@ function _tdDeliveryPage(s,o){
   const laterNote=later.length?`<p class="td-sec-note">${_lpIc(LP_IC.clock,14)} ${later.map(a=>{const d=_tdaRetentionDue(s,a);return `${esc(a.name)}${d?' is due '+esc(Utils.formatDate(d)):' comes after the training'}`;}).join('; ')}. Record it in Follow-Through. It is not needed to complete delivery.</p>`:'';
   let n=1;
   let html=_tdSec(s,'td-sec-att',n++,'Attendance','users','green',attDone?'done':'need',attSub,`${o.roster}<details class="td-sum"${_tdSecOpen[s.id+'sum']?' open':''} ontoggle="_tdSecOpen['${s.id}sum']=this.open"><summary>Attendance summary</summary>${o.kpi}</details>`,!locked);
+  if(_tdTopicsHere(s)) html+=_tdDeliveryTopics(s,n++);
   if(items.length) html+=_tdSec(s,'td-sec-scores',n++,'Session-Day Scores','checks','purple',scoreDone?'done':'need',!rows.length?'Add participants first.':rd.missingScores?`${rd.missingScores} of ${present} participant${present===1?'':'s'} still missing a score`:`${present} of ${present} scored`,
     (rows.length?`${_tdaRenderAssessmentsTab(s,'day')}<details class="td-sum"${_tdSecOpen[s.id+'sum2']?' open':''} ontoggle="_tdSecOpen['${s.id}sum2']=this.open"><summary>Score summary</summary>${_tdaAssessmentKpiHtml(s)}</details>`:'<p class="lp-muted" style="margin:0">Scores open once the roster has participants.</p>')+laterNote,!locked);
   else html+=laterNote?`<div style="margin-bottom:14px">${laterNote}</div>`:'';
@@ -21969,12 +22020,12 @@ function _tdDeliveryPage(s,o){
       `${can?`<div class="td-rec"><label for="td-rec-url" class="lp-sr">Recording link</label><input type="url" id="td-rec-url" class="form-control" placeholder="https://" value="${esc(val)}" oninput="_tdRecDraft['${s.id}']=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();_tdSaveRecording(this)}"><button type="button" class="btn btn-secondary" onclick="_tdSaveRecording(this)">Save Link</button>${link?`<a class="btn btn-ghost" href="${esc(_lpSafeResourceUrl(link)||'#')}" target="_blank" rel="noopener">Open</a>`:''}${!link&&ex.requestBtn&&_tdrCanEdit(s)?'<button type="button" class="btn btn-ghost" onclick="_tdrRequestRecordingExemption()">Not Recorded</button>':''}</div>`
         :link?`<a href="${esc(_lpSafeResourceUrl(link)||'#')}" target="_blank" rel="noopener">Open recording</a>`:'<p class="lp-muted" style="margin:0">No link yet.</p>'}${ex.banner.replace(/🎥 |✓ /g,'')}${ex.approveBtns}`);
   }
-  const need=[!rows.length?['td-sec-att','Participants']:null,rd.pendingCount?['td-sec-att',`Attendance for ${rd.pendingCount}`]:null,rd.missingDept?['td-sec-att',`Department for ${rd.missingDept}`]:null,rd.missingScores?['td-sec-scores',`Scores for ${rd.missingScores}`]:null,!rd.recordingReady?['td-sec-rec','Recording link']:null].filter(Boolean);
+  const need=[!rows.length?['td-sec-att','Participants']:null,rd.pendingCount?['td-sec-att',`Attendance for ${rd.pendingCount}`]:null,rd.missingDept?['td-sec-att',`Department for ${rd.missingDept}`]:null,_tdTopicsNeed(s)?['td-sec-topics',`${_tdTopicsNeed(s)} topic${_tdTopicsNeed(s)===1?'':'s'}`]:null,rd.missingScores?['td-sec-scores',`Scores for ${rd.missingScores}`]:null,!rd.recordingReady?['td-sec-rec','Recording link']:null].filter(Boolean);
   const wait=rd.blockers.find(x=>x.startsWith('Delivery can be finalized'));
   const end=locked?`<div class="card td-finish is-done">${_tdHeadIcon('status','green')}<div class="td-finish-t"><strong>Delivery Complete</strong><span>Attendance and session-day scores are locked.</span>${o.blockReason?`<span>${esc(o.blockReason.replace('Attendance & Performance','Attendance'))}</span>`:''}</div>
-      ${o.canReopen&&can?'<button type="button" class="btn btn-secondary" onclick="_tdaReopenAttendance()">Reopen Delivery</button>':''}<button type="button" class="btn btn-primary" onclick="tdDetailSwitchTab('report')">Go to ${_tdReportWaived(s)?'Survey Results':'Training Report'}</button></div>`
+      ${can&&_tdReportDirty()&&!_tdTopicsLocked(s)?'<span class="td-act is-need">Unsaved changes</span><button type="button" class="btn btn-secondary" onclick="_tdaSaveDraft()">Save Topics</button>':''}${o.canReopen&&can?'<button type="button" class="btn btn-secondary" onclick="_tdaReopenAttendance()">Reopen Delivery</button>':''}<button type="button" class="btn btn-primary" onclick="tdDetailSwitchTab('report')">Go to ${_tdReportWaived(s)?'Survey Results':'Training Report'}</button></div>`
     :`<div class="card td-finish">${_tdHeadIcon('status',need.length||wait?'amber':'green')}<div class="td-finish-t"><strong>${need.length?'Still needed':wait?'Ready on the last day':'Ready to complete'}</strong>${need.length?`<span class="td-need">${need.map(x=>`<button type="button" onclick="_tdShowPart('${x[0]}')">${x[1]}</button>`).join('')}</span>`:`<span>${wait?`Delivery can be completed on ${esc(Utils.formatDate(_tdSessionEndDate(s)))}.`:'Everything needed for delivery is in.'}</span>`}</div>
-      ${can?`${_tdRosterDirty()?'<span class="td-act is-need">Unsaved changes</span>':''}<button type="button" class="btn btn-secondary" onclick="_tdaSaveDraft()">Save Changes</button><button type="button" class="btn btn-primary" onclick="_tdaMarkCompleted()" ${rd.ready?'':'disabled'} title="${rd.ready?'':'Complete the items listed first'}">Mark Delivery Complete</button>`:''}</div>`;
+      ${can?`${_tdRosterDirty()||_tdReportDirty()?'<span class="td-act is-need">Unsaved changes</span>':''}<button type="button" class="btn btn-secondary" onclick="_tdaSaveDraft()">Save Changes</button><button type="button" class="btn btn-primary" onclick="_tdaMarkCompleted()" ${rd.ready&&!_tdTopicsNeed(s)?'':'disabled'} title="${rd.ready?'':'Complete the items listed first'}">Mark Delivery Complete</button>`:''}</div>`;
   return `<div class="td-flow">${html}${end}</div>`;
 }
 async function _tdSaveRecording(el){
@@ -22205,6 +22256,7 @@ async function _tdaMarkCompleted(){
   confirm$('Mark Delivery Complete',`${gateText}${readiness.recordingRequired?(sess.recordingLink?'<br>The recording link is saved.':'<br>A recording exemption is approved.'):''}<br><br>This will lock Attendance${readiness.l2Required?' and L2 Assessments':''}, mark the ILT delivery as complete, and unlock the Training Report. L3, L4 and Trainer Evaluation can continue afterward as applicable.`,'Mark Delivery Complete',async()=>{
     try{
       await _tdaPersistRows();
+      if(_tdMergedFlow(TrSessionDB.byId(_tdDetailId))) await _tdSaveReportWork();
       await TrSessionDB.update(_tdDetailId,{status:'completed'});
       renderTrainingDetail();
       toast('Delivery marked complete. Training Report is now available.','success');
@@ -22382,6 +22434,67 @@ function _tdrEmailControls(s,canEdit,awaitingEmail){
   </div>`;
 }
 
+/* v5.72: planned topics are confirmed once, on the Delivery page. They are saved in the training report, which
+   shows them read only, so nobody fills in the same list twice. */
+function _tdTopicsHere(s){ if(!_tdMergedFlow(s)||!s.programId||_tdReportWaived(s)) return false; _tdrEnsureLoaded(s.id); return !_tdrReport.content.manualOverride&&_tdrReport.content.agendaDelivery.some(a=>a.programTopicIndex!=null); }
+function _tdTopicsLeft(s){ return _tdTopicsHere(s)?_tdrReport.content.agendaDelivery.filter(a=>a.programTopicIndex!=null&&(!a.status||a.status==='planned'||(a.status!=='not_covered'&&!a.actualPart))).length:0; }
+function _tdTopicsNeed(s){ const n=_tdTopicsLeft(s); return n&&!_tdTopicsLocked(s)?n:0; }   // someone who cannot edit the report is not blocked by it
+function _tdTopicsLocked(s){ return !_tdrCanEdit(s)||!['draft','returned'].includes(_tdrReport.status); }
+function _tdrTopicsRead(s,c,readOnly){
+  const esc=Utils.esc, left=_tdTopicsLeft(s), many=Number(s.deliveryPlan?.length)>1;
+  return `<div class="card" id="tdr-s2" style="padding:18px 20px;margin-bottom:16px;scroll-margin-top:70px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><div style="font-weight:700;font-size:14.5px">2. Agenda Delivery <span style="font-weight:400;font-size:12.5px;color:var(--text2)">${left?`${left} topic${left===1?'':'s'} to confirm`:'From the Delivery page'}</span></div>${readOnly?'':`<button type="button" class="btn btn-sm btn-secondary" onclick="_tdGoPart('attendance','td-sec-topics')">${left?'Confirm in Delivery':'Change in Delivery'}</button>`}</div>
+    <div class="eval-tbl-wrap"><table class="eval-tbl"><tr><th>Topic</th>${many?'<th>Delivered In</th>':''}<th>Facilitator</th><th>Status</th><th>Remarks</th></tr>${c.agendaDelivery.map(a=>{const st=AGENDA_STATUS[a.status]||AGENDA_STATUS.planned;return `<tr><td><b>${esc(a.item||'')}</b></td>${many?`<td>${a.actualPart?'Part '+esc(String(a.actualPart)):'—'}</td>`:''}<td>${esc(a.facilitator||'—')}</td><td><span class="td-act" style="background:${st.bg};color:${st.fg}">${st.label}</span></td><td>${esc(a.remarks||'—')}</td></tr>`;}).join('')}</table></div></div>`;
+}
+function _tdDeliveryTopics(s,n){
+  if(!_tdTopicsHere(s)) return '';
+  const left=_tdTopicsLeft(s), lock=_tdTopicsLocked(s), total=_tdrReport.content.agendaDelivery.length;
+  const inner=_tdrAgendaCard(s,_tdrReport.content,lock).replace(/^\s*<div class="card"[^>]*>/,'<div class="td-topics">').replace('2. Agenda Delivery','');
+  return _tdSec(s,'td-sec-topics',n,'Topics Covered','list','blue',left?'need':'done',left?`${left} of ${total} to confirm. If all went to plan, choose Delivered as Planned.`:`${total} of ${total} confirmed. The training report uses this.`,inner,!lock&&(left>0||s.status!=='completed'));
+}
+async function _tdSaveReportWork(){   // saves topics (and anything else typed in the report) without leaving the page
+  if(!_tdReportDirty()) return;
+  const patch={sessionId:_tdrReport.sessionId,status:_tdrReport.status||'draft',content:_tdrReport.content};
+  const saved=_tdrReport._isNew?await TrainingReportsDB.create({...patch,id:_tdrReport.id}):await TrainingReportsDB.update(_tdrReport.id,patch);
+  _tdrReport={...saved,content:{...saved.content},_isNew:false};
+}
+function _tdrAgendaCard(s,c,readOnly){
+  const dis=readOnly?'disabled':'';
+  const _tdrFacOpts=_tdrAgendaFacilitatorOptions(s);
+  const agendaRows=c.agendaDelivery.map((a,i)=>{
+    const st=AGENDA_STATUS[a.status]||AGENDA_STATUS.covered;
+    const linkedRow=s.programId&&a.programTopicIndex!=null;
+    const partCount=Number(s.deliveryPlan?.length)||1;
+    const facOther=!!a._facOther||(!!a.facilitator&&!_tdrFacOpts.includes(a.facilitator));
+    return `<tr>
+      <td>${linkedRow?`<b>${Utils.esc(a.item||'')}</b>`:`<input type="text" class="form-control" style="min-width:180px" placeholder="Topic" value="${Utils.esc(a.item||'')}" ${dis} onblur="_tdrSetAgendaField(${i},'item',this.value)">`}</td>
+      ${s.programId?`<td>${a.plannedPart?'Part '+a.plannedPart:'Added'}</td><td><select class="form-control" ${dis} onchange="_tdrSetAgendaField(${i},'actualPart',this.value)"><option value="">— Select —</option>${Array.from({length:partCount},(_,n)=>`<option value="${n+1}" ${Number(a.actualPart)===n+1?'selected':''}>Part ${n+1}</option>`).join('')}</select></td>`:''}
+      <td>
+        ${facOther
+          ? `<div style="display:flex;gap:4px;align-items:center"><input type="text" class="form-control" style="min-width:110px" placeholder="Enter name" value="${Utils.esc(a.facilitator||'')}" ${dis} onblur="_tdrSetAgendaField(${i},'facilitator',this.value)">${dis?'':`<a href="javascript:void(0)" onclick="_tdrClearAgendaFacilitatorOther(${i})" title="Choose from list" style="font-size:12px;color:var(--text3);text-decoration:none;flex-shrink:0">✕</a>`}</div>`
+          : `<select class="form-control" style="min-width:110px" ${dis} onchange="_tdrSetAgendaFacilitator(${i},this.value)">
+          <option value="">— Select —</option>
+          ${_tdrFacOpts.map(n=>`<option value="${Utils.esc(n)}" ${a.facilitator===n?'selected':''}>${Utils.esc(n)}</option>`).join('')}
+          <option value="__OTHER__">Others</option>
+        </select>`}
+      </td>
+      <td><select class="form-control" style="background:${st.bg};color:${st.fg};font-weight:600" ${dis} onchange="_tdrSetAgendaField(${i},'status',this.value)">
+        ${Object.keys(AGENDA_STATUS).map(k=>`<option value="${k}" ${a.status===k?'selected':''}>${AGENDA_STATUS[k].label}</option>`).join('')}
+      </select></td>
+      <td><input type="text" class="form-control" style="min-width:140px" placeholder="${a.status==='partial'||a.status==='not_covered'||(a.actualPart&&a.plannedPart&&Number(a.actualPart)!==Number(a.plannedPart))?'Required':'—'}" value="${Utils.esc(a.remarks||'')}" ${dis} onblur="_tdrSetAgendaField(${i},'remarks',this.value)"></td>
+      <td>${readOnly||linkedRow?'':`<button class="btn btn-sm btn-ghost" style="color:var(--red)" onclick="_tdrRemoveAgendaRow(${i})" title="Remove">✕</button>`}</td>
+    </tr>`;
+  }).join('');
+  const agendaCard=`
+    <div class="card" id="tdr-s2" style="padding:18px 20px;margin-bottom:16px;scroll-margin-top:70px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div style="font-weight:700;font-size:14.5px">2. Agenda Delivery</div>
+        ${readOnly?'':`<div style="display:flex;gap:8px;flex-wrap:wrap">${c.agendaDelivery.some(a=>a.programTopicIndex!=null&&(!a.status||a.status==='planned'))?'<button class="btn btn-sm btn-secondary" onclick="_tdrDeliveredAsPlanned()" title="Sets every open topic to Covered in its planned part">Delivered as Planned</button>':''}<button class="btn btn-sm btn-secondary" onclick="document.getElementById('tdr-agenda-csv-input').click()">⇪ Import CSV</button><input type="file" id="tdr-agenda-csv-input" accept=".csv" style="display:none" onchange="_tdrAgendaHandleCSVFile(this.files[0])"><button class="btn btn-sm btn-ghost" onclick="_tdrAgendaDownloadCSVTemplate()">⇩ Download Template</button><button class="btn btn-sm btn-secondary" onclick="_tdrAddAgendaRow()">+ Add Agenda Item</button></div>`}
+      </div>
+      ${c.agendaDelivery.length?`<div class="eval-tbl-wrap"><table class="eval-tbl" style="table-layout:fixed">
+        <tr><th>Topics</th>${s.programId?'<th>Planned</th><th>Delivered In</th>':''}<th>Facilitator</th><th>Delivery Status</th><th>Remarks</th><th></th></tr>${agendaRows}</table></div>`:'<div style="font-size:12.5px;color:var(--text3)">No agenda items yet. Click "+ Add Agenda Item" to list what was covered.</div>'}
+    </div>`;
+  return agendaCard;
+}
 function _tdrRenderTab(s){
   _tdrEnsureLoaded(s.id);
   const _tdrNeedsDeliveryGate=_tdFieldGroup(s.deliveryType)==='trainer';
@@ -22591,40 +22704,8 @@ function _tdrRenderTab(s){
       ${feedbackBoxes}
     </div>`;
 
-  const _tdrFacOpts=_tdrAgendaFacilitatorOptions(s);
-  const agendaRows=c.agendaDelivery.map((a,i)=>{
-    const st=AGENDA_STATUS[a.status]||AGENDA_STATUS.covered;
-    const linkedRow=s.programId&&a.programTopicIndex!=null;
-    const partCount=Number(s.deliveryPlan?.length)||1;
-    const facOther=!!a._facOther||(!!a.facilitator&&!_tdrFacOpts.includes(a.facilitator));
-    return `<tr>
-      <td>${linkedRow?`<b>${Utils.esc(a.item||'')}</b>`:`<input type="text" class="form-control" style="min-width:180px" placeholder="Topic" value="${Utils.esc(a.item||'')}" ${dis} onblur="_tdrSetAgendaField(${i},'item',this.value)">`}</td>
-      ${s.programId?`<td>${a.plannedPart?'Part '+a.plannedPart:'Added'}</td><td><select class="form-control" ${dis} onchange="_tdrSetAgendaField(${i},'actualPart',this.value)"><option value="">— Select —</option>${Array.from({length:partCount},(_,n)=>`<option value="${n+1}" ${Number(a.actualPart)===n+1?'selected':''}>Part ${n+1}</option>`).join('')}</select></td>`:''}
-      <td>
-        ${facOther
-          ? `<div style="display:flex;gap:4px;align-items:center"><input type="text" class="form-control" style="min-width:110px" placeholder="Enter name" value="${Utils.esc(a.facilitator||'')}" ${dis} onblur="_tdrSetAgendaField(${i},'facilitator',this.value)">${dis?'':`<a href="javascript:void(0)" onclick="_tdrClearAgendaFacilitatorOther(${i})" title="Choose from list" style="font-size:12px;color:var(--text3);text-decoration:none;flex-shrink:0">✕</a>`}</div>`
-          : `<select class="form-control" style="min-width:110px" ${dis} onchange="_tdrSetAgendaFacilitator(${i},this.value)">
-          <option value="">— Select —</option>
-          ${_tdrFacOpts.map(n=>`<option value="${Utils.esc(n)}" ${a.facilitator===n?'selected':''}>${Utils.esc(n)}</option>`).join('')}
-          <option value="__OTHER__">Others</option>
-        </select>`}
-      </td>
-      <td><select class="form-control" style="background:${st.bg};color:${st.fg};font-weight:600" ${dis} onchange="_tdrSetAgendaField(${i},'status',this.value)">
-        ${Object.keys(AGENDA_STATUS).map(k=>`<option value="${k}" ${a.status===k?'selected':''}>${AGENDA_STATUS[k].label}</option>`).join('')}
-      </select></td>
-      <td><input type="text" class="form-control" style="min-width:140px" placeholder="${a.status==='partial'||a.status==='not_covered'||(a.actualPart&&a.plannedPart&&Number(a.actualPart)!==Number(a.plannedPart))?'Required':'—'}" value="${Utils.esc(a.remarks||'')}" ${dis} onblur="_tdrSetAgendaField(${i},'remarks',this.value)"></td>
-      <td>${readOnly||linkedRow?'':`<button class="btn btn-sm btn-ghost" style="color:var(--red)" onclick="_tdrRemoveAgendaRow(${i})" title="Remove">✕</button>`}</td>
-    </tr>`;
-  }).join('');
-  const agendaCard=`
-    <div class="card" id="tdr-s2" style="padding:18px 20px;margin-bottom:16px;scroll-margin-top:70px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-        <div style="font-weight:700;font-size:14.5px">2. Agenda Delivery</div>
-        ${readOnly?'':`<div style="display:flex;gap:8px;flex-wrap:wrap">${c.agendaDelivery.some(a=>a.programTopicIndex!=null&&(!a.status||a.status==='planned'))?'<button class="btn btn-sm btn-secondary" onclick="_tdrDeliveredAsPlanned()" title="Sets every open topic to Covered in its planned part">Delivered as Planned</button>':''}<button class="btn btn-sm btn-secondary" onclick="document.getElementById('tdr-agenda-csv-input').click()">⇪ Import CSV</button><input type="file" id="tdr-agenda-csv-input" accept=".csv" style="display:none" onchange="_tdrAgendaHandleCSVFile(this.files[0])"><button class="btn btn-sm btn-ghost" onclick="_tdrAgendaDownloadCSVTemplate()">⇩ Download Template</button><button class="btn btn-sm btn-secondary" onclick="_tdrAddAgendaRow()">+ Add Agenda Item</button></div>`}
-      </div>
-      ${c.agendaDelivery.length?`<div class="eval-tbl-wrap"><table class="eval-tbl" style="table-layout:fixed">
-        <tr><th>Topics</th>${s.programId?'<th>Planned</th><th>Delivered In</th>':''}<th>Facilitator</th><th>Delivery Status</th><th>Remarks</th><th></th></tr>${agendaRows}</table></div>`:'<div style="font-size:12.5px;color:var(--text3)">No agenda items yet. Click "+ Add Agenda Item" to list what was covered.</div>'}
-    </div>`;
+  const topicsInDelivery=_tdTopicsHere(s);
+  const agendaCard=topicsInDelivery?_tdrTopicsRead(s,c,readOnly):_tdrAgendaCard(s,c,readOnly);
 
   const summaryCard=`
     <div class="card" id="tdr-s3" style="padding:18px 20px;scroll-margin-top:70px">
@@ -23411,8 +23492,10 @@ function renderTrainingDetail(){
   let tabBody='';
   if(_tdDetailTab==='overview'){
     tabBody=_tddOverviewView(s,ownerType,personLabel,personName);
+  } else if(_tdDetailTab==='design'){
+    tabBody=_tdDesignPage(s);
   } else if(_tdDetailTab==='checklist'){
-    tabBody=_tdChecklistRenderTab(s);
+    tabBody=_tdChecklistRenderTab(s)+_tdPreWorkCard(s);
   } else if(_tdDetailTab==='attendance'){
     tabBody=_tdaRenderAttendanceTab(s);
   } else if(_tdDetailTab==='assessments'){
@@ -23433,7 +23516,10 @@ function renderTrainingDetail(){
     tabBody=_tdAuditRenderTab(s);
   }
 
-  wrap.innerHTML=`
+  const newLook=_tdNewLook(s), wizard=iltSetup&&_tdDetailEditing;
+  _tdWorkspaceHeader(newLook?s:null);
+  if(newLook) wrap.innerHTML=`<div class="lp-published td-session">${wizard?'':_tdSessionTiles(s)+_tdSessionTabs(s,visibleTabs)}<div class="td-session-body">${tabBody}</div></div>`;
+  else wrap.innerHTML=`
     <div style="font-size:12.5px;color:var(--text3);margin-bottom:10px">
       <a href="javascript:void(0)" onclick="guardedLeave(closeTrainingDetail)" style="color:var(--pri);text-decoration:none">Training Calendar</a>
       &nbsp;›&nbsp; ${Utils.esc(s.code||s.id||'')}
@@ -23459,7 +23545,7 @@ function renderTrainingDetail(){
     <div${iltSetup&&_tdDetailEditing?' style="margin-top:14px"':''}>${tabBody}</div>
   `;
   typed.forEach(([id,v])=>{ const el=document.getElementById(id); if(el&&!el.disabled){ if(el.type==='checkbox') el.checked=v; else el.value=v; } });
-  if(_tdDetailTab==='overview'&&!_tdDetailEditing){ const bar=_tdConfirmBar(s); if(bar) wrap.lastElementChild.insertAdjacentHTML('afterbegin',bar); }   // v5.67
+  if(_tdDetailTab==='overview'&&!_tdDetailEditing&&!newLook){ const bar=_tdConfirmBar(s); if(bar) wrap.lastElementChild.insertAdjacentHTML('afterbegin',bar); }   // v5.67
   if(_tdDetailTab==='overview' && _tdDetailEditing){
     _tddPopulateEditDropdowns(s,ownerType);
     _tddSyncIltSetupReport();
@@ -24686,6 +24772,7 @@ function _tdLinkedIltProgress(s,editing){
   else if(current) guidance='Complete the remaining program follow-up.';
   else if(_tdSessionFullyClosed(s)) guidance='All session closeout requirements are complete.';
   const canNavigate=stage=>!editing&&!cancelled&&stage.tab&&stage.tab!=='overview'&&visible(stage.tab);
+  if(_tdNewLook(s)) return "";   // v5.72: the tabs show progress
   return `<section class="card td-ilt-progress" aria-labelledby="td-ilt-progress-title">
     <div class="td-ilt-progress-body"><div class="td-hh">${_tdHeadIcon('status','purple')}<h3 id="td-ilt-progress-title" style="padding-top:0">Session Progress</h3></div>
       ${leapStepper('Session Progress',stages.map(stage=>({
@@ -24726,7 +24813,7 @@ function _tdPlanDate(s,phase,r,ownTiming){
 }
 function _tdPlanWhen(s,phase,r){
   const date=_tdPlanDate(s,phase,r), text=date?Utils.esc(Utils.formatDate(date)):_lpDesignDueValue(phase,r)===''?'':'No date set';
-  const key=_tdActKey(r); if(!key||!_tdActCanEdit(s)) return text;
+  const key=_tdActKey(r); if(_tdPlanPlain||!key||!_tdActCanEdit(s)) return text;
   const moved=_tdActMoved(s,key);
   return `<button type="button" class="td-act-date${moved?' is-moved':''}" onclick="_tdActOpen('${phase}','${Utils.esc(key)}','date')" title="${moved?'Adjusted for this batch. Click to change.':'Change the date for this batch'}">${text||'Set date'}</button>`;
 }
@@ -24906,12 +24993,12 @@ function _tdPlanBox(tone,icon,title,count,body){
   return body?`<details class="td-plan-box td-${tone}" open><summary>${head}<span class="td-plan-chev" aria-hidden="true">${_lpIc(LP_IC.next,16)}</span></summary>${body}</details>`
     :`<section class="td-plan-box is-none td-${tone}"><div class="td-plan-bh">${head}</div></section>`;
 }
-function _tdTrainingPlanCard(s){
+function _tdTrainingPlanCard(s,design=false){
   const p=_tdPlanProgram(s); if(!p) return '';
   const esc=Utils.esc, full=Array.isArray(p.components), dur=m=>m?_lpDurationText(m):'0 min';
   const many=(n,m)=>`${n} activit${n===1?'y':'ies'} · ${m||0} min`;
   const rowsOf=phase=>phase==='pre'&&!_lpPhasePlan(p)?.preEnabled?[]:_lpDesignRows(p,phase);
-  const cols=_tdPlanCols(['pre','during','post'].some(ph=>rowsOf(ph).some(x=>x.item.responsible)),_tdActTracked(s));
+  const cols=_tdPlanCols(['pre','during','post'].some(ph=>rowsOf(ph).some(x=>x.item.responsible)),!design&&_tdActTracked(s));
   const given=s.status==='completed'?'<span class="td-act is-done">Delivered</span>':'';
   const shared=item=>({method:esc((item.methods||[]).map(_lpAgendaMethodName).filter(Boolean).join(', ')),
     obj:_lpObjIds(item).length?_lpObjChips(p,_lpObjIds(item)):'',req:_lpRequirementControls(item,'',_lpRequirementDisabled(item))});
@@ -24937,9 +25024,9 @@ function _tdTrainingPlanCard(s){
     _tdPlanRow(cols,{...shared(a),n:++no,title:esc(a.topic||'Untitled activity'),level:_lpDesignLevelBadge(planning[i]?.evaluation),timing:parts.length>1?`Part ${pi+1}`:'Session day',date:partDate(pi),mins:_lpMinutes(a.duration),status:given}):'').join('')}`).join('')
     +(checks.length?`<tr class="td-plan-part"><td colspan="${cols.length}">Evaluations during the session</td></tr>${checks.map(x=>evalRow('during',x,++no,parts.length===1?partDate(0):'')).join('')}`:'');
   const time=_lpDesignTime(p);
-  return `<section class="card td-plan" aria-labelledby="td-plan-title">
-    <div class="td-plan-hd td-hh">${_tdHeadIcon('list','blue')}<div><h3 id="td-plan-title">Training Plan</h3><div class="td-plan-sub">${esc(p.code||'Learning Program')} · ${esc(p.version||'v1')} · ${_tdActCanEdit(s)?'Mark activities and adjust dates for this batch. The design itself is edited in the Learning Library.':'View only. The design is edited in the Learning Library.'}</div></div></div>
-    ${_tdTrackStrip(s)}
+  return `<section class="${design?'':'card '}td-plan${design?' is-page':''}" aria-label="Training Design">
+    ${design?'':`<div class="td-plan-hd td-hh">${_tdHeadIcon('list','blue')}<div><h3 id="td-plan-title">Training Plan</h3><div class="td-plan-sub">${esc(p.code||'Learning Program')} · ${esc(p.version||'v1')} · ${_tdActCanEdit(s)?'Mark activities and adjust dates for this batch. The design itself is edited in the Learning Library.':'View only. The design is edited in the Learning Library.'}</div></div></div>
+    ${_tdTrackStrip(s)}`}
     ${full?`<div class="td-plan-sum"><div><small>Scheduled Session</small><b>${dur(time.during)}</b></div><div><small>Total Learning Time</small><b>${dur(time.net)}</b></div><div class="lp-dsum-alloc">${_lpAllocationHtml(p)}</div></div>
     ${_tdPlanBox('green','target','Learning Objectives',`${nTlo} TLO${nTlo===1?'':'s'} · ${nElo} ELO${nElo===1?'':'s'}`,objectives?`<div class="td-plan-obj">${objectives}</div>`:'')}
     ${side('pre','Pre-Training','amber','list')}`:'<p class="td-plan-note">This session was booked before LEAP kept the full design, so only its agenda and evaluations are shown.</p>'}
@@ -24961,6 +25048,132 @@ function _tdConfirmBar(s){
 }
 // Same checks as the form: it opens, is saved as Scheduled, and stays open with the list of issues if any remain.
 function _tdConfirmNow(){ tdDetailToggleEdit(); if(_tdDetailEditing) return tdDetailSave('scheduled'); }
+/* v5.72 (2026-12-22, per Sandra: "I don't want this to be very daunting for them" and "replicate how we design
+   the Training Library pages"). Built from the Library's own parts: the title bar, the tinted tiles, the tab row,
+   the page heading and the tinted cards. The Overview answers three things only: which session is this, what do
+   I do now, where are my materials. Everything else is one tab away. Nothing here stores anything new. */
+function _tdWorkspaceHeader(s){
+  const title=document.getElementById('page-title'), sub=document.getElementById('page-subtitle'), acts=document.getElementById('topbar-acts');
+  if(!title||document.getElementById('view-training-delivery')?.classList.contains('hidden')) return;
+  if(!s){ if(title.dataset.tdSession){ delete title.dataset.tdSession; title.textContent=PAGE_TITLES['training-delivery']; sub.textContent=PAGE_SUBTITLES['training-delivery']||''; acts.innerHTML=''; } return; }
+  const esc=Utils.esc, tone={tentative:'#fef3c7;color:#854d0e',scheduled:'#dbeafe;color:#1d4ed8',completed:'#dcfce7;color:#15803d',cancelled:'#f1f5f9;color:#475569'}[s.status]||'#f1f5f9;color:#475569';
+  title.dataset.tdSession='1'; title.textContent=s.trainingProgram||'Training Session';
+  sub.innerHTML=`<span class="lp-published-meta">${[s.code||'',s.batchNo?'Batch '+s.batchNo:'',_tdIsLinkedIltSession(s)?'Instructor-led':s.deliveryType||''].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}<span class="badge" style="background:${tone}">${esc(_tdSavedStatusLabel(s))}</span></span>`;
+  acts.innerHTML=_tdIsLinkedIltSession(s)&&_tdDetailTab==='overview'?_tdLinkedIltSetupActions(s,_tdDetailEditing,_tdCanEditSession(s))
+    :!_tdDetailEditing&&_tdCanEditSession(s)?`<button type="button" class="btn btn-secondary" onclick="tdDetailSwitchTab('overview');tdDetailToggleEdit()">${_tdIconSvg('edit3','currentColor',15)}Edit Session</button>`:'';
+}
+function _tdTimeText(t){ const m=/^(\d{1,2}):(\d{2})/.exec(t||''); if(!m) return ''; const h=Number(m[1]); return `${h%12||12}:${m[2]} ${h<12?'AM':'PM'}`; }
+function _tdWhenText(s){
+  const parts=(s.deliveryPartDates||[]).filter(x=>x?.date), n=parts.length;
+  if(n>1) return {day:`${Utils.formatDate(parts[0].date)} to ${Utils.formatDate(parts[n-1].date)}`,time:`${n} parts`};
+  const st=_tdTimeText(parts[0]?.startTime), en=_tdTimeText(parts[0]?.endTime);
+  return {day:s.trainingDate?Utils.formatDate(s.trainingDate):'Not set yet',time:st?st+(en?' to '+en:''):s.trainingDate?'Time not set':''};
+}
+function _tdSessionTiles(s){
+  const esc=Utils.esc, w=_tdWhenText(s), rows=SessionParticipantsDB.all().filter(x=>x.sessionId===s.id), days=_tdaDayList(s), multi=days.length>1;
+  const here=rows.filter(x=>!_tdaIsFullyAbsent(x,days,multi)).length, e=_tdSessionEval(s), who=_tdPersonName(s), cof=s.coFacilitatorId?_lpName(s.coFacilitatorId):s.coFacilitatorGuestName||'';
+  const tile=(label,value,sub,icon,tone,go)=>{ const tag=go?'button':'div';
+    return `<${tag} class="lp-published-metric lp-wiz-tone-${tone}"${go?` type="button" onclick="${go}"`:''}><span aria-hidden="true">${_lpIc(icon,20)}</span><div>${label}<strong>${esc(value)}</strong>${sub?`<small>${esc(sub)}</small>`:''}</div></${tag}>`; };
+  const open=s.status!=='tentative'&&s.status!=='cancelled';
+  return `<div class="lp-published-metrics">
+    ${tile('Training Date',w.day,w.time,LP_IC.cal,'blue')}
+    ${tile('Facilitator',who==='—'?'Not assigned':who.replace(' (Guest)',''),_tdReportWaived(s)?'SME-led':cof?'With '+cof:'',LP_IC.user,'purple')}
+    ${tile('Participants',rows.length?(s.status==='completed'?`${here} of ${rows.length}`:String(rows.length)):'None yet',rows.length?(s.status==='completed'?'attended':'on the roster'):'',LP_IC.users,'green',open?"tdDetailSwitchTab('attendance')":'')}
+    ${tile('Evaluation',e.label,e.key==='done'&&e.date?Utils.formatDate(e.date):e.key==='hidden'?'Visible to the facilitator and admins':e.key==='later'?'After the training':e.sme&&e.key==='open'?'SME observation':'',LP_IC.accreditation,e.key==='done'?'green':'amber',open&&e.tab?`tdDetailSwitchTab('${e.tab}')`:'')}
+  </div>`;
+}
+function _tdTabState(s,id){
+  if(s.status==='tentative'||s.status==='cancelled') return null;
+  if(id==='checklist'){ const row=SessionChecklistDB.all().find(x=>x.sessionId===s.id), it=!row?[]:[_tdcklScheduleAutoItem(s),..._tdcklItemsWithStatus(s,row)].filter(Boolean).filter(x=>x._status!=='na'), n=it.filter(x=>x._status==='completed').length; return it.length?{done:n===it.length,text:`${n}/${it.length}`}:null; }
+  if(id==='attendance') return {done:s.status==='completed',text:_tdStatus(s)==='In Progress'?'In progress':''};
+  if(id==='report'){ const r=TrainingReportsDB.all().find(x=>x.sessionId===s.id); return {done:['submitted','approved'].includes(r?.status),text:s.status!=='completed'?'':r?.status==='awaiting_email'?'Confirm email':'To do'}; }
+  if(id==='sme-obs') return {done:_smeObsDone(s),text:''};
+  if(id==='follow'){ const l=_tdActList(s,'post').filter(x=>x.r.src!=='l1'), n=l.filter(x=>x.done).length; return l.length?{done:n===l.length,text:s.status==='completed'?`${n}/${l.length}`:''}:null; }
+  return null;
+}
+function _tdSessionTabs(s,tabs){
+  const more=tabs.filter(t=>t.id==='trainer-eval'||t.id==='audit'), on=more.find(t=>t.id===_tdDetailTab);
+  const btn=t=>{ const st=_tdTabState(s,t.id), act=t.id===_tdDetailTab;
+    return `<button type="button" class="eval-tab${act?' active':''}"${act?' aria-current="page"':''} onclick="tdDetailSwitchTab('${t.id}')">${Utils.esc(t.label)}${st?.done?`<span class="td-tab-ok" role="img" aria-label="Done">${_lpIc('<path d="m5 12.5 4.5 4.5L19 7.5"/>',13)}</span>`:st?.text?`<span class="td-tab-n">${st.text}</span>`:''}</button>`; };
+  return `<nav class="lp-published-tabs" aria-label="Session">${tabs.filter(t=>!more.includes(t)).map(btn).join('')}${more.length>1?`<details class="td-more" onfocusout="if(!this.contains(event.relatedTarget)) this.open=false"><summary class="eval-tab${on?' active':''}">${on?Utils.esc(on.label):'More'} ${_lpIc('<path d="m6 9 6 6 6-6"/>',13)}</summary><div>${more.map(t=>`<button type="button" onclick="tdDetailSwitchTab('${t.id}')">${Utils.esc(t.label)}</button>`).join('')}</div></details>`:more.map(btn).join('')}</nav>`;
+}
+function _tdCard(title,icon,tone,body,meta=''){ return `<section class="card lp-wiz-section lp-wiz-tone-${tone}"><div class="lp-wiz-section-hd"><span class="lp-wiz-icon" aria-hidden="true">${_lpIc(icon,18)}</span><h3>${title}</h3>${meta?`<div class="lp-wiz-section-actions">${meta}</div>`:''}</div><div class="lp-wiz-section-body">${body}</div></section>`; }
+/* What the person should do now. Only the current stage is listed; later stages get one line. */
+function _tdNextSteps(s){
+  const esc=Utils.esc, can=_tdCanEditSession(s), today=_todayStr(), end=_tdSessionEndDate(s)||'', start=s.trainingDate||'';
+  const item=(title,sub,btn,go,o={})=>({title,sub,btn,go,...o}), tab=(t,label='Open')=>[label,`tdDetailSwitchTab('${t}')`];
+  if(s.status==='cancelled') return {lead:'This session is cancelled. There is nothing to do.',items:[]};
+  if(s.status==='tentative'){
+    const c=_tdConfirmState(s), ready=!c?.need.length;
+    return {lead:ready?'Everything is filled in. Confirm once the date is final.':'This session is tentative. Add what is missing, then confirm the schedule.',items:ready?[item('Confirm the schedule','Opens the checklist and delivery pages','Confirm Schedule','_tdConfirmNow()',{main:true})]
+      :c.need.map((n,i)=>item('Add the '+n,'',i?'':'Add Details','tdDetailToggleEdit()',{main:!i}))};
+  }
+  const items=[], row=SessionChecklistDB.all().find(x=>x.sessionId===s.id), hasCkl=!_tdReportWaived(s)&&s.checklistTemplateId&&s.checklistTemplateId!==CKTPL_NONE_SENTINEL&&s.deliveryType==='ILT';
+  const ckl=phase=>{
+    if(!hasCkl) return []; if(!row) return phase==='pre'?[item('Start the trainer checklist','Your preparation tasks',...tab('checklist'))]:[];
+    return _tdcklItemsWithStatus(s,row).filter(x=>x.phase===phase&&!x._kind&&x._status==='not_started').map(x=>{
+      const roster=x.task.trim().toLowerCase()==='participant roster confirmed'&&Object.hasOwn(s,'rosterConfirmedOn'), lock=_tdcklPhaseLocked(s,phase);
+      return item(x.task,x._target?'Recommended by '+Utils.formatDate(x._target):'',lock?'':roster?'Confirm':'Mark Done',roster?`_tdNsRoster('${esc(row.id)}',${x._i},this)`:`_tdcklConfirmStatus('${esc(row.id)}',${x._i},'done',this)`,{d:x._target||'',roster:roster&&!lock,help:x.description||''}); }); };
+  const pre=_tdActList(s,'pre').filter(x=>!x.done).map(x=>{ const d=_tdPlanDate(s,'pre',x.r), sub=d?`Pre-training · Due ${Utils.formatDate(d)}`:'Pre-training';
+    return x.r.src==='l2'?item(x.title,sub+(x.scores?.total?` · ${x.scores.have} of ${x.scores.total} scored`:''),...tab('assessments','Enter Scores'),{d}):item(x.title,sub,_tdActCanEdit(s)&&x.key?'Mark Done':'',`_tdActOpen('pre','${esc(x.key)}','done')`,{d}); });
+  const byDate=l=>l.sort((a,b)=>(a.d||'9').localeCompare(b.d||'9'));
+  if(s.status==='scheduled'){
+    const prep=byDate([...ckl('pre'),...pre]);
+    if(!start||today<start) return {lead:prep.length?`Get ready for ${start?Utils.formatDate(start):'the training'}.`:`You are ready. Delivery opens on ${Utils.formatDate(start)}.`,items:prep,all:hasCkl?'checklist':'',later:'Delivery, the training report and follow-through come after the training.'};
+    const rows=SessionParticipantsDB.all().filter(x=>x.sessionId===s.id), rd=_tdaDeliveryCompletionReadiness(s,rows), topics=_tdTopicsNeed(s);
+    if(!rows.length||rd.pendingCount||rd.missingDept) items.push(item('Record attendance',rows.length?`${rows.length} on the roster${rd.pendingCount?` · ${rd.pendingCount} pending`:''}`:'Add the participants first',...tab('attendance')));
+    if(topics) items.push(item('Confirm the topics covered',`${topics} topic${topics===1?'':'s'} · fills in the training report`,'Open',"_tdGoPart('attendance','td-sec-topics')"));
+    if(rd.l2Required&&(rd.missingScores||!rows.length)) items.push(item('Enter the session-day scores',rows.length?`${rd.missingScores} still missing`:'',...tab('assessments')));
+    if(!rd.recordingReady) items.push(item('Add the recording link','Or request an exemption','Add',"_tdGoPart('attendance','td-sec-rec')"));
+    if(!items.length) items.push(today<end?item('Continue delivery',`Delivery can be completed on ${Utils.formatDate(end)}`,...tab('attendance')):item('Mark delivery complete','Everything needed is in',...tab('attendance'),{main:true}));
+    return {lead:today<=end?'Finish these to complete delivery.':'The training date has passed. Finish these to complete delivery.',items:[...items,...prep],all:hasCkl&&prep.length?'checklist':'',later:'The training report opens once delivery is complete.'};
+  }
+  const rep=TrainingReportsDB.all().find(x=>x.sessionId===s.id), waived=_tdReportWaived(s);
+  if(!['submitted','approved'].includes(rep?.status)) items.push(rep?.status==='awaiting_email'?item('Confirm the report email','Enter the date it was sent in Outlook','Confirm',"tdDetailSwitchTab('report')",{main:true}):item(waived?'Submit the survey results':'Complete the training report',rep?.status==='returned'?'Returned for changes':'Learner reaction, summary and next actions',...tab('report'),{main:true}));
+  if(_tdSmeObsRequired(s)&&!_smeObsDone(s)) items.push(item('Complete the SME observation','Needed to close this session',...tab('sme-obs')));
+  const post=_tdActList(s,'post').filter(x=>x.r.src!=='l1'&&!x.done).map(x=>{ const d=_tdPlanDate(s,'post',x.r), n=x.r.src==='l4'||!_tdLearnerMode(s)?null:_tdLrnStat(s,x.r);
+    return item(x.title,[d?(d<=today?'Due ':'')+Utils.formatDate(d):'No date set',n?`${n.have} of ${n.total} learners`:''].filter(Boolean).join(' · '),'Open',x.r.src!=='l4'&&_tdLrnKey(x.r)&&_tdLearnerMode(s)?`_tdGoLearners('${esc(_tdLrnKey(x.r))}')`:`tdDetailSwitchTab('${x.r.src==='l4'?'l4eval':'follow'}')`,{d}); });
+  if(!_tdActList(s,'post').length&&_tdL3Applicable(s)&&!_tdL3Complete(s)) post.push(item('L3 evaluation',s.l3DueDate?'Due '+Utils.formatDate(s.l3DueDate):'',...tab('l3eval'),{d:s.l3DueDate||''}));
+  byDate(post); const due=post.filter(x=>x.d&&x.d<=today), next=post.filter(x=>!(x.d&&x.d<=today));
+  const now=[...items,...due,...ckl('post')];
+  if(now.length) return {lead:'Finish these next.',items:now,all:due.length?'follow':'',later:next.length?`Coming up: ${next[0].title}${next[0].d?', '+Utils.formatDate(next[0].d):''}.`:''};
+  if(next.length) return {lead:'Nothing is due now. These are coming up.',items:next,quiet:true,all:'follow'};
+  return {lead:_tdSessionFullyClosed(s)?'All done. This session is fully closed.':'There is nothing left for you to do here.',items:[]};
+}
+function _tdGoPart(tab,part){ tdDetailSwitchTab(tab); _tdShowPart(part); }
+async function _tdNsRoster(rowId,index,btn){
+  const s=TrSessionDB.byId(_tdDetailId), v=document.getElementById('td-ns-roster')?.value; if(!s) return;
+  if(!v||v>_todayStr()){ toast(v?'The date cannot be in the future.':'Enter the date you received the roster.','error'); document.getElementById('td-ns-roster')?.focus(); return; }
+  btn.disabled=true;
+  try{ if(s.rosterConfirmedOn!==v) await TrSessionDB.update(s.id,{rosterConfirmedOn:v}); await _tdcklWriteAction(rowId,index,'done',btn); }catch(e){ btn.disabled=false; }
+}
+function _tdIltChecklistLike(s){ return s.status==='completed'||_tdVisibleDetailTabs(s,false,_tdFieldGroup(s.deliveryType)).some(t=>t.id==='checklist'); }
+function _tdSessionOverview(s){
+  const esc=Utils.esc, n=_tdNextSteps(s), can=_tdCanEditSession(s), max=_tdIltChecklistLike(s)?4:99, shown=n.items.slice(0,max), over=n.items.length-shown.length;
+  const act=x=>!x.btn||(!can&&/Mark Done|Confirm|Add/.test(x.btn))?'':`<button type="button" class="btn ${x.main?'btn-primary':'btn-secondary'}" onclick="${esc(x.go)}">${x.btn}</button>`;
+  const steps=`<p class="td-ns-lead">${n.items.length?'':_lpIc(LP_IC.status,18)}${esc(n.lead)}</p>${shown.length?`<ol class="td-ns">${shown.map(x=>`<li><div><strong${x.help?` title="${esc(x.help)}"`:''}>${esc(x.title)}</strong>${x.sub?`<span>${esc(x.sub)}</span>`:''}</div>${x.roster&&can?`<label class="lp-sr" for="td-ns-roster">Date the roster was received</label><input type="date" id="td-ns-roster" class="form-control" title="Date the roster was received" max="${_todayStr()}" value="${esc(s.rosterConfirmedOn||'')}">`:''}${act(x)}</li>`).join('')}</ol>`:''}
+    ${over>0?`<button type="button" class="lp-link-btn" onclick="tdDetailSwitchTab('${n.all||'checklist'}')">View ${over} more →</button>`:n.quiet?`<button type="button" class="lp-link-btn" onclick="tdDetailSwitchTab('follow')">View all follow-through →</button>`:''}${n.later?`<p class="td-ns-later">${esc(n.later)}</p>`:''}`;
+  const kv=(l,v)=>`<div><div class="lp-detail-label">${l}</div><div class="lp-detail-value">${v||'Not set'}</div></div>`;
+  const parts=(s.deliveryPartDates||[]).filter(x=>x?.date);
+  const details=`<div class="td-kv">${kv('Venue',esc(_venueDisplayName(s)||''))}${kv('Delivery Method',esc(Sel.nameOf(Store.MODALS,s.modalityId)||''))}${kv('Audience',esc((s.audience||[]).join(', ')))}${parts.length>1?`<div class="is-wide"><div class="lp-detail-label">Schedule</div>${parts.map((x,i)=>`<div class="lp-detail-value">Part ${i+1}: ${esc(Utils.formatDate(x.date))}${x.startTime?`, ${_tdTimeText(x.startTime)}${x.endTime?' to '+_tdTimeText(x.endTime):''}`:''}</div>`).join('')}</div>`:''}${s.sessionNotes?`<div class="is-wide"><div class="lp-detail-label">Session Notes</div><div class="lp-detail-value" style="white-space:pre-wrap">${esc(s.sessionNotes)}</div></div>`:''}</div>${_tdEnrollNote(s)}`;
+  const p=_tdPlanProgram(s)||{}, folder=_lpSafeResourceUrl(p.resourceUrl??LearningProgramDB.byId(s.programId)?.resourceUrl), lms=_lpLmsUrl(p.lmsCourseUrl), rec=_lpSafeResourceUrl(s.recordingLink);
+  const ext=(u,t,ic)=>u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${_lpIc(ic,17)}<span>${t}</span>${_lpIc('<path d="M14 5h5v5M19 5l-8 8M10 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/>',14)}</a>`:'';
+  const res=(p.learningResources||[]).filter(x=>(x?.title||'').trim()).length;
+  const links=`<div class="td-links">${_tdPlanProgram(s)?`<button type="button" onclick="tdDetailSwitchTab('design')">${_lpIc(LP_IC.list,17)}<span>Training Design${res?` and ${res} resource${res===1?'':'s'}`:''}</span>${_lpIc(LP_IC.next,14)}</button>`:''}${ext(rec,'Session Recording',LP_IC.screen)}${ext(folder,'Project Folder',LP_IC.folder)}${ext(lms,'DermoU Course',LP_IC.layers)}</div>`;
+  return `<div class="lp-wiz-heading"><h2 class="lp-wz-t">Overview</h2></div><div class="td-ov">
+    ${_tdCard('Next Steps',LP_IC.checks,'blue',steps,n.items.length&&!n.quiet?`${n.items.length} to do`:'')}
+    <div class="td-ov-side">${_tdCard('Session Details',LP_IC.info,'purple',details)}${_tdCard('Training Resources',LP_IC.folder,'pink',links)}</div></div>`;
+}
+let _tdPlanPlain=false;   // the Training Design tab shows dates as text; they are changed where the work is done
+function _tdDesignPage(s){
+  _tdPlanPlain=true; let body=''; try{ body=_tdTrainingPlanCard(s,true); } finally{ _tdPlanPlain=false; }
+  return `<div class="lp-wiz-heading"><h2 class="lp-wz-t">Training Design</h2><button type="button" class="btn btn-secondary btn-sm" onclick="guardedLeave(()=>{showView('learning-programs');lpOpen('${Utils.esc(s.programId)}');})">Open in Learning Library</button></div>${body||'<p class="lp-muted">No design was kept for this session.</p>'}`;
+}
+function _tdPreWorkCard(s){
+  const list=_tdActList(s,'pre'); if(!list.length) return '';
+  const cols=[['title','Activity',42],['level','Level',10],['date','Date',22,'is-when'],['status','Status',26]];
+  return `<div class="td-plan" style="padding:0;margin-top:14px"><div class="td-plan-box td-amber"><div class="td-plan-bh">${_lpIc(LP_IC.list,18)}<h4>Pre-Training Activities</h4><span class="td-plan-count">${list.filter(x=>x.done).length} of ${list.length} done</span></div>${_tdPlanTable(cols,list.map(x=>_tdPlanRow(cols,{title:Utils.esc(x.title),level:_lpDesignLevelBadge(_lpDesignRowLevel(x.r)),date:_tdPlanWhen(s,'pre',x.r),status:_tdActCell(s,'pre',x.r)})).join(''))}</div></div>`;
+}
 function _tdLinkedIltSetup(s,editing){
   return `<div class="td-ilt-setup" id="tdd-session-info-card">
     ${_tdLinkedIltProgress(s,editing)}
@@ -24971,7 +25184,6 @@ function _tdLinkedIltSetup(s,editing){
       </div>
       ${_tdLinkedSessionInfoCard(s,editing,true)}
     </div>
-    ${_tdTrainingPlanCard(s)}
   </div>`;
 }
 
@@ -24991,6 +25203,7 @@ function _tdLinkedIltSetupActions(s,editing,canEdit){
 
 function _tdLinkedProgramSessionOverview(s,ownerType,personLabel,personName){
   const editing=!!_tdDetailEditing;
+  if(!editing&&_tdNewLook(s)) return _tdSessionOverview(s);
   if(_tdIsLinkedIltSession(s)) return _tdLinkedIltSetup(s,editing);
   return `<style>
     @media(max-width:1100px){.td-linked-main-grid{grid-template-columns:1fr!important}.td-linked-workflow-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
@@ -25001,7 +25214,6 @@ function _tdLinkedProgramSessionOverview(s,ownerType,personLabel,personName){
     <div style="display:grid;gap:16px">${_tdLinkedProgramSummaryCard(s)}${_tdLinkedScheduleCard(s,editing)}</div>
     ${_tdLinkedSessionInfoCard(s,editing)}
   </div>
-  <div style="margin-top:16px">${_tdTrainingPlanCard(s)}</div>
   ${_tdLinkedWorkflowTiles(s)}
   ${editing?`<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn btn-secondary btn-sm" onclick="tdDetailCancelEdit()">Cancel</button><button class="btn btn-primary btn-sm" id="tdd-save-btn" onclick="tdDetailSave()">Save Session</button></div>`:''}`;
 }
