@@ -201,6 +201,8 @@ Making Method drive Level needs one unified method list where each entry carries
 
 **Tested before release** with stand-in data while running as Live: every page opens for an admin and a trainer; booking, delivery, topics, report. Not tested by the agent while signed in to Live.
 
+**v5.95 released to Live (23 Dec 2026, approved by the owner: "for now please apply to live").** Covers everything logged from v5.81 to v5.95: the Training Calendar homepage and session page changes, participant template and Bulk Upload, self-led program set-up, Learning Methods by delivery type and group, and learning objectives required to publish. The rows below marked Preview only for these versions are now live. All related migrations were applied before the release. Previous Live file: v5.80a, commit `e0118e6`, md5 `48e4db8d…`, also saved in the owner's project folder. Knowledge Base, Compliance and QA Calibration stay Preview only.
+
 **v5.80a hotfix (22 Dec 2026, approved by the owner).** Department Performance failed to build after release: since v5.78, `_dpKg` used `.map(_dpKgSession)`, so the row index was passed as the `rows` roster. Now `.map(s=>_dpKgSession(s))`. No data, formula or target changed. Fixed in Preview first, then copied to Live. The pre-release tests missed it because the page catches the error and shows a message instead of throwing; future checks must also look for "Something went wrong building this view".
 
 ---
