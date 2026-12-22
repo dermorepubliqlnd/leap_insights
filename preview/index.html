@@ -2376,6 +2376,26 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
 .tdckl-item-tool:hover{background:#e2e8f0}
 
 .td-ilt-optional-eval{margin-top:6px}
+/* v5.61 Training Plan on the session Overview */
+.td-plan{padding:16px 20px;container:td-plan / inline-size}
+.td-plan-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.td-plan-hd h3{font-size:15px;margin:0;font-weight:700;color:var(--text)}
+.td-plan-sub{font-size:12px;color:var(--text2);margin-top:3px}
+.td-plan h4{font-size:13px;font-weight:700;color:var(--text);margin:0;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.td-plan h4 small{font-size:12px;font-weight:400;color:var(--text2)}
+.td-plan-sec{margin-top:16px;padding-top:14px;border-top:1px solid var(--border-lt)}
+.td-plan-none{font-size:12.5px;color:var(--text2);margin:6px 0 0}
+.td-plan-obj{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:13px;line-height:1.45}
+.td-plan-obj li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px}
+.td-plan-obj li.is-elo{padding-left:20px}
+.td-plan-obj b{font-size:12px;color:var(--text2);font-weight:600;padding-top:1px}
+.td-plan-scroll{overflow-x:auto}
+.td-plan table{width:100%;min-width:620px;border-collapse:collapse;table-layout:fixed;font-size:13px;margin-top:6px}
+.td-plan th{text-align:left;font-size:12px;font-weight:600;color:var(--text2);padding:6px 10px 6px 0}
+.td-plan td{padding:9px 10px 9px 0;border-top:1px solid var(--border-lt);vertical-align:top;overflow-wrap:anywhere;color:var(--text)}
+.td-plan .is-num{text-align:right;font-variant-numeric:tabular-nums}
+.td-plan td small{display:block;font-size:12px;color:var(--text2);margin-top:2px}
+.td-plan-part td{background:#f8fafc;font-weight:600;font-size:12px;color:var(--text2);padding-left:10px}
 .td-ilt-status-badge[data-status=scheduled]{background:#dbeafe;color:#164287;border-color:#7aa2df}
 .td-ilt-status-badge[data-status=completed]{background:#dcfce7;color:#17653a;border-color:#5db584}
 .td-ilt-status-badge[data-status=cancelled]{background:#fee2e2;color:#991b1b;border-color:#e98a8a}
@@ -24079,6 +24099,66 @@ function _tdLinkedIltProgress(s,editing){
   </section>`;
 }
 
+/* v5.61 (2026-12-22, per Sandra): the session shows the training design it holds - objectives and
+   every activity before, during and after - read only. It reads the session's OWN copy, never the
+   current program, so it always matches what this batch was booked on. Tracking (marking an activity
+   done) is the later step and is deliberately not hinted at here. Nothing is written. */
+function _tdPlanProgram(s){
+  const snap=s.programInfoSnapshot||{};
+  if(!Object.keys(snap).length) return null;
+  const p=JSON.parse(JSON.stringify(snap)), plan=s.evaluationPlan||{};
+  p.evaluationConfig=JSON.parse(JSON.stringify(Object.keys(plan).length?plan:(snap.evaluationConfig||{})));
+  if(!Array.isArray(p.assessments)) p.assessments=JSON.parse(JSON.stringify(s.assessments||[]));
+  p.agenda=Array.isArray(p.agenda)?p.agenda:[];
+  return p;
+}
+function _tdPlanWhen(s,phase,r){
+  const start=s.trainingDate||'', end=_tdSessionEndDate(s)||'';
+  const raw=_lpDesignDueValue(phase,r), n=raw===''?null:Number(raw);
+  const saved=r.src==='l3'?s.l3Followups?.[r.i]?.dueDate:r.src==='l4'?s.l4Results?.[r.i]?.dueDate:r.src==='l2'&&phase==='post'?s.assessments?.[r.i]?.retentionDueDate:null;
+  const base=phase==='pre'?start:end;
+  const date=saved||(n!=null&&Number.isFinite(n)&&base?_tdl3AddDays(base,phase==='pre'?-n:n):'');
+  const rule=n==null||!Number.isFinite(n)?'':_lpDesignDueLabel(raw,phase==='pre'?'before':'after');
+  if(!date) return Utils.esc(rule||'No date set');
+  return `${Utils.esc(Utils.formatDate(date))}${rule?`<small>${Utils.esc(rule)}</small>`:''}`;
+}
+function _tdPlanTable(head,rows){
+  return `<div class="td-plan-scroll"><table><colgroup><col style="width:40%"><col style="width:9%"><col style="width:21%"><col style="width:12%"><col style="width:18%"></colgroup>
+    <thead><tr><th scope="col">Activity</th><th scope="col">Level</th><th scope="col">Requirement</th><th scope="col" class="is-num">Minutes</th><th scope="col" style="padding-left:18px">${head}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function _tdPlanRow(title,methods,level,item,minutes,when){
+  const names=(methods||[]).map(_lpAgendaMethodName).filter(Boolean).join(', ');
+  const mins=_lpMinutes(minutes);
+  return `<tr><td>${Utils.esc(title||'Untitled activity')}${names?`<small>${Utils.esc(names)}</small>`:''}</td><td>${_lpDesignLevelBadge(level)||'&mdash;'}</td><td>${_lpRequirementControls(item,'',_lpRequirementDisabled(item))}</td><td class="is-num">${mins||'&mdash;'}</td><td style="padding-left:18px">${when}</td></tr>`;
+}
+function _tdTrainingPlanCard(s){
+  const p=_tdPlanProgram(s); if(!p) return '';
+  const esc=Utils.esc, full=Array.isArray(p.components), none=t=>`<p class="td-plan-none">${t}</p>`;
+  const tlos=_lpTlos(_lpObjectives(p)).filter(t=>(t.text||'').trim()||(t.elos||[]).some(e=>(e.text||'').trim()));
+  const objectives=tlos.length?`<ul class="td-plan-obj">${tlos.map((t,ti)=>`<li><b>TLO ${ti+1}</b><span>${esc(t.text||'')}</span></li>${(t.elos||[]).filter(e=>(e.text||'').trim()).map((e,ei)=>`<li class="is-elo"><b>ELO ${ti+1}.${ei+1}</b><span>${esc(e.text)}</span></li>`).join('')}`).join('')}</ul>`:none('No learning objectives in the program.');
+  const count=(n,m)=>`<small>${n} activit${n===1?'y':'ies'}${m?` · ${m} min`:''}</small>`;
+  const side=(phase,title)=>{
+    const rows=phase==='pre'&&!_lpPhasePlan(p)?.preEnabled?[]:_lpDesignRows(p,phase);
+    const mins=rows.reduce((n,x)=>n+(_lpMinutes(x.item.minutes)||0),0);
+    return `<div class="td-plan-sec"><h4>${title}${rows.length?count(rows.length,mins):''}</h4>${rows.length?_tdPlanTable('Due date',rows.map(x=>_tdPlanRow(_lpDesignRowTitle(x),x.item.methods,_lpDesignRowLevel(x),x.item,x.item.minutes,_tdPlanWhen(s,phase,x))).join('')):none(`No ${title.toLowerCase()} activities in the program.`)}</div>`;
+  };
+  const planning=_lpAgendaPlanning(p), parts=_tdLinkedDeliveryPlan(s,p);
+  const partDate=i=>s.deliveryPartDates?.[i]?.date||(parts.length===1?s.trainingDate:'')||'';
+  const agendaRow=(a,i)=>_tdPlanRow(a.topic,a.methods,planning[i]?.evaluation,a,a.duration,partDate((Number(a.part)||1)-1)?esc(Utils.formatDate(partDate((Number(a.part)||1)-1))):'No date set');
+  const during=parts.map((part,pi)=>{
+    const items=p.agenda.map((a,i)=>({a,i})).filter(x=>(Number(x.a.part)||1)===pi+1);
+    return `${parts.length>1?`<tr class="td-plan-part"><td colspan="5">Part ${pi+1}</td></tr>`:''}${items.map(x=>agendaRow(x.a,x.i)).join('')}`;
+  }).join('');
+  const checks=_lpDesignRows(p,'during').map(x=>_tdPlanRow(_lpDesignRowTitle(x),x.item.methods,_lpDesignRowLevel(x),x.item,x.item.minutes,'During the session')).join('');
+  const nDuring=p.agenda.length+_lpDesignRows(p,'during').length;
+  return `<section class="card td-plan" aria-labelledby="td-plan-title">
+    <div class="td-plan-hd"><div><h3 id="td-plan-title">Training Plan</h3><div class="td-plan-sub">${esc(p.code||'Learning Program')} · ${esc(p.version||'v1')} · View only. The design is edited in the Learning Library.</div></div></div>
+    ${full?`<div class="td-plan-sec"><h4>Learning Objectives</h4>${objectives}</div>${side('pre','Pre-Training')}`:none('This session was booked before LEAP kept the full design, so only its agenda and evaluations are shown.')}
+    <div class="td-plan-sec"><h4>During Training${count(nDuring,_lpAgendaMinutes(p.agenda))}</h4>${during||checks?_tdPlanTable('Date',during+checks):none('No agenda in the program.')}</div>
+    ${full||_lpDesignRows(p,'post').length?side('post','Post-Training'):''}
+  </section>`;
+}
+
 function _tdLinkedIltSetup(s,editing){
   return `<div class="td-ilt-setup" id="tdd-session-info-card">
     ${_tdLinkedIltProgress(s,editing)}
@@ -24089,6 +24169,7 @@ function _tdLinkedIltSetup(s,editing){
       </div>
       ${_tdLinkedSessionInfoCard(s,editing,true)}
     </div>
+    ${_tdTrainingPlanCard(s)}
   </div>`;
 }
 
@@ -24118,6 +24199,7 @@ function _tdLinkedProgramSessionOverview(s,ownerType,personLabel,personName){
     <div style="display:grid;gap:16px">${_tdLinkedProgramSummaryCard(s)}${_tdLinkedScheduleCard(s,editing)}</div>
     ${_tdLinkedSessionInfoCard(s,editing)}
   </div>
+  <div style="margin-top:16px">${_tdTrainingPlanCard(s)}</div>
   ${_tdLinkedWorkflowTiles(s)}
   ${editing?`<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn btn-secondary btn-sm" onclick="tdDetailCancelEdit()">Cancel</button><button class="btn btn-primary btn-sm" id="tdd-save-btn" onclick="tdDetailSave()">Save Session</button></div>`:''}`;
 }
@@ -25179,7 +25261,9 @@ function _tddClearCofacGuest(){
 // in that case the snapshot below just reads back the values the form was already rendered with,
 // so the re-render is a harmless no-op rebuild of the same branch.
 function _tddToggleTypeFields(){
-  const dt=document.getElementById('tdd-type').value;
+  // v5.61: a program session's form has no Format field (the program sets it), so there is nothing to
+  // rebuild. Without this check every Edit click on one ended in an error.
+  const dt=document.getElementById('tdd-type')?.value; if(!dt) return;
   const original=TrSessionDB.byId(_tdDetailId);
   if(!original) return;
   // Specific Dates (2026-08-19/20): VILT/Ad-hoc have no date-range concept at all, so force the
