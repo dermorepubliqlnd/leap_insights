@@ -2455,6 +2455,17 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
 .lp-l3-who{font-size:12px;color:var(--text2);margin-top:2px}
 .lp-l3-cover{display:grid;gap:4px;margin-top:4px}
 #modal-td-type-pick .form-label{display:block}#modal-td-type-pick .modal-foot{justify-content:space-between}#modal-td-type-pick .ov-seg button.on{background:var(--pri);color:#fff}.td-new-hint{font-size:12.5px;line-height:1.5;color:var(--text2);margin-top:6px}.td-new-hint:empty{display:none}.td-new-hint .is-warn{color:#92400e;font-weight:500}
+/* v5.75 booking form */
+.td-cofac-row{display:flex;align-items:center;gap:10px;min-height:31px;margin-top:2px;font-size:12.5px;color:var(--text2)}.td-cofac-row>div{flex:1;min-width:0}
+.td-cofac-row .switch input:focus-visible+.sw-track{outline:2px solid var(--pri);outline-offset:2px}
+.td-inc{padding:18px 20px}.td-inc .td-hh a{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--pri);text-decoration:none}
+.td-inc-for{margin:10px 0 0;font-size:12.5px;color:var(--text2)}.td-inc-for b{color:var(--text);font-weight:600}
+.td-inc-row{display:flex;gap:12px;margin-top:12px}.td-inc-row>span{flex:none;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center}.td-inc-row>div{flex:1;min-width:0;padding-bottom:2px}
+.td-inc-amber>span{background:#fdf1dd;color:#8a4b00}.td-inc-blue>span{background:#e6effb;color:#1d4ed8}.td-inc-purple>span{background:#ece8fd;color:#6d28d9}
+.td-inc-row strong{display:block;font-size:13.5px}.td-inc-row small{display:block;font-size:12.5px;color:var(--text2);margin-top:1px}.td-inc-row small b{color:var(--text);font-weight:600}
+.td-inc ul,.td-inc ol{list-style:none;margin:4px 0 0;padding:0}.td-inc li{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12.5px;border-top:1px solid var(--border-lt)}.td-inc ul li:first-child{border-top:0}
+.td-inc li>span:first-child,.td-inc ol li>span{flex:1;min-width:0}.td-inc time{font-variant-numeric:tabular-nums;color:var(--text2);white-space:nowrap}.td-inc ul time{min-width:92px;text-align:right}.td-inc ol time{width:68px}.td-inc ol time:empty{display:none}.td-inc ol small{color:var(--text2)}.td-inc .is-part{font-weight:600;color:var(--pri)}
+.td-inc details{margin-top:12px;border-top:1px solid var(--border-lt);padding-top:10px}.td-inc summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--pri)}
 /* v5.72 session pages, on the Learning Library's parts */
 .td-session-body{min-width:0}
 button.lp-published-metric{font:inherit;font-size:12px;text-align:left;cursor:pointer;color:inherit}
@@ -19290,7 +19301,7 @@ async function _tdCreateFromTypePick(deliveryType,programId=''){
     openTrainingDetail(rec.id);
     tdDetailToggleEdit();
     const firstDay=program?_tdNewDate():'', dayInput=document.getElementById('tdd-part-date-0');
-    if(firstDay&&dayInput){ dayInput.value=firstDay; _tddFacilitatorDateChanged(); }   // v5.65: carried over; saved with the rest of the form
+    if(firstDay&&dayInput){ dayInput.value=firstDay; dayInput.dispatchEvent(new Event('input',{bubbles:true})); _tddFacilitatorDateChanged(); }   // v5.65: carried over; saved with the rest of the form
   }catch(e){
     if(errEl){ errEl.textContent=e.message||'Could not create the training record. Please try again.'; errEl.classList.remove('hidden'); }
   }finally{ if(go) go.disabled=false; }
@@ -19481,7 +19492,7 @@ async function tdDetailSave(statusChoice,trigger){
   const smeLedPick=iltLayout&&isGuestTrainer;
   // Same Guest fallback pattern extended to Co-Facilitator (Phase46, 2026-08-06): mutually
   // exclusive with coFacilitatorId.
-  const cofacSelVal=document.getElementById('tdd-cofacilitator')?.value||'';
+  const cofacSelVal=_tddCofacOn()===false?'':document.getElementById('tdd-cofacilitator')?.value||'';
   const isGuestCofac=(grp==='trainer'||grp==='adhoc')&&cofacSelVal==='__SME__';
   // Specific Dates (2026-08-19/20, per Sandra): only meaningful where _tdShowsDateRange applies
   // (ILT/Self-led/External) AND the draft toggle is currently set to 'specific' -- everything else
@@ -19590,6 +19601,7 @@ async function tdDetailSave(statusChoice,trigger){
     }
   }
   if(smeLedPick&&d.reportRequired===false||smeLedPick&&d.reportRequired==null&&_tdReportWaived(s)) d.smeObservationRequired=document.getElementById('tdd-sme-mode')?.value!=='independent';   // v5.65
+  if(_tddCofacOn()&&!smeLedPick&&d.status!=='cancelled'&&!d.coFacilitatorId&&!d.coFacilitatorGuestName) errs.push('Choose the co-facilitator, or turn the switch off.');
   if(smeLedPick&&!d.coFacilitatorId&&d.status!=='tentative'&&d.status!=='cancelled') errs.push('Choose the accountable L&D person for this SME-led session.');
   // L3 due date: recomputed off THIS save's own dates whenever required and not yet completed, so
   // editing End Date later keeps it in sync; frozen once l3CompletedAt is set (a completed
@@ -24343,6 +24355,47 @@ function _tdMappedProgramRef(s){
   return `<div style="margin:-6px 0 14px;font-size:12px;color:var(--text3)">Counted under <b style="color:var(--text2)">${Utils.esc(p.code||'Learning Program')} · ${Utils.esc(p.version||'v1')}</b> as a mapped implementation · <a href="javascript:void(0)" onclick="showView('learning-programs');lpOpen('${Utils.esc(p.id)}')" style="color:var(--pri);text-decoration:none;font-weight:600">View program →</a></div>`;
 }
 
+/* v5.75 (2026-12-22, per Sandra: Program Details "is too plain, what else can we show here"): what booking this
+   date sets in motion - before, on the day and after - from the session's own copy of the design. The dates and
+   agenda times follow the form as it is typed. Display only; nothing here is saved. */
+function _tdIncludedCard(s){
+  const p=_tdPlanProgram(s); if(!p) return '';
+  const folder=_lpSafeResourceUrl(p.resourceUrl??LearningProgramDB.byId(s.programId)?.resourceUrl);
+  return `<section class="card td-inc" aria-labelledby="td-inc-title">
+    <div class="td-hh">${_tdHeadIcon('layers','blue')}<h3 id="td-inc-title">What This Session Includes</h3>${folder?`<a href="${Utils.esc(folder)}" target="_blank" rel="noopener noreferrer">Program Folder ↗</a>`:''}</div>
+    <div id="td-inc-body">${_tdIncludedBody(s)}</div>
+  </section>`;
+}
+function _tdIncludedDraft(s){
+  if(!document.getElementById('tdd-part-date-0')) return s;
+  const parts=(s.deliveryPlan?.length?s.deliveryPlan:[{part:1}]).map((x,i)=>({part:x.part||i+1,date:document.getElementById('tdd-part-date-'+i)?.value||'',startTime:document.getElementById('tdd-part-start-'+i)?.value||''}));
+  const days=parts.map(x=>x.date).filter(Boolean).sort(), same=days[0]===s.trainingDate&&days[days.length-1]===_tdSessionEndDate(s), clear=k=>x=>x?{...x,[k]:null}:x;
+  return {...s,trainingDate:days[0]||'',endDate:null,dateMode:'specific',sessionDates:days,deliveryPartDates:parts,...(same?{}:{l3Followups:(s.l3Followups||[]).map(clear('dueDate')),l4Results:(s.l4Results||[]).map(clear('dueDate')),assessments:(s.assessments||[]).map(clear('retentionDueDate'))})};
+}
+function _tdIncludedBody(saved){
+  const s=_tdIncludedDraft(saved), p=_tdPlanProgram(s), esc=Utils.esc, agenda=p.agenda||[], mins=Number(_lpDesignTime(p).during)||Math.round(Number(s.durationHours||0)*60);
+  const rows=ph=>ph==='pre'&&!_lpPhasePlan(p)?.preEnabled?[]:_lpDesignRows(p,ph).map(x=>({x,d:_tdPlanDate(s,ph,x)}));
+  const rel=(ph,x)=>{ const v=_lpDesignDueValue(ph,x), n=Number(v); return v===''||!Number.isFinite(n)?'':n===0?'On the day':`${n} day${n===1?'':'s'} ${ph==='pre'?'before':'after'}`; };
+  const list=(ph,l)=>l.map(({x,d})=>`<li><span>${esc(_lpDesignRowTitle(x)||'Untitled activity')}</span>${_lpDesignLevelBadge(_lpDesignRowLevel(x))}<time>${d?esc(Utils.formatDate(d)):rel(ph,x)}</time></li>`).join('');
+  const block=(tone,icon,title,sub,items)=>`<div class="td-inc-row td-inc-${tone}"><span aria-hidden="true">${_lpIc(icon,17)}</span><div><strong>${title}</strong>${sub?`<small>${sub}</small>`:''}${items?`<ul>${items}</ul>`:''}</div></div>`;
+  const pre=rows('pre'), post=rows('post').sort((a,b)=>(a.d||'9').localeCompare(b.d||'9')||(Number(_lpDesignDueValue('post',a.x))||0)-(Number(_lpDesignDueValue('post',b.x))||0)), day=rows('during'), enroll=_tdEnrollBy(p,s.trainingDate);
+  // a topic that is itself the test or survey is shown with its level
+  const planning=_lpAgendaPlanning(p), tests=agenda.map((a,i)=>planning[i]?.evaluation?`<li><span>${esc(a.topic||'')}</span>${_lpDesignLevelBadge(planning[i].evaluation)}<time>On the day</time></li>`:'').join('');
+  // agenda with clock times once a start time is set
+  const parts=s.deliveryPartDates||[], many=(s.deliveryPlan||[]).length>1, clock={};
+  const lines=agenda.map(a=>{ const n=Number(a.part)||1, at=clock[n]??(parts.find(x=>Number(x.part)===n)?.startTime||''), m=_lpMinutes(a.duration)||0; if(at) clock[n]=_tddCalcEndTime(at,m); return {n,at,m,a}; });
+  let last=0; const table=lines.map(l=>`${many&&l.n!==last?(last=l.n,`<li class="is-part">Part ${l.n}</li>`):''}<li><time>${l.at?_tdTimeText(l.at):''}</time><span>${esc(l.a.topic||l.a.title||l.a.item||'')}</span><small>${l.m?l.m+' min':''}</small></li>`).join('');
+  const open=document.getElementById('td-inc-agenda')?.open;
+  return `${_lpAudSet(p)?`<p class="td-inc-for">Designed for <b>${esc(_lpAudText(p))}</b></p>`:''}
+    ${block('amber',LP_IC.checks,'Before',pre.length?(enroll?.by?`Enroll participants by <b>${esc(Utils.formatDate(enroll.by))}</b>`:'Enroll participants at least 2 working days before the first activity'):'No pre-training activities',list('pre',pre))}
+    ${block('blue',LP_IC.cal,'Training Day'+((s.deliveryPlan||[]).length>1?'s':''),[_lpDurationText(mins),`${agenda.length} topic${agenda.length===1?'':'s'}`,many?`${s.deliveryPlan.length} parts`:''].filter(Boolean).join(' · '),tests+list('during',day))}
+    ${block('purple',LP_IC.status,'After',post.length?'':'No follow-through activities',list('post',post))}
+    ${agenda.length?`<details id="td-inc-agenda"${open?' open':''}><summary>View agenda</summary><ol>${table}</ol></details>`:''}`;
+}
+document.addEventListener('input',e=>{   // dates and times typed in the booking form
+  if(!/^tdd-part-(date|start)-/.test(e.target?.id||'')) return;
+  const box=document.getElementById('td-inc-body'), s=box&&TrSessionDB.byId(_tdDetailId); if(s) box.innerHTML=_tdIncludedBody(s);
+});
 function _tdLinkedProgramSummaryCard(s,condensed=false){
   const p=_tdLinkedProgramRecord(s);
   const category=p?.category||Sel.nameOf(Store.CATEGORIES,p?.categoryId)||s.category||'—';
@@ -24432,7 +24485,7 @@ function _tdLinkedScheduleCard(s,editing,iltSetup=false){
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">${_tdHeadIcon('cal','amber')}<div style="font-weight:700;font-size:15px">Session Schedule</div><span style="font-size:11.5px;color:var(--text3)">${historical?'Historical schedule reference.':iltSetup?'':'Set the date and start time for each delivery part.'}</span></div>
     ${legacyNote}
     <div class="td-linked-schedule-grid" style="display:grid;grid-template-columns:repeat(${plan.length===1?1:2},minmax(0,1fr));gap:12px">${parts}</div>
-    ${historical?'':_tdEnrollNote(s)}
+    ${historical||editing&&_tdPlanProgram(s)&&_tdUsesLinkedProgramOverview(s)?'':_tdEnrollNote(s)}
   </div>`;
 }
 
@@ -24487,6 +24540,9 @@ function _tdLinkedSessionInfoCard(s,editing,iltLayout=false){
   const deliveryMethod=`${field('Delivery Method',`<select id="tdd-modalityid" class="form-control" style="${small}"><option value="">— Select —</option></select>`)}`;
   const venueControl=`${field('Venue / Location',`<select id="tdd-venue" class="form-control" style="${small}" onchange="_toggleVenueOtherWrap('tdd')"><option value="">— Select Venue —</option></select><div class="hidden" id="tdd-venue-other-wrap" style="margin-top:6px"><input type="text" id="tdd-venue-other" class="form-control" style="${small}" value="${Utils.esc(s.venueOtherName||'')}" placeholder="Enter venue name"></div>`)}`;
   const cofacilitator=`${field('Co-Facilitator (Optional)',`<select id="tdd-cofacilitator" class="form-control ${isGuestCofac?'hidden':''}" style="${small}" onchange="_tddCofacSelectChange()"><option value="">— None —</option></select><div id="tdd-cofacilitator-guest-wrap" class="${isGuestCofac?'':'hidden'}"><input id="tdd-cofacilitator-guest-name" class="form-control" style="${small}" value="${Utils.esc(s.coFacilitatorGuestName||'')}" placeholder="Guest Co-Facilitator"><button type="button" class="btn btn-ghost btn-xs" onclick="_tddClearCofacGuest()">Choose from list</button></div>`)}`;
+  const cofacInner=cofacilitator.slice(cofacilitator.indexOf('</label>')+8,-6), hasCofac=!!(s.coFacilitatorId||s.coFacilitatorGuestName);
+  // v5.75 (2026-12-22, per Sandra): a switch beside the facilitator. Off means none; on asks who.
+  const cofacSwitch=`<div><span class="form-label" style="font-size:10.5px;color:var(--text3)">Co-Facilitator</span><div class="td-cofac-row"><label class="switch"><input type="checkbox" role="switch" id="tdd-cofac-on" aria-label="This session has a co-facilitator" ${hasCofac?'checked':''} onchange="_tddCofacSwitch()"><span class="sw-track"></span></label><span id="tdd-cofac-off" class="${hasCofac?'hidden':''}">No co-facilitator</span><div id="tdd-cofac-pick" class="${hasCofac?'':'hidden'}">${cofacInner}</div></div></div>`;
   const notes=`${field('Session Notes (Optional)',`<textarea id="tdd-session-notes" class="form-control" rows="3" style="${small}" placeholder="Add session-specific notes or context...">${Utils.esc(s.sessionNotes||'')}</textarea>`)}`;
   const statusControl=`${field('Status',`<select id="tdd-status" class="form-control" style="${small}" onchange="_tddStatusChanged()"><option value="tentative" ${statusVal==='tentative'?'selected':''}>Tentative</option><option value="scheduled" ${statusVal==='scheduled'?'selected':''}>Scheduled</option>${statusVal==='completed'?'<option value="completed" selected>Completed</option>':''}<option value="cancelled" ${statusVal==='cancelled'?'selected':''}>Cancelled</option></select>${_tdCancelReasonHtml({...s,status:statusVal},`style="${small}"`)}`)}`;
   const recordingControl=`<div style="grid-column:span 2">${field((s.deliveryType==='ILT'||s.deliveryType==='VILT')&&!_tdReportWaived(s)?'Recording Link *':'Recording Link (Optional)',`<input type="url" id="tdd-recording" class="form-control" style="${small}" value="${Utils.esc(s.recordingLink||'')}" placeholder="Enter recording or Teams/Drive link"><div style="font-size:10px;color:var(--text3);margin-top:4px">${(s.deliveryType==='ILT'||s.deliveryType==='VILT')&&!_tdReportWaived(s)?'Required before Delivery Complete.':'Add when a recording is available.'}</div>`)}</div>`;
@@ -24495,17 +24551,14 @@ function _tdLinkedSessionInfoCard(s,editing,iltLayout=false){
   if(iltLayout) return `<section class="card td-ilt-booking" aria-labelledby="td-ilt-booking-title">
     <div class="td-hh">${_tdHeadIcon('users','green')}<h3 id="td-ilt-booking-title">Booking Details</h3></div>
     ${iltSetup?'<p class="td-ilt-muted">Required to confirm the schedule.</p>':''}
-    <div class="td-ilt-booking-fields">${facilitatorControl}${deliveryMethod}${venueControl}</div>
+    <div class="td-ilt-booking-fields">${facilitatorControl}<div id="tdd-cofac-field">${cofacSwitch}</div>${deliveryMethod}${venueControl}</div>
     ${_tdFacilitatorNote(s)}
     ${_tdSmeLedBlock(s,small)}
     <div class="td-ilt-report-field"><span class="form-label">Training Report</span>
       <output id="tdd-ilt-report-mode" class="td-ilt-report-value" aria-label="Training Report" data-facilitator="${Utils.esc(facilitatorAtLoad)}" data-initial="${Utils.esc(initialReportLabel)}" data-follow="${iltSetup?'always':_tdIltReportModeCanFollowFacilitator(s)?'change':'no'}">${Utils.esc(initialReportLabel)}</output>
     </div>
     ${iltSetup?'':`<div class="td-ilt-booking-fields">${recordingControl}</div>`}
-    <details class="td-ilt-optional"${s.coFacilitatorId||s.coFacilitatorGuestName||s.sessionNotes||s.status==='cancelled'?' open':''}>
-      <summary>Optional Details</summary>
-      <div class="td-ilt-booking-fields"><div id="tdd-cofac-field">${cofacilitator}</div>${iltSetup?'':statusControl}<div class="td-ilt-wide">${notes}</div></div>
-    </details>
+    <div class="td-ilt-booking-fields">${iltSetup?'':statusControl}<div class="td-ilt-wide">${notes}</div></div>
   </section>`;
   return `<div class="card" style="padding:18px 20px;height:100%;box-sizing:border-box">
     <div style="font-weight:700;font-size:15px;margin-bottom:16px">Session Information</div>
@@ -25112,7 +25165,7 @@ function _tdLinkedIltSetup(s,editing){
     <div class="td-ilt-setup-columns">
       <div class="td-ilt-schedule-column">
         <div class="td-ilt-schedule">${_tdLinkedScheduleCard(s,editing,true)}</div>
-        ${_tdLinkedProgramSummaryCard(s,true)}
+        ${_tdIncludedCard(s)||_tdLinkedProgramSummaryCard(s,true)}
       </div>
       ${_tdLinkedSessionInfoCard(s,editing,true)}
     </div>
@@ -26073,7 +26126,7 @@ function _tddPopulateEditDropdowns(s,ownerType){
     // Excludes whoever is currently selected as the main Trainer (Phase R, 2026-08-12, per Sandra
     // -- fixes a pre-existing gap where someone could be picked as their own co-facilitator).
     const eligibleCofac=DB.all().filter(u=>(u.isActive||u.id===s.coFacilitatorId)&&u.id!==s.trainerId).sort((a,b)=>(a.firstName+a.lastName).localeCompare(b.firstName+b.lastName));
-    cofacSel.innerHTML='<option value="">— None —</option>'+eligibleCofac.map(u=>`<option value="${u.id}" ${u.id===s.coFacilitatorId?'selected':''}>${Utils.esc(u.firstName+' '+u.lastName)}${u.isActive?'':' (inactive)'}</option>`).join('')+'<option value="__SME__">Guest (type name)</option>';
+    cofacSel.innerHTML=`<option value="">${_tddCofacNone()}</option>`+eligibleCofac.map(u=>`<option value="${u.id}" ${u.id===s.coFacilitatorId?'selected':''}>${Utils.esc(u.firstName+' '+u.lastName)}${u.isActive?'':' (inactive)'}</option>`).join('')+'<option value="__SME__">Guest (type name)</option>';
     const isGuestCofacOnEntry=!s.coFacilitatorId&&!!s.coFacilitatorGuestName;
     if(isGuestCofacOnEntry){
       cofacSel.value='__SME__';
@@ -26162,7 +26215,7 @@ function _tddRefreshCofacExclusion(){
   const trainerId=(trainerSel.value&&trainerSel.value!=='__SME__')?trainerSel.value:null;
   const currentCofac=cofacSel.value;
   const eligibleCofac=DB.all().filter(u=>(u.isActive||u.id===currentCofac)&&u.id!==trainerId).sort((a,b)=>(a.firstName+a.lastName).localeCompare(b.firstName+b.lastName));
-  cofacSel.innerHTML='<option value="">— None —</option>'+eligibleCofac.map(u=>`<option value="${u.id}">${Utils.esc(u.firstName+' '+u.lastName)}${u.isActive?'':' (inactive)'}</option>`).join('')+'<option value="__SME__">Guest (type name)</option>';
+  cofacSel.innerHTML=`<option value="">${_tddCofacNone()}</option>`+eligibleCofac.map(u=>`<option value="${u.id}">${Utils.esc(u.firstName+' '+u.lastName)}${u.isActive?'':' (inactive)'}</option>`).join('')+'<option value="__SME__">Guest (type name)</option>';
   cofacSel.value=(currentCofac&&currentCofac!==trainerId)?currentCofac:'';
 }
 function _tddClearGuestTrainer(){
@@ -26185,6 +26238,14 @@ function _tddShowCofacGuestInput(name){
   if(wrap) wrap.classList.remove('hidden');
   if(inp) inp.value=name||'';
 }
+function _tddCofacSwitch(){
+  const on=!!document.getElementById('tdd-cofac-on')?.checked;
+  document.getElementById('tdd-cofac-pick')?.classList.toggle('hidden',!on); document.getElementById('tdd-cofac-off')?.classList.toggle('hidden',on);
+  if(on) [...document.querySelectorAll('#tdd-cofacilitator,#tdd-cofacilitator-guest-name')].find(x=>x.offsetParent)?.focus();
+}
+// null when the form has no switch (the older forms); otherwise whether it is on
+function _tddCofacOn(){ const x=document.getElementById('tdd-cofac-on'); return x?x.checked:null; }
+function _tddCofacNone(){ return document.getElementById('tdd-cofac-on')?'— Select —':'— None —'; }
 function _tddCofacSelectChange(){
   const sel=document.getElementById('tdd-cofacilitator');
   if(sel && sel.value==='__SME__') _tddShowCofacGuestInput('');
