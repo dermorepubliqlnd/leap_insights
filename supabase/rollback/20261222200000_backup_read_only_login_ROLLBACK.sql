@@ -1,0 +1,10 @@
+begin;
+alter default privileges for role postgres in schema public revoke select on tables from leap_backup;
+alter default privileges for role postgres in schema private revoke select on tables from leap_backup;
+alter default privileges for role postgres in schema public revoke select on sequences from leap_backup;
+alter default privileges for role postgres in schema private revoke select on sequences from leap_backup;
+revoke all on all tables in schema public, private from leap_backup;
+revoke all on all sequences in schema public, private from leap_backup;
+revoke usage on schema public, private from leap_backup;
+drop role leap_backup;
+commit;
