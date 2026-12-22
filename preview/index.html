@@ -4628,7 +4628,7 @@ const STORE_VER    = 'v3';
 const SUPABASE_URL = 'https://catvpurbyvsnijxpzwoh.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNhdHZwdXJieXZzbmlqeHB6d29oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ2MDM5ODgsImV4cCI6MjEwMDE3OTk4OH0.PQVc0ku3jnb3Z87SUPaP37_20pOZIfpXvQDjnAeHvbc';
 // Preview builds tag every request so database rules can be staged preview-only (2026-10-29, per Sandra).
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, window.LEAP_CHANNEL==='preview'?{global:{headers:{'x-app-channel':'preview','x-leap-compliance-workflow':'v4'}}}:{});
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {global:{headers:{...(window.LEAP_CHANNEL==='preview'?{'x-app-channel':'preview'}:{}),'x-leap-compliance-workflow':'v4'}}});   // v5.80: Live follows the same program rules as Preview
 
 /* ── FIELD MAPPING HELPERS (snake_case columns <-> camelCase app objects) ─────────────────── */
 // Explicit per-table maps are used (rather than a generic snake<->camel converter) because a
@@ -6619,7 +6619,7 @@ function _lpProgramTypeValue(type){ return ['SLT','Self-led'].includes(type)?'SL
 function _lpTypes(){ return LP_TYPES.slice(); }
 const LP_ASSESS=['None','Pre-test','Post-test','Pre & Post'];
 const LP_PUBLISHED_TABS=[['overview','Overview'],['curriculum','Training Design'],['impl','Implementations'],['audit','History']];
-function _lpPublishedWorkspace(p){ return window.LEAP_CHANNEL==='preview'&&!!p&&['active','inactive'].includes(p.status); }
+function _lpPublishedWorkspace(p){ return !!p&&['active','inactive'].includes(p.status); }
 function _lpHistorical(p){ return !!p&&(p.status==='inactive'||_lpPublishedWorkspace(p)&&_lpVersionEnded(p)); }
 const LP_TABS=[['overview','Overview'],['curriculum','Curriculum & Agenda'],['evals','Evaluations'],['impl','Implementations'],['audit','Audit Log']]; // v5.03 tabs
 // v5.03 (2026-10-14, per Sandra): evaluation option lists. Each select also offers "Other (specify)" free text.
@@ -6724,7 +6724,7 @@ function _lpVersionDateMsg(p,date){
   const range=`${Utils.formatDate(p.effectiveFrom)} – ${p.effectiveTo?Utils.formatDate(p.effectiveTo):'Present'}`;
   return `${p.code} ${p.version} runs ${range}. `+(other&&other.id!==p.id?`For ${Utils.formatDate(date)}, create the session from ${other.code} ${other.version}.`:'Choose a date inside these dates.');
 }
-function _lpStatusBadge(p){ if(window.LEAP_CHANNEL==='preview'&&p&&p.status==='draft'&&p.reviewStatus==='pending') return '<span class="badge" style="background:#f3e8ff;color:#7e22ce">In Review</span>'; if(window.LEAP_CHANNEL==='preview'&&p&&p.status==='draft'&&p.reviewStatus==='returned') return '<span class="badge" style="background:#fee2e2;color:#b91c1c">Returned</span>'; if(_lpVersionEnded(p)) return '<span class="badge" style="background:#f1f5f9;color:#64748b">Ended</span>'; if(_lpVersionUpcoming(p)) return `<span class="badge" style="background:#e0f2fe;color:#0369a1">Starts ${Utils.formatDate(p.effectiveFrom)}</span>`; return p.status==='draft'?'<span class="badge" style="background:#fef3c7;color:#92400e">Draft</span>':p.status==='inactive'?'<span class="badge" style="background:#f1f5f9;color:#64748b">Archived</span>':'<span class="badge" style="background:#dcfce7;color:#15803d">Active</span>'; }
+function _lpStatusBadge(p){ if(p&&p.status==='draft'&&p.reviewStatus==='pending') return '<span class="badge" style="background:#f3e8ff;color:#7e22ce">In Review</span>'; if(p&&p.status==='draft'&&p.reviewStatus==='returned') return '<span class="badge" style="background:#fee2e2;color:#b91c1c">Returned</span>'; if(_lpVersionEnded(p)) return '<span class="badge" style="background:#f1f5f9;color:#64748b">Ended</span>'; if(_lpVersionUpcoming(p)) return `<span class="badge" style="background:#e0f2fe;color:#0369a1">Starts ${Utils.formatDate(p.effectiveFrom)}</span>`; return p.status==='draft'?'<span class="badge" style="background:#fef3c7;color:#92400e">Draft</span>':p.status==='inactive'?'<span class="badge" style="background:#f1f5f9;color:#64748b">Archived</span>':'<span class="badge" style="background:#dcfce7;color:#15803d">Active</span>'; }
 function _lpTypeBadge(t){ return `<span class="badge" style="background:#eff6ff;color:#1d4ed8">${Utils.esc(_lpProgramTypeLabel(t))}</span>`; }
 function _lpEvalConfig(p){
   const c=p.evaluationConfig||{};
@@ -8517,8 +8517,8 @@ const LP_COMPLIANCE_CLASSES={non_compliance:'Non-Compliance',enterprise:'Enterpr
    reader goes through _lpComplianceClassOf(), so retagging a category takes effect immediately. The
    stored column stays untouched for history and for Live, which has no category tagging yet. */
 const LP_CATEGORY_CLASSES={regulatory:'Regulatory Compliance',enterprise:'Enterprise Compliance'};
-function _lpComplianceSetupOn(){ return window.LEAP_CHANNEL==='preview'; }
-function _lpOwnershipRetired(){ return window.LEAP_CHANNEL==='preview'; }
+function _lpComplianceSetupOn(){ return true; }   // v5.80 (2026-12-22, per Sandra): released to Live with the new Learning Library pages
+function _lpOwnershipRetired(){ return true; }   // v5.80: released to Live
 /* The Categories list already carries "Regulatory Compliance" and "Enterprise Compliance" as
    categories in their own right, so nothing extra is stored: the category a training sits in IS its
    classification. Matching is on the category name, normalised for case and spacing. Rename either
@@ -13490,7 +13490,7 @@ async function saveUser(){
     if(saveBtn){saveBtn.disabled=true;saveBtn.textContent='Saving…';}
     try{
       const oldPct=ex.workloadAllocationPct!=null?Number(ex.workloadAllocationPct):60; const oldSup=ex.supervisorId||null; // v5.15b
-      await DB.update(id,{employeeId:empId,firstName:fname,lastName:lname,email,positionId:posId,supervisorId:supId,hireDate,roleEffectiveDate,workloadAllocationPct,isActive,isAdmin,isReportsViewer,formTrainer,formIDQA,formCQA,dashScope,...(window.LEAP_CHANNEL==='preview'&&document.getElementById('mu-lp-approver')?{lpApprover:document.getElementById('mu-lp-approver').checked}:{})});
+      await DB.update(id,{employeeId:empId,firstName:fname,lastName:lname,email,positionId:posId,supervisorId:supId,hireDate,roleEffectiveDate,workloadAllocationPct,isActive,isAdmin,isReportsViewer,formTrainer,formIDQA,formCQA,dashScope,...(document.getElementById('mu-lp-approver')?{lpApprover:document.getElementById('mu-lp-approver').checked}:{})});
       // Phase P (2026-08-13, per Sandra): log a dated history row on actual change, rather than
       // just silently overwriting the old % -- otherwise past Trainer Workload periods would
       // retroactively show whatever % this person happens to have TODAY, which is wrong for trend
