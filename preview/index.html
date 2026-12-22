@@ -2516,6 +2516,7 @@ button.lp-published-metric:focus-visible{outline:2px solid var(--pri);outline-of
 .td-ov{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px;margin-top:10px;align-items:stretch}
 .td-ov-side{display:grid;gap:12px;grid-template-rows:auto 1fr;min-width:0}
 @container(max-width:900px){.td-ov{grid-template-columns:minmax(0,1fr)}}
+.td-kv .lp-detail-label{font-size:12.5px;font-weight:400;color:var(--text2)}.td-kv .lp-detail-value{font-size:14px;font-weight:600;color:var(--text)}
 .td-ns-lead{margin:2px 0 6px;font-size:13.5px;color:var(--text2);display:flex;align-items:center;gap:8px}.td-ns-lead svg{color:#15803d;flex:none}
 .td-ns{list-style:none;margin:0;padding:0}
 .td-ns li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--border-lt)}
@@ -24558,7 +24559,9 @@ function _tdNextSteps(s){
     if(rd.l2Required&&(rd.missingScores||!rows.length)) items.push(item('Enter the session-day scores',rows.length?`${rd.missingScores} still missing`:'',...tab('assessments')));
     if(!rd.recordingReady) items.push(item('Add the recording link','Or request an exemption','Add',"_tdGoPart('attendance','td-sec-rec')"));
     if(!items.length) items.push(today<end?item('Continue delivery',`Delivery can be completed on ${Utils.formatDate(end)}`,...tab('attendance')):item('Mark delivery complete','Everything needed is in',...tab('attendance'),{main:true}));
-    return {lead:today<=end?'Finish these to complete delivery.':'The training date has passed. Finish these to complete delivery.',items:[...items,...prep],all:hasCkl&&prep.length?'checklist':'',later:'The training report opens once delivery is complete.'};
+    // v5.85 (2026-12-23, per Sandra): open preparation is one row at the top. It used to sit behind "View more", as if the checklist had been skipped.
+    const first=hasCkl&&prep.length?[item('Finish the pre-training checklist',`${prep.length} item${prep.length===1?'':'s'} still open. This does not stop delivery.`,...tab('checklist','Open Checklist'))]:prep;
+    return {lead:today<=end?'This is what is left before delivery is complete.':'The training date has passed. This is what is left before delivery is complete.',items:[...first,...items],max:5,all:'checklist',later:'The training report opens once delivery is complete.'};
   }
   const rep=TrainingReportsDB.all().find(x=>x.sessionId===s.id), waived=_tdReportWaived(s);
   if(!['submitted','approved'].includes(rep?.status)) items.push(rep?.status==='awaiting_email'?item('Confirm the report email','Enter the date it was sent in Outlook','Confirm',"tdDetailSwitchTab('report')",{main:true}):item(waived?'Submit the survey results':'Complete the training report',rep?.status==='returned'?'Returned for changes':'Learner reaction, summary and next actions',...tab('report'),{main:true}));
@@ -24582,13 +24585,13 @@ async function _tdNsRoster(rowId,index,btn){
 function _tdIltChecklistLike(s){ return s.status==='completed'||_tdVisibleDetailTabs(s,false,_tdFieldGroup(s.deliveryType)).some(t=>t.id==='checklist'); }
 function _tdSessionOverview(s){
   if(_tdcklCanAutoStart(s)) _tdcklAutoStart(s);
-  const esc=Utils.esc, n=_tdNextSteps(s), can=_tdCanEditSession(s), max=_tdIltChecklistLike(s)?4:99, shown=n.items.slice(0,max), over=n.items.length-shown.length;
+  const esc=Utils.esc, n=_tdNextSteps(s), can=_tdCanEditSession(s), max=_tdIltChecklistLike(s)?n.max||4:99, shown=n.items.slice(0,max), over=n.items.length-shown.length;
   const act=x=>!x.btn||(!can&&/Mark Done|Confirm|Add/.test(x.btn))?'':`<button type="button" class="btn ${x.main?'btn-primary':'btn-secondary'}" onclick="${esc(x.go)}">${x.btn}</button>`;
   const steps=`<p class="td-ns-lead">${n.items.length?'':_lpIc(LP_IC.status,18)}${esc(n.lead)}</p>${shown.length?`<ol class="td-ns">${shown.map(x=>`<li><div><strong${x.help?` title="${esc(x.help)}"`:''}>${esc(x.title)}</strong>${x.sub?`<span>${esc(x.sub)}</span>`:''}</div>${x.roster&&can?`<label class="lp-sr" for="td-ns-roster">Date the roster was received</label><input type="date" id="td-ns-roster" class="form-control" title="Date the roster was received" max="${_todayStr()}" value="${esc(s.rosterConfirmedOn||'')}">`:''}${act(x)}</li>`).join('')}</ol>`:''}
     ${over>0?`<button type="button" class="lp-link-btn" onclick="tdDetailSwitchTab('${n.all||'checklist'}')">View ${over} more →</button>`:n.quiet?`<button type="button" class="lp-link-btn" onclick="tdDetailSwitchTab('follow')">View all follow-through →</button>`:''}${n.later?`<p class="td-ns-later">${esc(n.later)}</p>`:''}`;
   const kv=(l,v)=>`<div><div class="lp-detail-label">${l}</div><div class="lp-detail-value">${v||'Not set'}</div></div>`;
   const parts=(s.deliveryPartDates||[]).filter(x=>x?.date);
-  const details=`<div class="td-kv">${kv('Venue',esc(_venueDisplayName(s)||''))}${kv('Delivery Method',esc(Sel.nameOf(Store.MODALS,s.modalityId)||''))}${parts.length>1?`<div class="is-wide"><div class="lp-detail-label">Schedule</div>${parts.map((x,i)=>`<div class="lp-detail-value">Part ${i+1}: ${esc(Utils.formatDate(x.date))}${x.startTime?`, ${_tdTimeText(x.startTime)}${x.endTime?' to '+_tdTimeText(x.endTime):''}`:''}</div>`).join('')}</div>`:''}${s.sessionNotes?`<div class="is-wide"><div class="lp-detail-label">Session Notes</div><div class="lp-detail-value" style="white-space:pre-wrap">${esc(s.sessionNotes)}</div></div>`:''}</div>${_tdEnrollNote(s)}`;
+  const details=`<div class="td-kv">${kv('Venue',esc(_venueDisplayName(s)||''))}${kv('Delivery Method',esc(Sel.nameOf(Store.MODALS,s.modalityId)||''))}${parts.length>1?`<div class="is-wide"><div class="lp-detail-label">Schedule</div>${parts.map((x,i)=>`<div class="lp-detail-value">Part ${i+1}: ${esc(Utils.formatDate(x.date))}${x.startTime?`, ${_tdTimeText(x.startTime)}${x.endTime?' to '+_tdTimeText(x.endTime):''}`:''}</div>`).join('')}</div>`:''}${s.sessionNotes?`<div class="is-wide"><div class="lp-detail-label">Session Notes</div><div class="lp-detail-value" style="white-space:pre-wrap;font-weight:400">${esc(s.sessionNotes)}</div></div>`:''}</div>${_tdEnrollNote(s)}`;
   const p=_tdPlanProgram(s)||{}, folder=_lpSafeResourceUrl(p.resourceUrl??LearningProgramDB.byId(s.programId)?.resourceUrl), lms=_lpLmsUrl(p.lmsCourseUrl), rec=_lpSafeResourceUrl(s.recordingLink);
   const ext=(u,t,ic)=>u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${_lpIc(ic,17)}<span>${t}</span>${_lpIc('<path d="M14 5h5v5M19 5l-8 8M10 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/>',14)}</a>`:'';
   const res=(p.learningResources||[]).filter(x=>(x?.title||'').trim()).length;
