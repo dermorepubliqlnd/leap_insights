@@ -7577,7 +7577,7 @@ function _lpDesignTakeRow(p,phase,src,i){
 }
 function _lpDesignPutRow(p,level,phase,v){
   const keep={objectiveIds:v.objectiveIds||[],..._lpRequirementFields(v),seq:v.seq};
-  if(!level){ _lpEnsurePhasePlan(p)[phase].push({title:v.title,minutes:v.minutes,evaluation:'',required:v.required,methods:v.methods,daysBefore:v.daysBefore,daysAfter:v.daysAfter,...keep}); return; }
+  if(!level){ _lpEnsurePhasePlan(p)[phase].push({id:_lpAgendaRowId(),title:v.title,minutes:v.minutes,evaluation:'',required:v.required,methods:v.methods,daysBefore:v.daysBefore,daysAfter:v.daysAfter,...keep}); return; }
   const ec=_lpEvalConfig(p);
   if(level==='l2'){
     const as=(p.assessments||[]).map(x=>({...x}));
@@ -7707,7 +7707,7 @@ function _lpSessionPassIssue(p){
 function lpDesignAddActivity(phase){
   const p=_lpWorking; if(!_lpDesignGuard(p)) return;
   const plan=_lpEnsurePhasePlan(p);
-  plan[phase].push({title:'',minutes:'',evaluation:'',required:false,seq:_lpDesignNextSeq(p,phase)});
+  plan[phase].push({id:_lpAgendaRowId(),title:'',minutes:'',evaluation:'',required:false,seq:_lpDesignNextSeq(p,phase)});
   lpDesignToggle(phase,true); renderLearningPrograms();
   document.getElementById(`lp-design-${phase}-act-${plan[phase].length-1}`)?.focus();
 }
@@ -7843,6 +7843,13 @@ function _lpAgendaPlanningKeys(agenda){
    the fallback until every program has been re-saved. */
 function _lpAgendaRowId(){
   try { return crypto.randomUUID(); } catch { return 'ag-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+}
+/* v5.58 (2026-12-22, per Sandra): pre- and post-training activities carry a permanent id, like agenda
+   rows, objectives and evaluations, so a batch's results can be traced to the activity they belong
+   to. Migration 20261222100000 fills the same ids server-side for saves that arrive without them. */
+function _lpEnsurePhaseIds(plan){
+  const seen=new Set();
+  ['pre','post'].forEach(ph=>(plan?.[ph]||[]).forEach(x=>{ if(!x||typeof x!=='object') return; if(!x.id||seen.has(x.id)) x.id=_lpAgendaRowId(); seen.add(x.id); }));
 }
 function _lpEnsureAgendaIds(p){
   const agenda=p?.agenda; if(!Array.isArray(agenda)) return [];
@@ -12507,6 +12514,7 @@ async function lpSaveDraft(afterCreate){
   if(_lpComplianceSetupOn()&&lmsCourseUrl&&!_lpLmsUrl(lmsCourseUrl)) return fail('LMS Course Link needs a full HTTP or HTTPS URL.');
   if((p.deliveryType==='ILT'||p.deliveryType==='Blended')&&p.checklistTemplateId&&!ChecklistTemplateDB.byId(p.checklistTemplateId)) return fail('Select a valid Checklist Template.');
   const phasePlan=_lpPhasePlan(p);
+  _lpEnsurePhaseIds(phasePlan);   // v5.58
   const phaseError=_lpPhasePlanError(phasePlan);
   if(phaseError) return fail(phaseError);
   const requirementIssue=_lpTrainingRequirementIssue(p)||_lpSessionPassIssue(p); if(requirementIssue) return fail(requirementIssue);
@@ -12543,7 +12551,8 @@ async function lpSaveDraft(afterCreate){
   const keepPlanning=x=>({...(x.phase?{phase:x.phase}:{}),...(x.title?{title:String(x.title).trim()}:{}),
     ...(x.minutes!==''&&x.minutes!=null?{minutes:Number(x.minutes)||null}:{}),...(x.required?{required:true}:{}),
     ...(x.daysBefore!==''&&x.daysBefore!=null?{daysBefore:x.daysBefore}:{}),...(x.methods?.length?{methods:x.methods}:{}),
-    ..._lpDesignPlanningFields(x),...(Number.isFinite(x.seq)?{seq:x.seq}:{})});
+    ..._lpDesignPlanningFields(x),...(Number.isFinite(x.seq)?{seq:x.seq}:{}),
+    ...(x.seriesId?{seriesId:x.seriesId}:{})});   // v5.58: permanent id; dropping it made the database issue a new one on every save
   const assessments=[];
   if(ec.l2.enabled) for(const [i,a] of (p.assessments||[]).entries()){
     const name=(a.name||'').trim(), score=_lpRequirement(a).threshold;
@@ -18788,13 +18797,10 @@ async function _tdCreateFromTypePick(deliveryType,programId=''){
       category:Sel.nameOf(Store.CATEGORIES,program.categoryId)||'',deliveryType:program.deliveryType,
       durationHours:program.durationHours,durationMinutes:program.durationMinutes,description:program.description||'',resourceUrl:program.resourceUrl||'',
       checklistTemplateId:program.checklistTemplateId||null,deliveryParts:program.deliveryParts||1,agenda:(program.agenda||[]).map(x=>({...x})),evaluationConfig:programEval,
-      /* v5.53 (2026-12-18, per Sandra): the phased plan is frozen onto the session too. The agenda and
-         evaluations were already copied here, but `components` - the Pre-Training and Post-Training
-         activity rows, and the objectives - was not, so a minor revision editing the version in place
-         could change a booked session's plan underneath it. Flagged as a known issue since v5.21;
-         closing it now matters because activity duration and wording became minor changes today, and
-         minor changes edit the live version rather than starting a new one. Sessions created before
-         this build have no `components` in their snapshot and keep falling back to the program. */
+      /* v5.58 (2026-12-22, per Sandra): the DATABASE owns this copy. snapshot_selected_program_information()
+         rebuilds it on insert, so whatever is sent here is replaced. v5.53 added `components` here only,
+         which never reached the saved row; migration 20261222100000 adds the full design server-side.
+         Sessions created before it have no `components` in their copy. */
       components:(program.components||[]).map(x=>JSON.parse(JSON.stringify(x)))
     }:null;
     // Pencil-book / Tentative (2026-08-19, per Sandra): new sessions default to Tentative status
