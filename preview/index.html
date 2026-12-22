@@ -4173,7 +4173,7 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
       <div id="td-ilt-program-wrap">
         <label class="form-label" for="td-new-date">Training Date</label>
         <input type="date" id="td-new-date" class="form-control" style="max-width:210px" onchange="_tdNewDateChanged()" aria-describedby="td-new-date-hint">
-        <div id="td-new-date-hint" style="font-size:12px;color:var(--text2);margin:5px 0 14px">First day of the training. Leave blank if it is not decided yet.</div>
+        <div id="td-new-date-hint" style="font-size:12px;color:var(--text2);margin:5px 0 14px">First day of the training. No date yet? Leave this blank and save the session as Tentative.</div>
         <label class="form-label" for="td-ilt-program">Learning Program</label>
         <select id="td-ilt-program" class="form-control" onchange="_tdNewProgramSummary()"></select>
         <div id="td-new-summary" aria-live="polite"></div>
@@ -19431,7 +19431,18 @@ async function tdDetailSave(statusChoice,trigger){
     if(cr==='other'&&!cn) errs.push('Specify the cancellation reason.');
     d.cancelReason=cr||s.cancelReason||null; d.cancelNote=cr==='other'?cn:null;
   } else { d.cancelReason=null; d.cancelNote=null; }
-  if(programSession){
+  /* v5.66 (2026-12-22, per Sandra): a tentative booking may have no date yet, or a date without a time. No
+     date is stored as no date at all - never a blank one - and the batch number waits for the date, since
+     it carries the year. Confirming still needs every date and start time. */
+  const tentativeProgram=programSession&&d.status==='tentative';
+  const filledDates=deliveryPartDates.filter(x=>x.date).length;
+  if(tentativeProgram&&!filledDates){
+    Object.assign(d,{trainingDate:null,endDate:null,sessionDates:[],deliveryPartDates:[]});
+  }else if(tentativeProgram){
+    if(filledDates<deliveryPartDates.length) errs.push('Add a date for every part, or leave them all blank for now.');
+    if(new Set(specificDatesSorted).size!==specificDatesSorted.length) errs.push('Delivery parts need distinct dates.');
+    if(deliveryPartDates.some((x,i)=>i>0&&x.date&&deliveryPartDates[i-1].date&&x.date<=deliveryPartDates[i-1].date)) errs.push('Delivery part dates must follow the part order.');
+  }else if(programSession){
     if(deliveryPartDates.some(x=>!/^\d{4}-\d{2}-\d{2}$/.test(x.date))) errs.push('Assign a date to every delivery part.');
     if(new Set(specificDatesSorted).size!==specificDatesSorted.length) errs.push('Delivery parts need distinct dates.');
     if(deliveryPartDates.some((x,i)=>i>0&&x.date&&deliveryPartDates[i-1].date&&x.date<=deliveryPartDates[i-1].date)) errs.push('Delivery part dates must follow the part order.');
@@ -19445,7 +19456,7 @@ async function tdDetailSave(statusChoice,trigger){
   if(d.status==='tentative'){
     if(!d.deliveryType) errs.push('Please select a Delivery Type.');
     if(!d.trainingProgram) errs.push('Title is required.');
-    if(!d.trainingDate&&!iltSetup) errs.push('Start Date is required.');
+    if(!d.trainingDate&&!programSession) errs.push('Start Date is required.');
     if(d.durationHours==null) errs.push('Duration is required.');
   } else {
   if(!d.deliveryType) errs.push('Please select a Delivery Type.');
@@ -19564,7 +19575,7 @@ async function _tdDetailPerformSave(d,deliveryType,checklistRowToDelete,trigger,
   setupButtons.forEach(button=>{ button.disabled=true; });
   if(saveBtn){saveBtn.disabled=true;saveLabel.textContent='Saving…';}
   try{
-    if(iltSetup&&!d.batchNo){
+    if(iltSetup&&!d.batchNo&&d.trainingDate){
       const session=TrSessionDB.byId(_tdDetailId);
       d.batchNo=await _tdNextProgramBatchNo(session.programId,d.trainingDate.slice(0,4),session.id);
       if(!d.batchNo) throw new Error('A batch number could not be assigned. Try saving again.');
@@ -24226,7 +24237,7 @@ function _tdLinkedIltProgress(s,editing){
      (checklistCloseout.length?stages.find(stage=>stage.tab==='checklist'):null));
   let guidance='';
   if(cancelled) guidance='This session is cancelled.';
-  else if(tentative) guidance=hasSchedule?'Complete the booking details to confirm the schedule.':plan.length===1?'Set the session date and start time.':'Set the date and start time for each delivery part.';
+  else if(tentative) guidance=hasSchedule?'Complete the booking details, then choose Confirm Schedule.':`${plan.length===1?'Add the date and start time':'Add the date and start time of each part'} once decided, then choose Confirm Schedule.`;
   else if(!delivered) guidance='Complete delivery from Attendance once its requirements are met.';
   else if(report?.status==='awaiting_email') guidance='Send the report through Outlook, then confirm the sent date in Training Report.';
   else if(!reportDone) guidance=waived?'Submit the survey results.':'Complete the Training Report and mark it ready to email.';
