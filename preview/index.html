@@ -2423,6 +2423,26 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
 .td-plan .is-num{text-align:right;font-variant-numeric:tabular-nums}
 .td-plan .is-no{text-align:center;color:var(--text2);font-variant-numeric:tabular-nums}
 .td-plan .lp-design-level{padding:1px 7px;font-size:12px}
+.td-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.td-track-tile{display:flex;gap:10px;align-items:center;border:1px solid var(--b);background:var(--s);border-radius:10px;padding:10px 12px;min-width:0}
+.td-track-tile>div{min-width:0}
+.td-track-tile small{display:block;font-size:12px;color:var(--text2)}
+.td-track-tile b{display:block;font-size:16px;color:var(--text);line-height:1.35}
+.td-track-tile span:not(.td-hi){display:block;font-size:12px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@container td-plan (max-width:640px){.td-track{grid-template-columns:1fr}}
+.td-act{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:6px;padding:3px 8px;font:600 12px/1.4 var(--font);white-space:nowrap}
+button.td-act,.td-act-date{cursor:pointer}
+button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
+.td-act.is-done{background:#dcfce7;color:#166534}.td-act.is-open{background:#f1f5f9;color:#475569}.td-act.is-na{background:#eef2f7;color:#475569}.td-act.is-over{background:#fee2e2;color:#b91c1c}
+.td-plan td>small{display:block;font-size:11.5px;color:var(--text2);margin-top:2px}
+.td-act-date{border:0;background:none;padding:2px 0;font:inherit;color:inherit;border-bottom:1px dashed #94a3b8}
+.td-act-date:hover,.td-act-date.is-moved{color:var(--pri)}.td-act-date.is-moved{font-weight:600}
+.td-act-form{display:grid;gap:14px;padding-top:16px}
+.td-act-form p{margin:0;padding:8px 11px;border-radius:8px;background:#fff8ea;color:#6b3f06;font-size:12.5px;line-height:1.5}
+.td-act-form small{display:block;margin-top:5px;font-size:12px;color:var(--text2)}
+.td-act-plan{border-top:1px solid var(--border);padding-top:14px}
+.td-act-form .ov-seg button:disabled{opacity:.45;cursor:not-allowed}
+#td-act-error{color:#b91c1c;font-size:12.5px}
 .td-plan tr.td-plan-part td{background:var(--s);font-weight:700;font-size:12px;color:var(--c);padding:5px 10px}
 .td-ilt-status-badge[data-status=scheduled]{background:#dbeafe;color:#164287;border-color:#7aa2df}
 .td-ilt-status-badge[data-status=completed]{background:#dcfce7;color:#17653a;border-color:#5db584}
@@ -4218,6 +4238,23 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
 </div>
 
 <!-- ══ MODAL: UNSAVED NEW TRAINING SESSION ═════════════ -->
+<div id="modal-td-act" class="modal-overlay" onclick="if(event.target===this)closeModal('td-act')">
+  <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="td-act-title">
+    <div class="modal-hdr"><span class="modal-title" id="td-act-title">Update Activity</span><button class="modal-close" aria-label="Close" onclick="closeModal('td-act')">✕</button></div>
+    <div class="modal-body td-act-form">
+      <strong id="td-act-name"></strong>
+      <div class="ov-seg" role="group" aria-label="Status" style="display:grid;grid-template-columns:repeat(3,1fr)">
+        <button type="button" data-td-act="open" onclick="_tdActSet('open')">Open</button><button type="button" data-td-act="done" onclick="_tdActSet('done')">Done</button><button type="button" data-td-act="not_needed" onclick="_tdActSet('not_needed')">Not Needed</button>
+      </div>
+      <p id="td-act-hint" class="hidden"></p>
+      <div id="td-act-done-wrap"><label class="form-label" for="td-act-done-on">Completed On</label><input type="date" id="td-act-done-on" class="form-control" style="max-width:210px"></div>
+      <div><label class="form-label" for="td-act-note" id="td-act-note-label">Note (optional)</label><textarea id="td-act-note" class="form-control" rows="2" maxlength="500"></textarea></div>
+      <div class="td-act-plan"><label class="form-label" for="td-act-plan">Planned Date for This Batch</label><div style="display:flex;gap:8px;align-items:center"><input type="date" id="td-act-plan" class="form-control" style="max-width:210px"><button type="button" class="btn btn-ghost btn-sm" id="td-act-reset" onclick="document.getElementById('td-act-plan').value=_tdActNow.own">Use Program Timing</button></div><small id="td-act-own"></small></div>
+      <div id="td-act-error" class="hidden" role="alert"></div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="closeModal('td-act')">Cancel</button><button type="button" class="btn btn-primary" onclick="_tdActSave(this)">Save</button></div>
+  </div>
+</div>
 <div id="modal-td-unsaved-session" class="modal-overlay" onclick="if(event.target===this)closeModal('td-unsaved-session')">
   <div class="modal modal-sm">
     <div class="modal-hdr">
@@ -4791,6 +4828,8 @@ const _FIELD_MAPS = {
   change_rules:{ id:'id', key:'key', area:'area', name:'name', classification:'classification', detection:'detection', detectGroup:'detect_group', note:'note', sortOrder:'sort_order', isActive:'is_active', updatedAt:'updated_at', updatedBy:'updated_by' },
   // v5.04: dated L1 targets; programFamilyId null = organization default
   // v5.14e (2026-11-10, per Sandra): SME Facilitation Observation (Basic Facilitation Skills validation form)
+  // v5.68 (P3): what one batch has done, per activity. The database stamps who and when, and writes the audit log.
+  session_activity_progress:{ id:'id', sessionId:'session_id', activityKey:'activity_key', activityTitle:'activity_title', state:'state', doneOn:'done_on', note:'note', plannedDate:'planned_date', plannedAnchor:'planned_anchor', markedBy:'marked_by', markedAt:'marked_at', updatedAt:'updated_at', updatedBy:'updated_by' },
   sme_observations:{ id:'id', sessionId:'session_id', smeName:'sme_name', smeDeptRole:'sme_dept_role', assessorId:'assessor_id', assessorRole:'assessor_role', validationDate:'validation_date', validationType:'validation_type', topic:'topic', durationObserved:'duration_observed', setting:'setting', ratings:'ratings', evidence:'evidence', overallAvg:'overall_avg', criticalBelow:'critical_below', criticalUnobserved:'critical_unobserved', recommendedDecision:'recommended_decision', finalDecision:'final_decision', strengths:'strengths', priorityDev:'priority_dev', followUp:'follow_up', followUpFocus:'follow_up_focus', comments:'comments', status:'status', submittedAt:'submitted_at', createdAt:'created_at', updatedAt:'updated_at' },
   // v5.19w (2026-11-18, per Sandra): compliance rule per program family (Assessment 05 Phase 1).
   lp_requirements:{ id:'id', programFamilyId:'program_family_id', requiredType:'required_type', scopeSource:'scope_source', scopeKind:'scope_kind', departmentIds:'department_ids', levelIds:'level_ids', recurrenceMonths:'recurrence_months', deadlineKind:'deadline_kind', deadlineMmdd:'deadline_mmdd', deadlineDays:'deadline_days', completionDefinition:'completion_definition', ownerId:'owner_id', notes:'notes', ruleNo:'rule_no', ruleRev:'rule_rev', status:'status', approvedBy:'approved_by', approvedAt:'approved_at', selfApproved:'self_approved', createdAt:'created_at', createdBy:'created_by', updatedAt:'updated_at', updatedBy:'updated_by' },
@@ -4877,16 +4916,17 @@ function _surfaceDbError(err,action){
    cache after a successful write — so a failed write cannot leave the UI showing stale-looking
    "saved" data. ───────────────────────────────────────────────────────────────────────────── */
 const Cache = {
-  data:{ profiles:[], positions:[], venues:[], modalities:[], deliverables:[], categories:[], audiences:[], departments:[], attendance_settings:[], workload_settings:[], ph_holidays:[], workload_pct_history:[], training_sessions:[], evaluations:[], idqa_reviews:[], cdqa_reviews:[], audit_log:[], session_participants:[], training_reports:[], agenda_templates:[], checklist_templates:[], session_checklists:[],  kpi_settings:[], kpi_monthly_snapshots:[], kpi_targets:[], learning_programs:[], program_types:[], app_flags:[], lp_prerequisites:[], lnd_contacts:[], learning_program_people:[], learning_methods:[], change_rules:[], l1_targets:[], sme_observations:[] , pdp_items:[], pdp_date_requests:[], scorecard_inputs:[], reporting_lines:[], department_kpi_snapshots:[], committed_projects:[], committed_project_events:[], kb_categories:[], kb_entries:[], lp_requirements:[], compliance_levels:[], lp_requirement_events:[], compliance_cycles:[], compliance_lines:[], compliance_updates:[], compliance_snapshots:[], compliance_adjustments:[], compliance_events:[] },
+  data:{ profiles:[], positions:[], venues:[], modalities:[], deliverables:[], categories:[], audiences:[], departments:[], attendance_settings:[], workload_settings:[], ph_holidays:[], workload_pct_history:[], training_sessions:[], evaluations:[], idqa_reviews:[], cdqa_reviews:[], audit_log:[], session_participants:[], training_reports:[], agenda_templates:[], checklist_templates:[], session_checklists:[],  kpi_settings:[], kpi_monthly_snapshots:[], kpi_targets:[], learning_programs:[], program_types:[], app_flags:[], lp_prerequisites:[], lnd_contacts:[], learning_program_people:[], learning_methods:[], change_rules:[], l1_targets:[], session_activity_progress:[], sme_observations:[] , pdp_items:[], pdp_date_requests:[], scorecard_inputs:[], reporting_lines:[], department_kpi_snapshots:[], committed_projects:[], committed_project_events:[], kb_categories:[], kb_entries:[], lp_requirements:[], compliance_levels:[], lp_requirement_events:[], compliance_cycles:[], compliance_lines:[], compliance_updates:[], compliance_snapshots:[], compliance_adjustments:[], compliance_events:[] },
   // v5.02: tables added by a migration that may not be applied yet -- a load error here must not block the app.
-  optional:new Set(['sme_observations','app_flags','lp_prerequisites','lnd_contacts','learning_program_people','learning_methods','change_rules','l1_targets','pdp_items','pdp_date_requests','scorecard_inputs','reporting_lines','department_kpi_snapshots','committed_projects','committed_project_events','kb_categories','kb_entries','lp_requirements','compliance_levels','lp_requirement_events','compliance_cycles','compliance_lines','compliance_updates','compliance_snapshots','compliance_adjustments','compliance_events']),
+  absent:new Set(),   // optional tables that did not load this time
+  optional:new Set(['session_activity_progress','sme_observations','app_flags','lp_prerequisites','lnd_contacts','learning_program_people','learning_methods','change_rules','l1_targets','pdp_items','pdp_date_requests','scorecard_inputs','reporting_lines','department_kpi_snapshots','committed_projects','committed_project_events','kb_categories','kb_entries','lp_requirements','compliance_levels','lp_requirement_events','compliance_cycles','compliance_lines','compliance_updates','compliance_snapshots','compliance_adjustments','compliance_events']),
   loaded:false,
   async loadAll(){
     const tables=Object.keys(this.data);
     const results=await Promise.all(tables.map(t=>sb.from(t).select('*')));
-    let firstErr=null;
+    let firstErr=null; this.absent.clear();
     results.forEach((res,i)=>{
-      if(res.error&&this.optional.has(tables[i])){ console.warn('Optional table not loaded:',tables[i],res.error.message); this.data[tables[i]]=[]; }
+      if(res.error&&this.optional.has(tables[i])){ console.warn('Optional table not loaded:',tables[i],res.error.message); this.data[tables[i]]=[]; this.absent.add(tables[i]); }
       else if(res.error){ if(!firstErr) firstErr=res.error; this.data[tables[i]]=[]; }
       else this.data[tables[i]]=rowsToCamel(tables[i],res.data);
     });
@@ -16633,6 +16673,7 @@ function _tdPostDeliveryState(s){
     if(_tdSmeObsRequired(s)&&!_smeObsDone(s)) return {label:'Observation Pending',bg:'#fef9c3',fg:'#a16207'}; // v5.14e; v5.20f only when required
     if(_tdL3Applicable(s)&&!_tdL3Complete(s)) return _tdl3Status(s)==='overdue'?{label:'L3 Overdue',bg:'#fee2e2',fg:'#dc2626'}:{label:'L3 Pending',bg:'#fef9c3',fg:'#a16207'};
     if(_tdL4Applicable(s)&&!_tdL4Complete(s)) return {label:'L4 Pending',bg:'#fef9c3',fg:'#a16207'};
+    if(_tdPostWorkOpen(s).length) return {label:'Post-Training Open',bg:'#fef9c3',fg:'#a16207'};
     return {label:'Survey Submitted',bg:'#dbeafe',fg:'#1d4ed8'};
   }
   if(_tdHasNoReportRequirement(s)) return {label:'N/A',bg:null,fg:'var(--text3)'};
@@ -16665,6 +16706,8 @@ function _tdPostDeliveryState(s){
   if(_tdL4Applicable(s) && !_tdL4Complete(s)){
     return {label:'L4 Pending',bg:'#fef9c3',fg:'#a16207'};
   }
+
+  if(_tdPostWorkOpen(s).length) return {label:'Post-Training Open',bg:'#fef9c3',fg:'#a16207'};
 
   // If no downstream item is outstanding but the session is not yet considered Fully Closed,
   // retain the report's terminal state so the cell still has one meaningful status.
@@ -19881,15 +19924,6 @@ function _tdcklItemsWithStatus(s,row){
   });
 }
 
-function _tdcklCloseoutRemaining(s,row){
-  if(!_tdcklUsesVerifiedWorkflow(s)||!s.deliveryFinalizedAt||s.status!=='completed'||_tdReportWaived(s)||
-    !s.checklistTemplateId||s.checklistTemplateId===CKTPL_NONE_SENTINEL) return [];
-  const checklist=row||SessionChecklistDB.all().find(r=>r.sessionId===s.id);
-  if(!checklist) return ['Open the Trainer Checklist to start post-training closeout'];
-  return _tdcklItemsWithStatus(s,checklist).filter(it=>it.phase==='post'&&
-    (it._status!=='completed'&&it._status!=='na'||it._status==='na'&&it.mandatory&&!it._kind&&it.completionState!=='waived')).map(it=>it.task);
-}
-
 function _tdcklWhen(timestamp,dateOnly=false){
   const date=new Date(timestamp);
   return Number.isNaN(date.getTime())?'Date unavailable':new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',...(dateOnly?{}:{timeStyle:'short'})}).format(date);
@@ -20649,6 +20683,7 @@ function _tdaHasAssessment(s){ return _tdaGetAssessments(s).length>0; }
 function _tdaRetentionItems(s){ return _tdaGetAssessments(s).filter(a=>a&&a.retention&&a.post); }
 function _tdaRetentionDue(s,a){
   if(!a||!a.retention) return null;
+  const moved=_tdActMoved(s,a.seriesId?'l2:'+a.seriesId:''); if(moved) return moved; // v5.68: date set for this batch
   if(a.retentionDueDate) return a.retentionDueDate;
   const end=_tdSessionEndDate(s); const n=Number(a.retentionDays);
   return end&&n?_tdl3AddDays(end,n):null;
@@ -23721,7 +23756,7 @@ function _tdSessionFullyClosed(s){
   if(!s||s.status!=='completed') return false;
   const report=TrainingReportsDB.all().find(r=>r.sessionId===s.id);
   const reportDone=!!report&&(report.status==='submitted'||report.status==='approved');
-  return reportDone&&_tdL3Complete(s)&&_tdL4Complete(s)&&(!_tdSmeObsRequired(s)||_smeObsDone(s))&&!_tdcklCloseoutRemaining(s).length; // v5.14e; v5.20f
+  return reportDone&&_tdL3Complete(s)&&_tdL4Complete(s)&&(!_tdSmeObsRequired(s)||_smeObsDone(s))&&!_tdPostWorkOpen(s).length; // v5.14e; v5.20f; v5.68: the checklist no longer holds a session open, planned post-training activities do
 }
 
 function _tdOverviewJourneySteps(s,ownerType){
@@ -23837,6 +23872,8 @@ function _tdOverviewJourneySteps(s,ownerType){
   const reportState=report?(report.status==='submitted'||report.status==='approved'?'done':'in_progress'):'pending';
   steps.push({label:'Training Report',state:reportState,sub:_tdReportWaived(s)?'Survey results only':null});
   if(_tdSmeObsRequired(s)) steps.push({label:'SME Observation',state:_smeObsDone(s)?'done':(_smeObsFor(s)?'in_progress':'pending')}); // v5.14e; v5.20f
+  const postWork=_tdPostWork(s), postLeft=postWork.filter(x=>!x.done).length;
+  if(postWork.length) steps.push({label:'Post-Training Activities',state:!postLeft?'done':postLeft<postWork.length?'in_progress':'pending',sub:`${postWork.length-postLeft} of ${postWork.length}`});
   if(_tdL3Applicable(s)) steps.push({label:'L3',state:_tdL3Complete(s)?'done':(_tdl3Status(s)==='overdue'?'in_progress':'pending'),sub:_tdL3Complete(s)?'Complete':(_tdl3Status(s)==='overdue'?'Overdue':null)});
   if(_tdL4Applicable(s)) steps.push({label:'L4',state:_tdL4Complete(s)?'done':'pending'});
   steps.push({label:'Fully Closed',state:_tdSessionFullyClosed(s)?'done':'pending'});
@@ -24307,7 +24344,7 @@ function _tdLinkedIltProgress(s,editing){
   const checklist=SessionChecklistDB.all().find(row=>row.sessionId===s.id);
   const checklistItems=_tdcklItemsWithStatus(s,checklist).filter(item=>item._status!=='na');
   const checklistDone=checklistItems.filter(item=>item._status==='completed').length;
-  const checklistCloseout=_tdcklCloseoutRemaining(s,checklist);
+  const postWork=cancelled||tentative?[]:_tdPostWork(s), postOpen=postWork.filter(x=>!x.done);
   const checklistRequired=!waived&&s.checklistTemplateId!==CKTPL_NONE_SENTINEL;
   const assessment=_tdaHasAssessment(s), l3=_tdL3Applicable(s), l4=_tdL4Applicable(s);
   const scheduleStatus=tentative?'Tentative':cancelled?'Cancelled':'Confirmed';
@@ -24319,6 +24356,7 @@ function _tdLinkedIltProgress(s,editing){
   stages.push({name:reportLabel,tab:'report',icon:'edit3',done:reportDone,
     detail:report?.status==='awaiting_email'?'Awaiting Email Confirmation':reportDone?(waived?'Submitted':report.emailSentOn?'Email confirmed':'Submitted'):report?.status==='draft'?'Draft':''});
   if(_tdSmeObsRequired(s)) stages.push({name:'SME Observation',tab:'sme-obs',icon:'award',done:_smeObsDone(s)});
+  if(postWork.length) stages.push({name:'Post-Training Activities',tab:'postwork',icon:'checks',done:!postOpen.length,detail:`${postWork.length-postOpen.length} of ${postWork.length} done`});
   if(l3) stages.push({name:'L3',tab:'l3eval',icon:'trend',done:_tdL3Complete(s)});
   if(l4) stages.push({name:'L4',tab:'l4eval',icon:'target',done:_tdL4Complete(s)});
   stages.push({name:'Fully Closed',icon:'lock',done:_tdSessionFullyClosed(s)});
@@ -24326,25 +24364,25 @@ function _tdLinkedIltProgress(s,editing){
   const today=_todayStr();
   const current=cancelled||_tdSessionFullyClosed(s)?null:tentative?stages[0]:!delivered?
     (stages.find(stage=>!stage.done&&(['attendance','assessments'].includes(stage.tab)||(stage.tab==='checklist'&&(!sessionEnd||sessionEnd>=today))))||attendance):
-    (stages.find(stage=>!stage.done&&['report','sme-obs','l3eval','l4eval'].includes(stage.tab))||
-     (checklistCloseout.length?stages.find(stage=>stage.tab==='checklist'):null));
+    stages.find(stage=>!stage.done&&['report','sme-obs','postwork','l3eval','l4eval'].includes(stage.tab));
   let guidance='';
   if(cancelled) guidance='This session is cancelled.';
   else if(tentative) guidance=!editing?'':hasSchedule?'Complete the booking details, then choose Confirm Schedule.':`${plan.length===1?'Add the date and start time':'Add the date and start time of each part'} once decided, then choose Confirm Schedule.`;
   else if(!delivered) guidance='Complete delivery from Attendance once its requirements are met.';
   else if(report?.status==='awaiting_email') guidance='Send the report through Outlook, then confirm the sent date in Training Report.';
   else if(!reportDone) guidance=waived?'Submit the survey results.':'Complete the Training Report and mark it ready to email.';
-  else if(checklistCloseout.length) guidance='Before closing, resolve: '+checklistCloseout.join(', ')+'.';
+  else if(current?.tab==='postwork') guidance='Still open: '+postOpen.map(x=>x.title).join(', ')+'. Mark each one in the Training Plan below.';
   else if(current) guidance='Complete the remaining program follow-up.';
   else if(_tdSessionFullyClosed(s)) guidance='All session closeout requirements are complete.';
-  const canNavigate=stage=>!editing&&!cancelled&&stage.tab&&stage.tab!=='overview'&&visible(stage.tab);
+  const go=stage=>stage.tab==='postwork'?`document.getElementById('td-follow')?.scrollIntoView({behavior:'smooth',block:'center'})`:`tdDetailSwitchTab('${stage.tab}')`;
+  const canNavigate=stage=>stage.tab==='postwork'?!editing:!editing&&!cancelled&&stage.tab&&stage.tab!=='overview'&&visible(stage.tab);
   return `<section class="card td-ilt-progress" aria-labelledby="td-ilt-progress-title">
     <div class="td-ilt-progress-body"><div class="td-hh">${_tdHeadIcon('status','purple')}<h3 id="td-ilt-progress-title" style="padding-top:0">Session Progress</h3></div>
       ${leapStepper('Session Progress',stages.map(stage=>({
         name:stage.name,current:stage===current,detail:stage.detail,
-        state:(stage.tab==='overview'&&tentative)||(stage.tab==='checklist'&&delivered&&checklistCloseout.length)
+        state:stage.tab==='overview'&&tentative
           ?'attention':stage.done?'completed':cancelled?'inactive':'upcoming',
-        action:canNavigate(stage)?`tdDetailSwitchTab('${stage.tab}')`:'',
+        action:canNavigate(stage)?go(stage):'',
         labelId:stage.tab==='report'?'td-ilt-report-step':'',initialMode:waived?'sme_led':'yes'
       })),{wide:true})}
     </div>
@@ -24368,13 +24406,132 @@ function _tdPlanProgram(s){
   p.agenda=Array.isArray(p.agenda)?p.agenda:[];
   return p;
 }
-function _tdPlanWhen(s,phase,r){
+function _tdPlanDate(s,phase,r,ownTiming){
   const start=s.trainingDate||'', end=_tdSessionEndDate(s)||'';
+  const moved=ownTiming?'':_tdActMoved(s,_tdActKey(r)); if(moved) return moved;
   const raw=_lpDesignDueValue(phase,r), n=raw===''?null:Number(raw);
   const saved=r.src==='l3'?s.l3Followups?.[r.i]?.dueDate:r.src==='l4'?s.l4Results?.[r.i]?.dueDate:r.src==='l2'&&phase==='post'?s.assessments?.[r.i]?.retentionDueDate:null;
   const base=phase==='pre'?start:end;
-  const date=saved||(n!=null&&Number.isFinite(n)&&base?_tdl3AddDays(base,phase==='pre'?-n:n):'');
-  return date?Utils.esc(Utils.formatDate(date)):n==null?'':'No date set';
+  return saved||(n!=null&&Number.isFinite(n)&&base?_tdl3AddDays(base,phase==='pre'?-n:n):'');
+}
+function _tdPlanWhen(s,phase,r){
+  const date=_tdPlanDate(s,phase,r), text=date?Utils.esc(Utils.formatDate(date)):_lpDesignDueValue(phase,r)===''?'':'No date set';
+  const key=_tdActKey(r); if(!key||!_tdActCanEdit(s)) return text;
+  const moved=_tdActMoved(s,key);
+  return `<button type="button" class="td-act-date${moved?' is-moved':''}" onclick="_tdActOpen('${phase}','${Utils.esc(key)}','date')" title="${moved?'Adjusted for this batch. Click to change.':'Change the date for this batch'}">${text||'Set date'}</button>`;
+}
+/* v5.68 (2026-12-22, per Sandra: P3): tracking for one batch. An activity is Open, Done or Not needed;
+   L1 follows the Training Report, L3 and L4 follow their own tabs, and an L2 item is done by itself once
+   every attendee has a score. Dates here are recommended, so nothing is ever called late except L3 and L4.
+   A date set for one batch is kept with the training date it was chosen against, so it moves with it. */
+function _tdActKey(r){ const id=r.src==='act'?r.item?.id:r.src==='l2'?r.item?.seriesId:''; return id?`${r.src}:${id}`:''; }
+function _tdActRec(s,key){ return key?Cache.data.session_activity_progress.find(x=>x.sessionId===s.id&&x.activityKey===key)||null:null; }
+function _tdActMoved(s,key){
+  const rec=_tdActRec(s,key); if(!rec?.plannedDate) return '';
+  const shift=s.trainingDate&&rec.plannedAnchor?Math.round((new Date(s.trainingDate+'T00:00:00Z')-new Date(rec.plannedAnchor+'T00:00:00Z'))/864e5):0;
+  return _tdl3AddDays(rec.plannedDate,shift);
+}
+function _tdActTracked(s){ return !!s&&['scheduled','completed'].includes(s.status)&&Array.isArray(s.programInfoSnapshot?.components); }
+function _tdActCanEdit(s){ return _tdActTracked(s)&&!_tdDetailEditing&&!Cache.absent.has('session_activity_progress')&&_tdCanEditSession(s); }
+function _tdActScores(s,phase,r){
+  const a=_tdaGetAssessments(s).find(x=>r.item.seriesId?x.seriesId===r.item.seriesId:x.name===r.item.name); if(!a) return null;
+  const days=_tdaDayList(s), multi=days.length>1, kind=phase==='pre'?'pre':a.retention?'ret':'post';
+  const rows=SessionParticipantsDB.all().filter(x=>x.sessionId===s.id&&!_tdaIsFullyAbsent(x,days,multi));
+  return {total:rows.length,have:rows.filter(x=>_tdaGetNamedScore(x,kind,a.name)!=null).length};
+}
+function _tdActState(s,phase,r){
+  const out={r,phase,key:_tdActKey(r),title:_lpDesignRowTitle(r)||'Untitled activity',state:'open',done:false,note:''};
+  const fin=(state,on)=>({...out,state,done:state==='done'||state==='na',on:on||''});
+  if(r.src==='l1'){
+    const rep=TrainingReportsDB.all().find(x=>x.sessionId===s.id);
+    return ['submitted','approved'].includes(rep?.status)?fin('done'):{...out,with:'With Training Report'};
+  }
+  if(r.src==='l3'||r.src==='l4'){
+    const x=(r.src==='l3'?s.l3Followups:s.l4Results)?.[r.i], at=x?.completedAt; out.tab=r.src==='l3'?'l3eval':'l4eval';
+    if(at) return fin('done',_mnlDateOf(new Date(at)));
+    return s.status==='completed'&&x?.dueDate&&x.dueDate<_todayStr()?{...out,state:'overdue'}:out;
+  }
+  const rec=_tdActRec(s,out.key); out.rec=rec; out.note=rec?.note||'';
+  if(r.src==='l2'){ out.scores=_tdActScores(s,phase,r); if(out.scores?.total&&out.scores.have===out.scores.total) return {...fin('done'),auto:true}; }
+  return rec?.state==='done'?fin('done',rec.doneOn):rec?.state==='not_needed'?fin('na'):out;
+}
+function _tdActList(s,phase){
+  if(!_tdActTracked(s)) return [];
+  const p=_tdPlanProgram(s); if(!p||(phase==='pre'&&!_lpPhasePlan(p)?.preEnabled)) return [];
+  return _lpDesignRows(p,phase).map(r=>_tdActState(s,phase,r));
+}
+// Planned post-training activities and L2 follow-up tests. L1, L3 and L4 have their own closing rules.
+function _tdPostWork(s){ return _tdActList(s,'post').filter(x=>x.r.src==='act'||x.r.src==='l2'); }
+function _tdPostWorkOpen(s){ return _tdPostWork(s).filter(x=>!x.done); }
+function _tdActCell(s,phase,r){
+  const x=_tdActState(s,phase,r), esc=Utils.esc, can=_tdActCanEdit(s)&&!!x.key&&!x.auto;
+  const by=x.rec?.markedBy?`Marked by ${_lpName(x.rec.markedBy)}, ${_tdcklWhen(x.rec.markedAt)}`:'';
+  const sub=x.scores?.total?`${x.scores.have} of ${x.scores.total} scored`:'';
+  const tag=(cls,text,tip)=>can?`<button type="button" class="td-act ${cls}" onclick="_tdActOpen('${phase}','${esc(x.key)}')" title="${esc([tip,'Click to change'].filter(Boolean).join('. '))}">${text}</button>`:`<span class="td-act ${cls}" title="${esc(tip||'')}">${text}</span>`;
+  const after=sub?`<small>${sub}</small>`:x.note?`<small>${esc(x.note)}</small>`:'';
+  if(x.state==='done') return tag('is-done',`${_lpIc('<path d="m5 12.5 4.5 4.5L19 7.5"/>',12)}Done${x.on?' '+esc(new Date(x.on+'T00:00:00').toLocaleDateString('en-PH',{month:'short',day:'numeric'})):''}`,by)+after;
+  if(x.state==='na') return tag('is-na','Not needed',by)+after;
+  if(x.tab) return `<button type="button" class="td-act ${x.state==='overdue'?'is-over':'is-open'}" onclick="tdDetailSwitchTab('${x.tab}')" title="Recorded in the ${x.tab==='l3eval'?'L3':'L4'} tab"${_tdDetailEditing?' disabled':''}>${x.state==='overdue'?'Overdue':'Open'}</button>`;
+  if(x.with) return `<span class="lp-muted">${x.with}</span>`;
+  if(can&&!(phase==='post'&&s.trainingDate>_todayStr())) return `<button type="button" class="btn btn-secondary btn-xs" onclick="_tdActOpen('${phase}','${esc(x.key)}','done')">Mark Done</button>${after}`;
+  return `<span class="td-act is-open">Open</span>${after}`;
+}
+function _tdTrackStrip(s){
+  if(!_tdActTracked(s)) return '';
+  const pre=_tdActList(s,'pre'), post=_tdActList(s,'post'), esc=Utils.esc, live=_tdStatus(s);
+  const tile=(id,tone,icon,label,value,sub)=>`<div class="td-track-tile td-${tone}"${id?` id="${id}"`:''}>${_tdHeadIcon(icon,tone,true)}<div><small>${label}</small><b>${value}</b><span>${sub}</span></div></div>`;
+  const part=(list,none,after)=>{
+    const left=list.filter(x=>!x.done), next=left.map(x=>({x,d:_tdPlanDate(s,x.phase,x.r)})).sort((a,b)=>(a.d||'9').localeCompare(b.d||'9'))[0];
+    return !list.length?['None planned',none]:[left.length?`${list.length-left.length} of ${list.length} done`:'Complete',left.length?`Next: ${esc(next.x.title)}${next.d?', '+esc(Utils.formatDate(next.d)):''}`:after];
+  };
+  const end=_tdSessionEndDate(s);
+  return `<div class="td-track">${tile('','amber','list','Before Training',...part(pre,'No pre-training activities','All pre-training activities are done'))}
+    ${tile('','blue','cal','Delivery',s.status==='completed'?'Complete':esc(live),end?esc(Utils.formatDate(end)):'No date set')}
+    ${tile('td-follow','purple','checks','Follow-Through',...part(post,'No post-training activities','All follow-through is done'))}</div>`;
+}
+let _tdActNow=null;
+function _tdActOpen(phase,key,mode){
+  const s=TrSessionDB.byId(_tdDetailId); if(!s||!_tdActCanEdit(s)) return;
+  const x=_tdActList(s,phase).find(a=>a.key===key); if(!x) return;
+  const own=_tdPlanDate(s,phase,x.r,true), t=_lpDesignDueValue(phase,x.r), early=phase==='post'&&(!s.trainingDate||s.trainingDate>_todayStr());
+  _tdActNow={s,x,own,early,state:mode==='done'?'done':x.state==='na'?'not_needed':x.state==='done'?'done':'open'};
+  const el=id=>document.getElementById(id);
+  el('td-act-name').textContent=x.title;
+  el('td-act-done-on').max=_todayStr(); el('td-act-done-on').value=x.on||_todayStr();
+  el('td-act-note').value=x.note;
+  el('td-act-plan').value=_tdPlanDate(s,phase,x.r)||'';
+  el('td-act-own').textContent=own?`The program's timing gives ${Utils.formatDate(own)}${t===''?'':` (${Number(t)?`T${phase==='pre'?'−':'+'}${t}`:'T0'})`}.`:'The program sets no date for this activity.';
+  el('td-act-reset').classList.toggle('hidden',!own);
+  document.querySelector('[data-td-act=done]').disabled=early||!!x.auto;
+  _tdActSet(_tdActNow.state); openModal('td-act');
+  (mode==='date'?el('td-act-plan'):document.querySelector('[data-td-act].on'))?.focus();
+}
+function _tdActMissing(){ const c=_tdActNow?.x.scores; return c?c.total-c.have:0; }
+function _tdActSet(state){
+  const el=id=>document.getElementById(id); _tdActNow.state=state;
+  document.querySelectorAll('[data-td-act]').forEach(b=>{ const on=b.dataset.tdAct===state; b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); });
+  el('td-act-done-wrap').classList.toggle('hidden',state!=='done');
+  const miss=state==='done'?_tdActMissing():0, need=state==='not_needed'||miss>0;
+  el('td-act-note-label').innerHTML=state==='not_needed'?'Why is it not needed for this batch? <span class="req">*</span>':miss>0?'Why are results missing? <span class="req">*</span>':'Note (optional)';
+  const hint=el('td-act-hint'); hint.textContent=miss>0?`${miss} of ${_tdActNow.x.scores.total} participants ${miss===1?'has':'have'} no score yet. You can still mark this done with a short note.`:_tdActNow.early&&state==='open'?'This can be marked done once the training starts.':''; hint.classList.toggle('hidden',!hint.textContent);
+  _tdActNow.need=need; el('td-act-error').classList.add('hidden');
+}
+async function _tdActSave(btn){
+  const el=id=>document.getElementById(id), {s,x,own,state,need}=_tdActNow, note=el('td-act-note').value.trim(), on=el('td-act-done-on').value, plan=el('td-act-plan').value;
+  const err=state==='done'&&!on?'Enter the date it was completed.':state==='done'&&on>_todayStr()?'The completion date cannot be in the future.':need&&!note?'Add a short reason.':'';
+  if(err){ el('td-act-error').textContent=err; el('td-act-error').classList.remove('hidden'); return; }
+  const moved=plan&&plan!==own&&s.trainingDate;
+  const row={activityTitle:x.title,state,doneOn:state==='done'?on:null,note,plannedDate:moved?plan:null,plannedAnchor:moved?s.trainingDate:null};
+  btn.disabled=true;
+  try{
+    const t=sb.from('session_activity_progress'), have=_tdActRec(s,x.key);
+    const {data,error}=have?await t.update(patchToSnake('session_activity_progress',row)).eq('id',have.id).select().single()
+      :await t.insert(patchToSnake('session_activity_progress',{sessionId:s.id,activityKey:x.key,...row})).select().single();
+    if(error){ _surfaceDbError(error,'Update activity'); return; }
+    const saved=rowToCamel('session_activity_progress',data), all=Cache.data.session_activity_progress, i=all.findIndex(y=>y.id===saved.id);
+    if(i>=0) all[i]=saved; else all.push(saved);
+    closeModal('td-act'); renderTrainingDetail(); toast('Activity updated.');
+  } finally { btn.disabled=false; }
 }
 /* v5.62 (2026-12-22, per Sandra: more color, more appealing). Colors carry meaning only: one per
    phase, taken from the Learning Library, plus the level, method and requirement chips. */
@@ -24386,7 +24543,11 @@ function _tdPlanTable(cols,rows){
   return `<div class="td-plan-scroll"><table><colgroup>${cols.map(c=>`<col style="width:${c[2]}%">`).join('')}</colgroup>
     <thead><tr>${cols.map(c=>`<th scope="col"${c[3]?` class="${c[3]}"`:''}>${c[1]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
-function _tdPlanCols(evaluator){
+function _tdPlanCols(evaluator,status){
+  const st=status?['status','Status',14]:null;
+  if(st) return evaluator
+    ?[['n','#',3,'is-no'],['title','Activity',15],['method','Method',11],['level','Level',6],['obj','Objectives',8],['req','Requirement',12],['who','Evaluator',8],['timing','Timing',8,'is-when'],['date','Date',10,'is-when'],['mins','Mins',5,'is-num'],st]
+    :[['n','#',3,'is-no'],['title','Activity',20],['method','Method',12],['level','Level',6],['obj','Objectives',9],['req','Requirement',13],['timing','Timing',9,'is-when'],['date','Date',11,'is-when'],['mins','Mins',5,'is-num'],['status','Status',12]];
   return [['n','#',3,'is-no'],['title','Activity',evaluator?20:24],['method','Method',evaluator?13:15],['level','Level',6],['obj','Objectives',evaluator?9:10],['req','Requirement',evaluator?14:15],
     ...(evaluator?[['who','Evaluator',9]]:[]),['timing','Timing',evaluator?9:10,'is-when'],['date','Date',11,'is-when'],['mins','Mins',6,'is-num']];
 }
@@ -24403,13 +24564,14 @@ function _tdTrainingPlanCard(s){
   const esc=Utils.esc, full=Array.isArray(p.components), dur=m=>m?_lpDurationText(m):'0 min';
   const many=(n,m)=>`${n} activit${n===1?'y':'ies'} · ${m||0} min`;
   const rowsOf=phase=>phase==='pre'&&!_lpPhasePlan(p)?.preEnabled?[]:_lpDesignRows(p,phase);
-  const cols=_tdPlanCols(['pre','during','post'].some(ph=>rowsOf(ph).some(x=>x.item.responsible)));
+  const cols=_tdPlanCols(['pre','during','post'].some(ph=>rowsOf(ph).some(x=>x.item.responsible)),_tdActTracked(s));
+  const given=s.status==='completed'?'<span class="td-act is-done">Delivered</span>':'';
   const shared=item=>({method:esc((item.methods||[]).map(_lpAgendaMethodName).filter(Boolean).join(', ')),
     obj:_lpObjIds(item).length?_lpObjChips(p,_lpObjIds(item)):'',req:_lpRequirementControls(item,'',_lpRequirementDisabled(item))});
   const evalRow=(phase,x,no,when)=>{
     const legacy=x.src!=='act'?esc(String(_lpDesignEvalMethod(x)||'').trim()):'', v=shared(x.item);
     return _tdPlanRow(cols,{...v,n:no,title:esc(_lpDesignRowTitle(x)||'Untitled activity'),method:v.method||legacy,level:_lpDesignLevelBadge(_lpDesignRowLevel(x)),
-      who:esc(x.item.responsible||''),timing:phase==='during'?'Session day':_lpDesignDueCell(phase,x,no,false),date:when,mins:_lpMinutes(x.item.minutes)});
+      who:esc(x.item.responsible||''),timing:phase==='during'?'Session day':_lpDesignDueCell(phase,x,no,false),date:when,mins:_lpMinutes(x.item.minutes),status:phase==='during'?given:_tdActTracked(s)?_tdActCell(s,phase,x):''});
   };
   const objectives=_lpTlos(_lpObjectives(p)).map((t,ti)=>{
     const elos=(t.elos||[]).filter(e=>(e.text||'').trim());
@@ -24425,11 +24587,12 @@ function _tdTrainingPlanCard(s){
   const partDate=i=>{ const d=s.deliveryPartDates?.[i]?.date||(parts.length===1?s.trainingDate:'')||''; return d?esc(Utils.formatDate(d)):'No date set'; };
   let no=0;
   const during=parts.map((part,pi)=>`${parts.length>1?`<tr class="td-plan-part"><td colspan="${cols.length}">Part ${pi+1} · ${partDate(pi)} · ${dur(Number(part.minutes)||0)}</td></tr>`:''}${p.agenda.map((a,i)=>(Number(a.part)||1)===pi+1?
-    _tdPlanRow(cols,{...shared(a),n:++no,title:esc(a.topic||'Untitled activity'),level:_lpDesignLevelBadge(planning[i]?.evaluation),timing:parts.length>1?`Part ${pi+1}`:'Session day',date:partDate(pi),mins:_lpMinutes(a.duration)}):'').join('')}`).join('')
+    _tdPlanRow(cols,{...shared(a),n:++no,title:esc(a.topic||'Untitled activity'),level:_lpDesignLevelBadge(planning[i]?.evaluation),timing:parts.length>1?`Part ${pi+1}`:'Session day',date:partDate(pi),mins:_lpMinutes(a.duration),status:given}):'').join('')}`).join('')
     +(checks.length?`<tr class="td-plan-part"><td colspan="${cols.length}">Evaluations during the session</td></tr>${checks.map(x=>evalRow('during',x,++no,parts.length===1?partDate(0):'')).join('')}`:'');
   const time=_lpDesignTime(p);
   return `<section class="card td-plan" aria-labelledby="td-plan-title">
-    <div class="td-plan-hd td-hh">${_tdHeadIcon('list','blue')}<div><h3 id="td-plan-title">Training Plan</h3><div class="td-plan-sub">${esc(p.code||'Learning Program')} · ${esc(p.version||'v1')} · View only. The design is edited in the Learning Library.</div></div></div>
+    <div class="td-plan-hd td-hh">${_tdHeadIcon('list','blue')}<div><h3 id="td-plan-title">Training Plan</h3><div class="td-plan-sub">${esc(p.code||'Learning Program')} · ${esc(p.version||'v1')} · ${_tdActCanEdit(s)?'Mark activities and adjust dates for this batch. The design itself is edited in the Learning Library.':'View only. The design is edited in the Learning Library.'}</div></div></div>
+    ${_tdTrackStrip(s)}
     ${full?`<div class="td-plan-sum"><div><small>Scheduled Session</small><b>${dur(time.during)}</b></div><div><small>Total Learning Time</small><b>${dur(time.net)}</b></div><div class="lp-dsum-alloc">${_lpAllocationHtml(p)}</div></div>
     ${_tdPlanBox('green','target','Learning Objectives',`${nTlo} TLO${nTlo===1?'':'s'} · ${nElo} ELO${nElo===1?'':'s'}`,objectives?`<div class="td-plan-obj">${objectives}</div>`:'')}
     ${side('pre','Pre-Training','amber','list')}`:'<p class="td-plan-note">This session was booked before LEAP kept the full design, so only its agenda and evaluations are shown.</p>'}
