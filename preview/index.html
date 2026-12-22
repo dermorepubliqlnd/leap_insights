@@ -2454,6 +2454,7 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
 .td-lp-group span{font-size:12px;font-weight:600;color:var(--text2);background:#e8edf3;border-radius:6px;padding:1px 7px}
 .lp-l3-who{font-size:12px;color:var(--text2);margin-top:2px}
 .lp-l3-cover{display:grid;gap:4px;margin-top:4px}
+#modal-td-type-pick .form-label{display:block}#modal-td-type-pick .modal-foot{justify-content:space-between}#modal-td-type-pick .ov-seg button.on{background:var(--pri);color:#fff}.td-new-hint{font-size:12.5px;line-height:1.5;color:var(--text2);margin-top:6px}.td-new-hint:empty{display:none}.td-new-hint .is-warn{color:#92400e;font-weight:500}
 /* v5.72 session pages, on the Learning Library's parts */
 .td-session-body{min-width:0}
 button.lp-published-metric{font:inherit;font-size:12px;text-align:left;cursor:pointer;color:inherit}
@@ -3576,7 +3577,7 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
 
         <div id="view-training-delivery" class="hidden">
           <div id="td-browse-wrap">
-            <button type="button" class="btn btn-primary" onclick="openTrainingTypePicker()" data-workspace-action>+ Add Training</button>
+            <button type="button" class="btn btn-primary" onclick="openTrainingTypePicker()" data-workspace-action>Add Session</button>
           <div class="kpi-strip" id="td-kpis" style="margin-bottom:16px"></div>
 
           <div id="td-idfilter-banner" class="hidden" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;font-size:12.5px"></div>
@@ -4256,7 +4257,7 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
 <div id="modal-td-type-pick" class="modal-overlay" onclick="if(event.target===this)closeModal('td-type-pick')">
   <div class="modal modal-sm">
     <div class="modal-hdr">
-      <span class="modal-title" id="td-type-pick-title">Add Training</span>
+      <span class="modal-title" id="td-type-pick-title">Add Session</span>
       <button class="modal-close" onclick="closeModal('td-type-pick')">✕</button>
     </div>
     <div class="modal-body" style="padding-top:18px">
@@ -4270,36 +4271,25 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
       <div id="td-ilt-program-wrap">
         <label class="form-label" for="td-ilt-program">Learning Program</label>
         <select id="td-ilt-program" class="form-control" onchange="_tdNewProgramPicked()"></select>
-        <div role="group" aria-labelledby="td-new-dated-q" style="margin-top:16px">
-          <div class="form-label" id="td-new-dated-q" style="margin-bottom:6px">Is the date decided?</div>
-          <div class="ov-seg" style="display:grid;grid-template-columns:repeat(2,1fr);width:100%">
-            <button type="button" class="on" data-td-dated="yes" aria-pressed="true" onclick="_tdSetDated(true)">Yes</button>
-            <button type="button" data-td-dated="no" aria-pressed="false" onclick="_tdSetDated(false)">Not yet</button>
-          </div>
-        </div>
-        <div id="td-new-date-wrap" style="margin-top:12px">
-          <label class="form-label" for="td-new-date">First Day of Training</label>
-          <input type="date" id="td-new-date" class="form-control" style="max-width:210px" onchange="_tdNewDateChanged()">
-        </div>
-        <p id="td-new-undated" class="hidden" style="margin:12px 0 0;padding:9px 12px;border-radius:8px;background:#fff8ea;color:#6b3f06;font-size:12.5px;line-height:1.5">Save the session as <strong>Tentative</strong>. Add the date and confirm the schedule once it is decided.</p>
-        <div id="td-new-summary" aria-live="polite"></div>
+        <div id="td-new-summary" class="td-new-hint" aria-live="polite"></div>
+        <label class="form-label" for="td-new-date" style="margin-top:18px">Session Date (Optional)</label>
+        <input type="date" id="td-new-date" class="form-control" aria-describedby="td-new-hint" onchange="_tdNewDateChanged()">
+        <div id="td-new-hint" class="td-new-hint" aria-live="polite"></div>
       </div>
 
       <div id="td-external-wrap" class="hidden" style="padding:4px 0 2px">
-        <div style="font-size:13.5px;font-weight:600;color:var(--text);margin-bottom:5px">External Training</div>
-        <div class="lp-muted" style="font-size:12px;line-height:1.55">Create a training record delivered by an external provider. Provider, schedule, participants and other details are entered next.</div>
+        <div class="td-new-hint" style="margin:0">For training delivered by an outside provider. Enter the provider, schedule and participants on the next page.</div>
       </div>
 
       <div id="td-adhoc-wrap" class="hidden" style="padding:4px 0 2px">
-        <div style="font-size:13.5px;font-weight:600;color:var(--text);margin-bottom:5px">Ad-hoc Task</div>
-        <div class="lp-muted" style="font-size:12px;line-height:1.55">Create a one-off L&D task that is not tied to a Learning Program.</div>
+        <div class="td-new-hint" style="margin:0">For a one-off L&D task that is not tied to a Learning Program. Enter the details on the next page.</div>
       </div>
 
       <div class="modal-err hidden" id="td-type-pick-error" style="margin-top:12px"></div>
     </div>
     <div class="modal-foot">
       <button type="button" class="btn btn-secondary" onclick="closeModal('td-type-pick')">Cancel</button>
-      <button type="button" class="btn btn-primary" onclick="_tdContinueTrainingType()">Continue</button>
+      <button type="button" class="btn btn-primary" id="td-new-go" onclick="_tdContinueTrainingType()">Continue</button>
     </div>
   </div>
 </div>
@@ -11418,7 +11408,7 @@ function lpSchedule(id){
   showView('training-delivery'); openTrainingTypePicker();
   const p=LearningProgramDB.byId(id), date=document.getElementById('td-new-date');
   if(p&&date&&_lpVersionUpcoming(p)) date.value=p.effectiveFrom;   // v5.65: a version that has not started yet needs a date inside its own dates
-  _tdPopulateInternalPrograms(id);
+  _tdNewButton(); _tdPopulateInternalPrograms(id);
 }
 function _lpActivateBtn(p){
   if(!p||p.status!=='draft'||!lpCanEdit()||_lpEditMode) return '';
@@ -17475,7 +17465,7 @@ function _tdBulkDeleteSelected(){
 function renderTDList(rows){
   const wrap=document.getElementById('td-list-wrap');
   if(!rows.length){
-    wrap.innerHTML='<div class="empty-state"><div class="empty-ico">🗂</div><div class="empty-title">No training deliveries found</div><div style="font-size:13px;color:var(--text3);margin-top:4px">Try adjusting your filters, or click "+ Add Training" to log one.</div></div>';
+    wrap.innerHTML='<div class="empty-state"><div class="empty-ico">🗂</div><div class="empty-title">No training deliveries found</div><div style="font-size:13px;color:var(--text3);margin-top:4px">Try adjusting your filters, or click "Add Session" to log one.</div></div>';
     return;
   }
   const totalPages=Math.max(1,Math.ceil(rows.length/tdPageSize));
@@ -19153,9 +19143,9 @@ function _tdVisibleDetailTabs(s,_tdMoActive,_tdGrp){
 let _tdNewTrainingType='Internal';
 function openTrainingTypePicker(){
   const dateInput=document.getElementById('td-new-date'), pick=document.getElementById('td-ilt-program');
-  if(dateInput) dateInput.value=''; if(pick) pick.value=''; _tdNewFamily=''; _tdSetDated(true);
+  if(dateInput) dateInput.value=''; if(pick) pick.value=''; _tdNewFamily='';
   const title=document.getElementById('td-type-pick-title');
-  if(title) title.textContent='Add Training';
+  if(title) title.textContent='Add Session';
   document.getElementById('td-type-pick-error')?.classList.add('hidden');
   _tdSetTrainingType('Internal');
   openModal('td-type-pick');
@@ -19173,14 +19163,14 @@ function _tdProgramsForDate(date){
     return {p:hit||(date?null:list.find(_lpVersionUpcoming)||null),any:hit||list[list.length-1]};
   }).filter(x=>x.p||date).sort((a,b)=>(a.any.title||'').localeCompare(b.any.title||''));
 }
-let _tdNewDated=true, _tdNewFamily='';
-function _tdNewDate(){ return _tdNewDated?(document.getElementById('td-new-date')?.value||''):''; }
-function _tdSetDated(on){
-  _tdNewDated=!!on;
-  document.querySelectorAll('[data-td-dated]').forEach(b=>{ const me=(b.dataset.tdDated==='yes')===_tdNewDated; b.classList.toggle('on',me); b.setAttribute('aria-pressed',String(me)); });
-  document.getElementById('td-new-date-wrap')?.classList.toggle('hidden',!_tdNewDated);
-  document.getElementById('td-new-undated')?.classList.toggle('hidden',_tdNewDated);
-  _tdNewDateChanged();
+/* v5.73 (2026-12-22, per Sandra's mockup): the date is simply optional. Blank creates a Tentative session at once;
+   a date carries on to the booking form. */
+let _tdNewFamily='';
+function _tdNewDate(){ return document.getElementById('td-new-date')?.value||''; }
+function _tdNewButton(){
+  const go=document.getElementById('td-new-go'), hint=document.getElementById('td-new-hint'), date=_tdNewDate(), internal=_tdNewTrainingType==='Internal';
+  if(go) go.textContent=internal&&!date?'Create Tentative':'Continue';
+  if(hint) hint.innerHTML=!date?'Leave blank if the schedule is not yet decided.':`${_tdIsWorkDay(date)?'':`<span class="is-warn">${Utils.esc(Utils.formatDate(date))} is a weekend or holiday.</span> `}Complete the booking details on the next page.`;
 }
 function _tdNewProgramPicked(){
   const p=LearningProgramDB.byId(document.getElementById('td-ilt-program')?.value||''); _tdNewFamily=p?_lpFamilyId(p):'';
@@ -19192,31 +19182,22 @@ function _tdPopulateInternalPrograms(keep){
   if(keep) _tdNewFamily=_lpFamilyId(LearningProgramDB.byId(keep)||{});
   const date=_tdNewDate(), family=_tdNewFamily;   // the choice is remembered even when no version covers the date
   const esc=Utils.esc, rows=_tdProgramsForDate(date);
-  select.innerHTML='<option value="">— Select a program —</option>'+rows.map(({p,any})=>p
-    ?`<option value="${esc(p.id)}">${esc(p.code||'')} · ${esc(p.title)} · ${esc(_lpVerLabel(p))}${!date&&_lpVersionUpcoming(p)?` — from ${esc(Utils.formatDate(p.effectiveFrom))}`:''}</option>`
-    :`<option value="" disabled>${esc(any.code||'')} · ${esc(any.title)} — no version on this date</option>`).join('');
+  const name=x=>esc(x.title)+(rows.filter(y=>y.any.title===x.title).length>1?` (${esc(x.code||'')})`:'');   // the code only helps when two programs share a name
+  select.innerHTML='<option value="">Select a program</option>'+rows.map(({p,any})=>p
+    ?`<option value="${esc(p.id)}">${name(p)}${!date&&_lpVersionUpcoming(p)?` — from ${esc(Utils.formatDate(p.effectiveFrom))}`:''}</option>`
+    :`<option value="" disabled>${name(any)} — no version on this date</option>`).join('');
   const same=rows.find(x=>x.p&&_lpFamilyId(x.p)===family);
   select.value=same?same.p.id:'';
   _tdNewProgramSummary();
 }
-function _tdNewDateChanged(){ document.getElementById('td-type-pick-error')?.classList.add('hidden'); _tdPopulateInternalPrograms(); }
+function _tdNewDateChanged(){ _tdNewButton(); document.getElementById('td-type-pick-error')?.classList.add('hidden'); _tdPopulateInternalPrograms(); }
 function _tdNewProgramSummary(){
   const box=document.getElementById('td-new-summary'); if(!box) return;
   const p=LearningProgramDB.byId(document.getElementById('td-ilt-program')?.value||''), date=_tdNewDate();
   const chosen=!p&&_tdNewFamily&&date?LearningProgramDB.all().find(x=>_lpFamilyId(x)===_tdNewFamily):null;
-  if(chosen){ box.innerHTML=`<p style="margin:12px 0 0;padding:9px 12px;border-radius:8px;background:#fff8ea;color:#6b3f06;font-size:12.5px">${Utils.esc(chosen.title)} has no version available on ${Utils.esc(Utils.formatDate(date))}. Choose another date.</p>`; return; }
-  if(!p){ box.innerHTML='<p style="font-size:12px;color:var(--text2);line-height:1.5;margin:8px 0 0">The program supplies the title, duration, agenda, evaluations and checklist. The facilitator, venue and time are entered next.</p>'; return; }
-  const esc=Utils.esc, slt=['SLT','Self-led'].includes(p.deliveryType), n=_tdAccreditedFor(p.id,date).length, enroll=_tdEnrollBy(p,date), parts=Number(p.deliveryParts)||1;
-  const row=(l,v,warn)=>`<div style="display:grid;grid-template-columns:112px 1fr;gap:8px;padding:5px 0;font-size:12.5px"><span style="color:var(--text2)">${l}</span><span style="color:${warn?'#92400e':'var(--text)'};font-weight:${warn?500:600}">${v}</span></div>`;
-  const off=date&&!_tdIsWorkDay(date);
-  box.innerHTML=`<div style="margin-top:12px;border:1px solid var(--border);border-radius:10px;padding:8px 14px;background:#f8fafc">
-    ${row('Version',`${esc(_lpVerLabel(p))}${date?` <span style="font-weight:400;color:var(--text2)">applies on ${esc(Utils.formatDate(date))}</span>`:''}`)}
-    ${row('Duration',`${esc(_lpDurationText(_lpDesignTime(p).during))}${parts>1?` in ${parts} parts`:''}`)}
-    ${row('Audience',esc(_lpAudText(p)),!_lpAudSet(p))}
-    ${slt?'':row('Facilitators',n?`${n} accredited`:'None accredited yet. Add one to the program before confirming the schedule.',!n)}
-    ${enroll?row('Pre-work',enroll.by?`Enroll participants by ${esc(Utils.formatDate(enroll.by))}`:`Enroll participants at least 2 working days before it is due`):''}
-    ${off?row('Note',`${esc(Utils.formatDate(date))} is a weekend or holiday.`,true):''}
-  </div>`;
+  if(chosen){ box.innerHTML=`<span class="is-warn">${Utils.esc(chosen.title)} has no version available on ${Utils.esc(Utils.formatDate(date))}. Choose another date.</span>`; return; }
+  const parts=Number(p?.deliveryParts)||1;
+  box.textContent=p?`${parts} Delivery Part${parts===1?'':'s'} · ${_lpDurationText(_lpDesignTime(p).during)}`:'';
 }
 /* The people who may facilitate this program: its accredited list, on the date of the training. Everyone
    with a LEAP account is L&D; people from the SME & External Contacts list make a session SME-led. */
@@ -19249,6 +19230,7 @@ function _tdSetTrainingType(type){
   document.getElementById('td-external-wrap')?.classList.toggle('hidden',type!=='External');
   document.getElementById('td-adhoc-wrap')?.classList.toggle('hidden',type!=='Ad-hoc');
   if(type==='Internal') _tdPopulateInternalPrograms();
+  _tdNewButton();
 }
 function _tdShowILTProgramPick(){ _tdSetTrainingType('Internal'); }
 function _tdContinueTrainingType(){
@@ -19264,12 +19246,6 @@ function _tdCreateFromProgramPick(){
     return;
   }
   const type=['SLT','Self-led'].includes(p.deliveryType)?'Self-led':p.deliveryType==='VILT'?'VILT':'ILT';
-  if(_tdNewDated&&!_tdNewDate()){
-    const el=document.getElementById('td-type-pick-error');
-    if(el){el.textContent='Enter the first day of training, or choose Not yet.';el.classList.remove('hidden');}
-    document.getElementById('td-new-date')?.focus();
-    return;
-  }
   return _tdCreateFromTypePick(type,id);
 }
 // Program-scoped batch numbering (2026-09-29): batch codes are generated per Learning
@@ -19306,8 +19282,9 @@ async function _tdNextProgramBatchNo(programId,deliveryYear,sessionId=''){
 }
 
 async function _tdCreateFromTypePick(deliveryType,programId=''){
-  const errEl=document.getElementById('td-type-pick-error');
+  const errEl=document.getElementById('td-type-pick-error'), go=document.getElementById('td-new-go');
   if(errEl) errEl.classList.add('hidden');
+  if(go?.disabled) return; if(go) go.disabled=true;   // one click, one session
   try{
     const program=programId?LearningProgramDB.byId(programId):null;
     const compatible=program&&(['SLT','Self-led'].includes(program.deliveryType)?deliveryType==='Self-led':program.deliveryType==='VILT'?deliveryType==='VILT':['ILT','ILT/VILT','Blended'].includes(program.deliveryType)&&deliveryType==='ILT');
@@ -19338,6 +19315,7 @@ async function _tdCreateFromTypePick(deliveryType,programId=''){
       createdBy:Auth.user.id,
       ...(program?{
         programId:program.id,programLinkOrigin:'program_selection',programLinkedAt:new Date().toISOString(),
+        ...(_tdNewDate()?{}:{audience:_tdProgramAudience({programInfoSnapshot:program})}),   // the booking form fills this in itself
         trainingProgram:program.title,description:program.description||'',category:Sel.nameOf(Store.CATEGORIES,program.categoryId)||'',
         durationHours:program.durationHours||null,durationBasis:'total',deliveryPlan:programDeliveryPlan,
         programInfoSnapshot:programSnapshot||{},evaluationPlan:programEval||{},
@@ -19348,15 +19326,16 @@ async function _tdCreateFromTypePick(deliveryType,programId=''){
         checklistTemplateId:deliveryType==='ILT'&&template?template.id:null
       }:{})
     });
-    _tdNewlyCreatedId=rec.id;
     closeModal('td-type-pick');
+    if(program&&!_tdNewDate()){ showView('training-delivery'); openTrainingDetail(rec.id); toast('Tentative session created. Add the date when it is decided.'); return; }   // v5.73: complete as it is, so it is kept
+    _tdNewlyCreatedId=rec.id;
     openTrainingDetail(rec.id);
     tdDetailToggleEdit();
     const firstDay=program?_tdNewDate():'', dayInput=document.getElementById('tdd-part-date-0');
     if(firstDay&&dayInput){ dayInput.value=firstDay; _tddFacilitatorDateChanged(); }   // v5.65: carried over; saved with the rest of the form
   }catch(e){
     if(errEl){ errEl.textContent=e.message||'Could not create the training record. Please try again.'; errEl.classList.remove('hidden'); }
-  }
+  }finally{ if(go) go.disabled=false; }
 }
 
 // Unsaved-new-session prompt (2026-08-28, per Sandra): shown by guardedLeave() in place of its
@@ -24772,7 +24751,7 @@ function _tdLinkedIltProgress(s,editing){
   else if(current) guidance='Complete the remaining program follow-up.';
   else if(_tdSessionFullyClosed(s)) guidance='All session closeout requirements are complete.';
   const canNavigate=stage=>!editing&&!cancelled&&stage.tab&&stage.tab!=='overview'&&visible(stage.tab);
-  if(_tdNewLook(s)) return "";   // v5.72: the tabs show progress
+  if(_tdNewLook(s)) return editing?'<div class="card td-ilt-issues hidden" id="tdd-error" role="alert" tabindex="-1"></div>':"";   // v5.72: the tabs show progress. v5.73: saving needs this message panel
   return `<section class="card td-ilt-progress" aria-labelledby="td-ilt-progress-title">
     <div class="td-ilt-progress-body"><div class="td-hh">${_tdHeadIcon('status','purple')}<h3 id="td-ilt-progress-title" style="padding-top:0">Session Progress</h3></div>
       ${leapStepper('Session Progress',stages.map(stage=>({
