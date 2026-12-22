@@ -172,8 +172,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"><!-- v5.19 (per Sandra): Poppins headings + Inter UI -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
-  <!-- MSAL.js — required for OneDrive auto-backup (Option 2). Leave in place even when backup is not yet configured. -->
-  <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
   <!-- Supabase JS client (Phase 3: replaces Firebase Auth + Firestore) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <!-- html2canvas -- Overview tab "Export Summary Image" feature (2026-07-31) -->
@@ -2387,21 +2385,6 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
       <button type="submit" class="btn btn-primary btn-lg btn-full" style="margin-top:6px">Sign In</button>
       <div style="text-align:center;margin-top:12px"><button type="button" class="btn btn-ghost btn-sm" onclick="sendForgotPassword()" style="font-size:13px;color:#2563eb">Forgot password?</button></div>
     </form>
-    <div style="display:flex;align-items:center;gap:10px;margin:18px 0 14px">
-      <hr style="flex:1;border:none;border-top:1px solid var(--border)">
-      <span style="font-size:12px;color:var(--text3);white-space:nowrap">or</span>
-      <hr style="flex:1;border:none;border-top:1px solid var(--border)">
-    </div>
-    <button id="azure-sso-btn" type="button" onclick="loginWithAzure()"
-      style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 16px;border:1px solid #8c8c8c;border-radius:6px;background:#fff;cursor:pointer;font-size:14px;font-weight:500;color:#1f1f1f;transition:background .15s"
-      onmouseover="if(!this.disabled)this.style.background='#f3f2f1'" onmouseout="this.style.background='#fff'">
-      <svg width="20" height="20" viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg">
-        <rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/>
-        <rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
-      </svg>
-      Sign in with Microsoft
-    </button>
-    <div id="azure-sso-note" style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px"></div>
   </div>
 </div>
 
@@ -3411,7 +3394,7 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
 
             <div class="card" style="padding:16px 18px;margin-top:14px" id="tdash-pendreq-wrap">
               <div style="font-weight:700;font-size:13.5px;margin-bottom:2px">Pending Requests<span id="tdash-pendreq-badge"></span></div>
-              <div style="font-size:11px;color:var(--text3);margin-bottom:10px">Recording exemptions &amp; report reopens awaiting your approval, plus recent attendance reopens. (Moved here from the Dashboard's Overview tab.)</div>
+              <div style="font-size:11px;color:var(--text3);margin-bottom:10px">Recording exemptions &amp; report reopens awaiting your approval, plus recent attendance reopens.</div>
               <div id="tdash-pending-requests"></div>
             </div>
 
@@ -3747,18 +3730,6 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
   </div>
 </div>
 
-<!-- ══ PANEL: AGENDA TEMPLATE (Add/Edit) ════════════ -->
-<div id="modal-agendatpl" class="drawer-overlay" onclick="if(event.target===this)closeAgendaTemplateDrawer()">
-  <div class="drawer" onclick="event.stopPropagation()" style="width:min(80vw,640px)">
-    <div class="drawer-hdr">
-      <div class="drawer-hdr-meta">
-        <div class="drawer-title" id="atpl-title">New Agenda Template</div>
-      </div>
-      <button class="modal-close" onclick="closeAgendaTemplateDrawer()" style="width:32px;height:32px;font-size:16px;flex-shrink:0">✕</button>
-    </div>
-    <div class="drawer-body" id="atpl-body"></div>
-  </div>
-</div>
 
 <!-- ══ PANEL: CHECKLIST TEMPLATE (Add/Edit) ════════════ -->
 <div id="modal-checklisttpl" class="drawer-overlay" onclick="if(event.target===this)closeChecklistTemplateDrawer()">
@@ -4836,13 +4807,6 @@ const Cache = {
 };
 
 /* ── BACKUP CONFIG (IT: fill in the three placeholder values and set enabled:true) ──────── */
-const LEAP_BACKUP_CONFIG = {
-  clientId:     'YOUR_AZURE_CLIENT_ID',         // IT: Azure App Registration Client ID
-  tenantId:     'YOUR_AZURE_TENANT_ID',         // IT: Azure Tenant ID
-  backupFolder: 'YOUR_ONEDRIVE_BACKUP_FOLDER_PATH', // IT: e.g. 'LEAP Insights/Backups'
-  enabled:      false,  // IT: set to true to enable OneDrive auto-backup
-  ssoEnabled:   false   // IT: set to true to enable "Sign in with Microsoft" on the login screen
-};
 
 const EVAL_CRITERIA = [
   {id:'cri1', name:'Preparation & Organization', focus:'Lesson plan, materials ready, flow of session', definition:'Evaluates how well the trainer prepared for and structured the session. Consider whether the lesson plan, presentation, activities, materials, links, equipment, and other resources were ready before the session. Observe whether the trainer follows a logical sequence and transitions smoothly between topics and activities.', guide:['Was the trainer ready to begin on time?','Were materials complete and accessible?','Was the session organized logically?','Were transitions between sections clear?','Did preparation issues disrupt the session?'], d:{1:'Unprepared, no structure',2:'Minimal prep, disorganized',3:'Adequately prepared, follows structure',4:'Well-prepared, clear flow',5:'Anticipates needs, highly organized, and transitions seamlessly with no preventable disruptions'}},
@@ -5255,76 +5219,6 @@ function _dashNewEvalBtnHtml(){
    used on the Dashboard Overview cards) rather than introducing new icons or emoji, per
    [[feedback-leap-insights-ui-conventions]]. ───────────────────────────────────────────────── */
 let _dashKpiSel=_mnlDateOf(new Date()).slice(0,7);
-function _dashKpiMonthOptionsHtml(){
-  const now=new Date(); const opts=[];
-  for(let i=0;i<12;i++){
-    const dt=new Date(now.getFullYear(),now.getMonth()-i,1);
-    const val=`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}`;
-    opts.push(`<option value="${val}" ${val===_dashKpiSel?'selected':''}>${dt.toLocaleDateString('en-US',{month:'long',year:'numeric'})}</option>`);
-  }
-  return opts.join('');
-}
-function _dashKpiScopeSupervisorId(){
-  const me=Auth.user; const tier=Perms.dashTier(me);
-  if(tier==='admin'||me.isReportsViewer||me.dashScope==='full') return null;
-  return me.id;
-}
-function _dashKpiPersonRow(r,unitLabel){
-  const initials=(r.name||'—').trim().split(/\s+/).filter(Boolean).map(w=>w[0]).slice(0,2).join('').toUpperCase();
-  return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0">
-    <span style="width:24px;height:24px;border-radius:50%;background:#eef2ff;color:#4338ca;font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">${Utils.esc(initials)}</span>
-    <span style="font-size:12.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${Utils.esc(r.name)}</span>
-    <span style="font-size:11px;color:var(--text3);flex-shrink:0">${r.coveredCount} ${unitLabel}${r.coveredCount===1?'':'s'}</span>
-  </div>`;
-}
-function _dashKpiCard(o){
-  return `<div class="card" style="padding:16px 18px;flex:1;min-width:240px">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-      <span style="width:28px;height:28px;border-radius:8px;background:${o.bg};color:${o.color};font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">${o.icon}</span>
-      <div style="min-width:0"><div style="font-size:13px;font-weight:700">${o.title}</div><div style="font-size:11px;color:var(--text3)">${o.subtitle}</div></div>
-    </div>
-    <div style="display:flex;align-items:baseline;justify-content:space-between">
-      <div style="font-size:19px;font-weight:800">${o.mainStat}</div>
-      <div style="font-size:13px;font-weight:700;color:var(--text3)">${o.subStat}</div>
-    </div>
-    <div style="display:flex;justify-content:space-between;margin-bottom:8px">
-      <div style="font-size:11px;color:var(--text3)">${o.mainLabel}</div>
-      <div style="font-size:11px;color:var(--text3)">${o.subLabel}</div>
-    </div>
-    <div style="height:6px;background:#f1f5f9;border-radius:4px;overflow:hidden;margin-bottom:12px"><div style="height:100%;width:${o.pct}%;background:${o.color};border-radius:4px"></div></div>
-    <div style="font-size:10.5px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px">${o.listTitle}</div>
-    <div>${o.listHtml||'<div style="font-size:12px;color:var(--text3);padding:4px 0">None yet this month.</div>'}</div>
-  </div>`;
-}
-function _dashRenderKpiSnapshot(){
-  const el=document.getElementById('dash-kpi-snapshot'); if(!el) return;
-  const me=Auth.user; if(!me){ el.innerHTML=''; return; }
-  const _fa=Auth.formAccess(me);
-  const canSee=me.isAdmin||me.isReportsViewer||_fa.trainerEval||_fa.idqa||_fa.cqa;
-  if(!canSee){ el.innerHTML=''; return; }
-  const month=_dashKpiSel;
-  const scopeId=_dashKpiScopeSupervisorId();
-  const d=kpiDataFor(month,scopeId);
-  const trainerRows=d.trainer.rows.filter(r=>r.covered).map(r=>_dashKpiPersonRow(r,'evaluation')).join('');
-  const idRows=d.id.rows.filter(r=>r.covered).map(r=>_dashKpiPersonRow(r,'review')).join('');
-  // Capped to 2 (2026-09-22, per Sandra) so the CD QA card's "Recent reviews" list doesn't run
-  // taller than the Trainer/ID cards' covered-people lists -- this card has no natural person-
-  // count ceiling the way coverage-based cards do, so it needs an explicit cap for visual parity.
-  const cdqaRows=d.cdqa.rows.slice().sort((a,b)=>(b.finalizedAt||'').localeCompare(a.finalizedAt||'')).slice(0,2)
-    .map(r=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0"><span style="font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${Utils.esc(r.projectTitle||r.code||'—')}</span><span style="font-size:11px;color:var(--text3);flex-shrink:0">${r.finalizedAt?Utils.formatDate(r.finalizedAt.slice(0,10)):'—'}</span></div>`).join('');
-  const pct=(a,b)=>b?Math.min(100,Math.round(a/b*100)):0;
-  el.innerHTML=`<div class="card" style="padding:20px 22px;margin-bottom:20px">
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px">
-      <div><div style="font-size:15px;font-weight:800">Supervisor Performance Snapshot${d.locked?' <span class="badge b-completed" style="vertical-align:middle">Locked</span>':''}</div><div style="font-size:12px;color:var(--text3);margin-top:2px">A quick look at evaluation coverage and quality assurance this month.</div></div>
-      <select class="dash-date-sel" id="dash-kpi-month-sel" style="width:170px" onchange="_dashKpiSel=this.value;_dashRenderKpiSnapshot()">${_dashKpiMonthOptionsHtml()}</select>
-    </div>
-    <div style="display:flex;gap:16px;flex-wrap:wrap">
-      ${_dashKpiCard({icon:'◉',color:'#16a34a',bg:'#f0fdf4',title:'Trainer Observation & Evaluation',subtitle:'Trainer coverage and evaluation completion',mainStat:`${d.trainer.coveredCount}/${d.trainer.eligibleCount}`,mainLabel:'Trainers Covered',subStat:d.trainer.totalQualifying,subLabel:'Total Evaluations',pct:pct(d.trainer.coveredCount,d.trainer.eligibleCount),listTitle:'Trainers covered this month',listHtml:trainerRows})}
-      ${_dashKpiCard({icon:'◈',color:'#7c3aed',bg:'#f5f3ff',title:'Instructional Design Assurance',subtitle:'ID coverage and review completion',mainStat:`${d.id.coveredCount}/${d.id.eligibleCount}`,mainLabel:'IDs Covered',subStat:d.id.totalQualifying,subLabel:'Total Reviews',pct:pct(d.id.coveredCount,d.id.eligibleCount),listTitle:'IDs reviewed this month',listHtml:idRows})}
-      ${_dashKpiCard({icon:'✦',color:'var(--pri)',bg:'#eff6ff',title:'Content Development QA',subtitle:'Content reviews and quality assurance',mainStat:`${d.cdqa.completed}/${d.cdqa.target}`,mainLabel:'Reviews Completed',subStat:d.cdqa.completed,subLabel:'Total Reviews',pct:pct(d.cdqa.completed,d.cdqa.target),listTitle:'Recent reviews this month',listHtml:cdqaRows})}
-    </div>
-  </div>`;
-}
 
 function _dashQAHtml(tier){
   const me=Auth.user;
@@ -5643,7 +5537,7 @@ const PAGE_SUBTITLES={
   'settings':'Manage application settings, lists and templates',
   'training-dashboard':'Rolled-up view of training delivery health across the organization',
   'learning-programs':'Central repository of learning programs, content, evaluation standards and implementation history.',
-  'training-delivery':'Centralized list and calendar view of all training delivery — ILT, VILT, self-led, and external — reading the same sessions as Training Sessions with no duplicate data entry',
+  'training-delivery':'Centralized list and calendar view of all training delivery — ILT, VILT, self-led, and external',
   'ld-reports':'Exportable L&D reports — weekly training delivery and outlook (PowerPoint)',
   compliance:'Required and compliance training tracked by cycle — completion counts by department',
   'trainer-checklist':'Trainer Checklist progress and reminders across ILT sessions — pre- and post-training task status at a glance',
@@ -5936,74 +5830,11 @@ function _dashDestroy(){
   _dashCharts={};
 }
 
-function _dashRange(key){
-  const now=new Date(); now.setHours(23,59,59,999);
-  const from=new Date(); from.setHours(0,0,0,0);
-  if(key==='7d'){ from.setDate(from.getDate()-7); return {from,to:now}; }
-  if(key==='30d'){ from.setDate(from.getDate()-30); return {from,to:now}; }
-  if(key==='90d'){ from.setMonth(from.getMonth()-3); return {from,to:now}; }
-  if(key==='365d'){ from.setFullYear(from.getFullYear()-1); return {from,to:now}; }
-  if(key==='custom'){
-    const fv=document.getElementById('dash-from')?.value;
-    const tv=document.getElementById('dash-to')?.value;
-    return {from:fv?new Date(fv+'T00:00:00'):null, to:tv?new Date(tv+'T23:59:59'):now};
-  }
-  return {from:null,to:now};
-}
 
-function _dashPrevRange(key){
-  if(key==='7d'){
-    const from=new Date(); from.setDate(from.getDate()-14); from.setHours(0,0,0,0);
-    const to=new Date(); to.setDate(to.getDate()-7); to.setHours(23,59,59,999);
-    return {from,to};
-  }
-  if(key==='30d'){
-    const from=new Date(); from.setDate(from.getDate()-60); from.setHours(0,0,0,0);
-    const to=new Date(); to.setDate(to.getDate()-30); to.setHours(23,59,59,999);
-    return {from,to};
-  }
-  if(key==='90d'){
-    const from=new Date(); from.setMonth(from.getMonth()-6); from.setHours(0,0,0,0);
-    const to=new Date(); to.setMonth(to.getMonth()-3); to.setHours(23,59,59,999);
-    return {from,to};
-  }
-  if(key==='365d'){
-    const from=new Date(); from.setFullYear(from.getFullYear()-2); from.setHours(0,0,0,0);
-    const to=new Date(); to.setFullYear(to.getFullYear()-1); to.setHours(23,59,59,999);
-    return {from,to};
-  }
-  return {from:null,to:null};
-}
 
-function _dashFilter(evals,{from,to}){
-  return evals.filter(e=>{
-    if(!e.trainingDate) return false;
-    const d=new Date(e.trainingDate+'T00:00:00');
-    if(from&&d<from) return false;
-    if(d>to) return false;
-    return true;
-  });
-}
 
-function _dashAvg(evals){
-  // v5.14 (2026-10-29, per Sandra): acknowledged (completed) evaluations only -- drafts and pending acknowledgement excluded.
-  const rated=evals.filter(e=>e.overallScore!=null&&e.status==='completed'); // acknowledged only
-  if(!rated.length) return null;
-  return rated.reduce((s,e)=>s+e.overallScore,0)/rated.length;
-}
 
-function _dashTrendPct(curr,prev){
-  if(prev===0||prev==null) return null;
-  return ((curr-prev)/prev*100);
-}
 
-function _dashTrendHtml(curr,prev){
-  const pct=_dashTrendPct(curr,prev);
-  if(pct==null) return '<span class="kpi-trend kpi-neutral">— no prior data</span>';
-  const arrow=pct>=0?'↑':'↓';
-  const cls=pct>=0?'kpi-up':'kpi-down';
-  return `<span class="kpi-trend ${cls}">${arrow} ${Math.abs(pct).toFixed(1)}% vs prev period</span>`;
-}
 
 function _dashScoreColor(s){
   if(s==null) return 'var(--text3)';
@@ -6014,17 +5845,7 @@ function _dashScoreColor(s){
   return '#dc2626';
 }
 
-function _dashScoreChip(s){
-  if(s==null) return '<span style="color:var(--text3)">—</span>';
-  const c=_dashScoreColor(s);
-  return `<span class="score-chip" style="color:${c};background:${c}18">${s.toFixed(1)}</span>`;
-}
 
-function _dashDpBadge(days){
-  if(days<=2) return `<span class="dp-badge dp-green">${days}d</span>`;
-  if(days<=4) return `<span class="dp-badge dp-amber">${days}d</span>`;
-  return `<span class="dp-badge dp-red">${days}d</span>`;
-}
 
 function renderDashboard(){
   _dashDestroy();
@@ -6041,40 +5862,8 @@ function renderDashboard(){
   const _hid=id=>_dashMainTab===id?'':' class="hidden"';
   document.getElementById('dash-body').innerHTML=`
     <div class="dmain-tabs">${DASH_MAIN_TABS.map(t=>`<button id="dmtab-${t.id}" class="eval-tab${t.id===_dashMainTab?' active':''}" onclick="setDashMainTab('${t.id}')">${t.icon}${t.label}</button>`).join('')}</div>
-    ${DASH_MAIN_TABS.map(t=>t.id==='quality'?`<div id="dash-main-quality"${_hid('quality')}><div id="dp-quality"></div><details class="dp-legacy" ontoggle="if(this.open){_dashUpdate();_dashRenderKpiSnapshot();}"><summary>Detailed QA &amp; evaluation breakdowns (previous dashboard)</summary>
-    <div id="dash-main-legacy">
-    <div class="ov-legacy-note">Department-level detail: Supervisor Performance Snapshot and the ID QA, Content Dev QA and Trainer Eval breakdowns. Individual and team scorecards now live in My Performance and Team Performance. This tab keeps its own date range for now.</div>
-    <div class="dash-topbar">
-      <div></div>
-      <div class="dash-controls">
-        <select class="dash-date-sel" id="dash-range" onchange="onDashRangeChange()">
-          <option value="all">All Time</option>
-          <option value="7d">Past 7 Days</option>
-          <option value="30d">Past 30 Days</option>
-          <option value="90d">Last Quarter</option>
-          <option value="365d">Past Year</option>
-          <option value="custom">Custom Range</option>
-        </select>
-        <span class="dash-custom-wrap hidden" id="dash-custom-wrap">
-          <input type="date" class="dash-date-sel" id="dash-from" onchange="_dashUpdate()">
-          <span style="font-size:12px;color:var(--text3)">to</span>
-          <input type="date" class="dash-date-sel" id="dash-to" onchange="_dashUpdate()">
-        </span>
-        <button class="dash-refresh-btn" title="Refresh" onclick="_dashUpdate()">↺</button>
-      </div>
-    </div>
-    <div id="dash-kpi-snapshot"></div>
-    <div class="dash-subtabs">
-      <button id="dtab-overview" class="eval-tab active" onclick="setDashTab('overview')">📊 Overview</button>
-      ${(_showAllTabs||_dfa.idqa)?`<button id="dtab-idqa" class="eval-tab" onclick="setDashTab('idqa')">◈ ID QA</button>`:''}
-      ${(_showAllTabs||_dfa.cqa)?`<button id="dtab-cqa" class="eval-tab" onclick="setDashTab('cqa')">✦ Content Dev QA</button>`:''}
-      ${(_showAllTabs||_dfa.trainerEval)?`<button id="dtab-trainer" class="eval-tab" onclick="setDashTab('trainer')">◉ Trainer Eval</button>`:''}
-    </div>
-    <div id="dash-tab-content"></div>
-    </div>
-    </details></div>`:`<div id="dash-main-${t.id}"${_hid(t.id)}><div id="dp-${t.id}"></div></div>`).join('')}
+    ${DASH_MAIN_TABS.map(t=>t.id==='quality'?`<div id="dash-main-quality"${_hid('quality')}><div id="dp-quality"></div></div>`:`<div id="dash-main-${t.id}"${_hid(t.id)}><div id="dp-${t.id}"></div></div>`).join('')}
   `;
-  _dashTab='overview';
   _dpCache=null;
   renderDepartmentPerformance();
 }
@@ -6103,13 +5892,6 @@ function setDashMainTab(id){
   _dashMainTab=id;
   DASH_MAIN_TABS.forEach(t=>{ document.getElementById(`dmtab-${t.id}`)?.classList.toggle('active',t.id===id); document.getElementById(`dash-main-${t.id}`)?.classList.toggle('hidden',t.id!==id); });
   renderDepartmentPerformance(); // v5.16
-}
-function setDashTab(tab){
-  _dashTab=tab;
-  ['overview','idqa','cqa','trainer'].forEach(t=>{
-    document.getElementById(`dtab-${t}`)?.classList.toggle('active',t===tab);
-  });
-  _dashUpdate();
 }
 
 /* ── L&D PERFORMANCE — EXECUTIVE OVERVIEW (2026-09-25, per Sandra's spec + mockup) ──────────
@@ -9848,7 +9630,7 @@ function renderLpSettingsPane(){
         <div style="font-size:12.5px;color:var(--text3);margin-top:4px;line-height:1.55">While on, <b>everyone who can edit programs</b> can edit in-use programs in place (agenda, evaluations, delivery setup) with no minor revision or new version. Each save is tagged <b>[Setup Mode]</b> in the Audit Log. Sessions created from a program keep their own saved copy; mapped historical sessions show their own details. Contributor history rules still apply.${flag?.updatedAt?` <br>Last changed ${Utils.esc(new Date(flag.updatedAt).toLocaleString('en-PH'))}${flag.updatedBy?' by '+Utils.esc(_lpName(flag.updatedBy)):''}.`:''}</div></div>
       ${Auth.isAdmin?`<button class="btn ${on?'btn-primary':'btn-secondary'} btn-sm" onclick="lpToggleSetupMode()">${on?'Turn Off Setup Mode':'Turn On Setup Mode'}</button>`:''}
     </div>
-    <div class="sec-hdr" style="margin-top:22px"><div><strong style="font-size:14px">Default L1 Targets</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">Organization-wide targets for the post-training survey. A program can set its own targets on its Evaluations tab; otherwise these apply. Each target has an effective-from date and an optional end date.</div></div></div>
+    <div class="sec-hdr" style="margin-top:22px"><div><strong style="font-size:14px">Default L1 Targets</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">Organization-wide targets for the post-training survey. Each target has an effective-from date and an optional end date.</div></div></div>
     <div class="card" style="padding:12px 16px;max-width:900px">${_l1TargetsTableHtml(null,!!Auth.isAdmin)}</div>
     <div class="sec-hdr" style="margin-top:22px"><div><strong style="font-size:14px">SME &amp; External Contacts</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">People without LEAP accounts who can be selected as SMEs or accredited facilitators on Learning Programs. Contacts never get app access. Linked contacts can be deactivated but not deleted.</div></div>${lpCanEdit()?'<button class="btn btn-primary btn-sm" onclick="lpContactOpen()">+ Add Contact</button>':''}</div>
     <div class="card" style="padding:12px 16px">
@@ -12958,493 +12740,28 @@ function _lpTopbarHtml(p){
   return lpCanEdit()&&!_lpDetailId?`<button type="button" class="btn btn-primary" onclick="lpStartDraft()"><span aria-hidden="true" style="display:inline-flex">${_lpIc(LP_IC.plus)}</span>Add Training</button>`:'';
 }
 
-function onDashRangeChange(){
-  const v=document.getElementById('dash-range')?.value;
-  document.getElementById('dash-custom-wrap')?.classList.toggle('hidden',v!=='custom');
-  _dashUpdate();
-}
 
-function setDashGran(g){
-  _dashGran=g;
-  document.getElementById('gran-m')?.classList.toggle('on',g==='monthly');
-  document.getElementById('gran-w')?.classList.toggle('on',g==='weekly');
-  _dashUpdate();
-}
 
-function _dashUpdate(){
-  const key=document.getElementById('dash-range')?.value||'all';
-  const range=_dashRange(key);
-  const prevRange=_dashPrevRange(key);
-  _dashDestroy();
-  if(_dashTab==='idqa')         _dashRenderIDQA(range,prevRange,key);
-  else if(_dashTab==='cqa')     _dashRenderCDQA(range,prevRange,key);
-  else if(_dashTab==='trainer') _dashRenderTrainer(range,prevRange,key);
-  else                          _dashRenderOverview(range,prevRange,key);
-}
 /* ── TREND CHART ── */
-function _dashTrendChart(evals,rangeKey,range){
-  const ctx=document.getElementById('ch-trend'); if(!ctx) return;
-  const buckets={};
-  const isWeekly=_dashGran==='weekly';
-  evals.filter(e=>e.overallScore!=null&&e.trainingDate).forEach(e=>{
-    const d=new Date(e.trainingDate+'T00:00:00');
-    let key;
-    if(isWeekly){
-      const yw=d.getFullYear()+'-W'+String(Math.ceil((d - new Date(d.getFullYear(),0,1))/(7*86400000)+1)).padStart(2,'0');
-      key=yw;
-    } else {
-      key=e.trainingDate.substring(0,7);
-    }
-    if(!buckets[key]) buckets[key]={sum:0,cnt:0};
-    buckets[key].sum+=e.overallScore; buckets[key].cnt++;
-  });
-  const labels=Object.keys(buckets).sort();
-  const data=labels.map(l=>(buckets[l].sum/buckets[l].cnt).toFixed(2));
-  const fmtLabel=l=>{
-    if(isWeekly) return l;
-    const [y,m]=l.split('-');
-    return new Date(+y,+m-1,1).toLocaleDateString('en-PH',{month:'short',year:'2-digit'});
-  };
-  _dashCharts['trend']=new Chart(ctx,{
-    type:'line',
-    data:{
-      labels:labels.map(fmtLabel),
-      datasets:[{
-        label:'Avg Rating',data,
-        borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.08)',
-        borderWidth:2.5,pointRadius:4,pointBackgroundColor:'#2563eb',
-        tension:.35,fill:true
-      },{
-        label:`Target ${DASH_BENCH}`,
-        data:labels.map(()=>DASH_BENCH),
-        borderColor:'#94a3b8',borderDash:[5,4],borderWidth:1.5,
-        pointRadius:0,fill:false
-      }]
-    },
-    options:{
-      responsive:true,maintainAspectRatio:false,
-      interaction:{mode:'index',intersect:false},
-      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.parsed.y}`}}},
-      scales:{
-        y:{min:0,max:5,ticks:{stepSize:1,font:{size:11}},grid:{color:'#f1f5f9'}},
-        x:{ticks:{font:{size:10},maxRotation:0},grid:{display:false}}
-      }
-    }
-  });
-}
 
 /* ── STATUS CHART ── */
-function _dashStatusChart(evals){
-  const ctx=document.getElementById('ch-status'); if(!ctx) return;
-  const c=evals.filter(e=>e.status==='completed').length;
-  const p=evals.filter(e=>e.status==='pending_ack').length;
-  const d=evals.filter(e=>e.status==='draft').length;
-  if(!evals.length){ctx.closest('.dash-card').querySelector('.chart-wrap').innerHTML='<div class="dash-empty">No data for this period</div>';return;}
-  _dashCharts['status']=new Chart(ctx,{
-    type:'doughnut',
-    data:{
-      labels:['Completed','Pending Ack.','Draft'],
-      datasets:[{data:[c,p,d],backgroundColor:['#16a34a','#7c3aed','#d97706'],borderWidth:2,borderColor:'#fff',hoverOffset:6}]
-    },
-    options:{
-      responsive:true,maintainAspectRatio:false,cutout:'62%',
-      plugins:{
-        legend:{position:'right',labels:{font:{size:11},padding:12,boxWidth:12}},
-        tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.parsed} (${evals.length?((ctx.parsed/evals.length)*100).toFixed(1):0}%)`}}
-      }
-    }
-  });
-}
 
 /* ── TRAINER CHART ── */
-function _dashTrainerChart(evals){
-  const ctx=document.getElementById('ch-trainer'); if(!ctx) return;
-  const map={};
-  evals.filter(e=>e.overallScore!=null&&e.trainerId).forEach(e=>{
-    if(!map[e.trainerId]) map[e.trainerId]={sum:0,cnt:0};
-    map[e.trainerId].sum+=e.overallScore; map[e.trainerId].cnt++;
-  });
-  let pairs=Object.entries(map).map(([id,v])=>{
-    const u=DB.byId(id); const nm=u?`${u.firstName} ${u.lastName}`:id;
-    return {nm,avg:v.sum/v.cnt,cnt:v.cnt};
-  }).sort((a,b)=>b.avg-a.avg).slice(0,5);
-  if(!pairs.length){ctx.closest('.chart-wrap').innerHTML='<div class="dash-empty">No rated evals yet</div>';return;}
-  const colors=pairs.map(p=>p.avg>=DASH_BENCH?'#2563eb':'#ea580c');
-  _dashCharts['trainer']=new Chart(ctx,{
-    type:'bar',
-    data:{
-      labels:pairs.map(p=>p.nm),
-      datasets:[{data:pairs.map(p=>+p.avg.toFixed(2)),backgroundColor:colors,borderRadius:4,barThickness:16}]
-    },
-    options:{
-      indexAxis:'y',responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.x.toFixed(2)} / 5`}}},
-      scales:{
-        x:{min:0,max:5,ticks:{stepSize:1,font:{size:10}},grid:{color:'#f1f5f9'}},
-        y:{ticks:{font:{size:11}},grid:{display:false}}
-      }
-    }
-  });
-}
 
 /* ── ROLE CHART ── */
-function _dashRoleChart(evals){
-  const ctx=document.getElementById('ch-role'); if(!ctx) return;
-  const map={};
-  evals.filter(e=>e.overallScore!=null&&e.trainerId).forEach(e=>{
-    const u=DB.byId(e.trainerId); if(!u) return;
-    const pos=Sel.nameOf(Store.POS,u.positionId)||'Unknown';
-    if(!map[pos]) map[pos]={sum:0,cnt:0};
-    map[pos].sum+=e.overallScore; map[pos].cnt++;
-  });
-  let pairs=Object.entries(map).map(([pos,v])=>({pos,avg:v.sum/v.cnt,cnt:v.cnt})).sort((a,b)=>b.avg-a.avg).slice(0,5);
-  if(!pairs.length){ctx.closest('.chart-wrap').innerHTML='<div class="dash-empty">No rated evals yet</div>';return;}
-  const colors=pairs.map(p=>p.avg>=DASH_BENCH?'#0891b2':'#ea580c');
-  _dashCharts['role']=new Chart(ctx,{
-    type:'bar',
-    data:{
-      labels:pairs.map(p=>p.pos),
-      datasets:[{data:pairs.map(p=>+p.avg.toFixed(2)),backgroundColor:colors,borderRadius:4,barThickness:16}]
-    },
-    options:{
-      indexAxis:'y',responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.x.toFixed(2)} / 5 (${pairs[ctx.dataIndex]?.cnt} evals)`}}},
-      scales:{
-        x:{min:0,max:5,ticks:{stepSize:1,font:{size:10}},grid:{color:'#f1f5f9'}},
-        y:{ticks:{font:{size:11}},grid:{display:false}}
-      }
-    }
-  });
-}
 
 /* ── MODALITY CHART ── */
-function _dashModalityChart(evals){
-  const ctx=document.getElementById('ch-modality'); if(!ctx) return;
-  const map={};
-  evals.forEach(e=>{
-    const nm=Sel.nameOf(Store.MODALS,e.modalityId)||'Unspecified';
-    map[nm]=(map[nm]||0)+1;
-  });
-  const entries=Object.entries(map);
-  if(!entries.length){ctx.closest('.chart-wrap').innerHTML='<div class="dash-empty">No data for this period</div>';return;}
-  const pal=['#2563eb','#0891b2','#7c3aed','#16a34a','#d97706'];
-  _dashCharts['modality']=new Chart(ctx,{
-    type:'doughnut',
-    data:{
-      labels:entries.map(e=>e[0]),
-      datasets:[{data:entries.map(e=>e[1]),backgroundColor:pal.slice(0,entries.length),borderWidth:2,borderColor:'#fff',hoverOffset:5}]
-    },
-    options:{
-      responsive:true,maintainAspectRatio:false,cutout:'58%',
-      plugins:{
-        legend:{position:'right',labels:{font:{size:11},padding:10,boxWidth:12}},
-        tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.parsed} (${evals.length?((ctx.parsed/evals.length)*100).toFixed(1):0}%)`}}
-      }
-    }
-  });
-}
 
 /* ── VENUE CHART ── */
-function _dashVenueChart(evals){
-  const ctx=document.getElementById('ch-venue'); if(!ctx) return;
-  const map={};
-  evals.forEach(e=>{
-    const nm=Sel.nameOf(Store.VENUES,e.venueId)||'Unspecified';
-    map[nm]=(map[nm]||0)+1;
-  });
-  let pairs=Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  if(!pairs.length){ctx.closest('.chart-wrap').innerHTML='<div class="dash-empty">No data for this period</div>';return;}
-  _dashCharts['venue']=new Chart(ctx,{
-    type:'bar',
-    data:{
-      labels:pairs.map(p=>p[0]),
-      datasets:[{data:pairs.map(p=>p[1]),backgroundColor:'#0891b2',borderRadius:4,barThickness:16}]
-    },
-    options:{
-      indexAxis:'y',responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.x} evaluations`}}},
-      scales:{
-        x:{ticks:{stepSize:1,precision:0,font:{size:10}},grid:{color:'#f1f5f9'}},
-        y:{ticks:{font:{size:11}},grid:{display:false}}
-      }
-    }
-  });
-}
 
 /* ── RECENT TABLE ── */
-function _dashRecentTable(evals){
-  const el=document.getElementById('dash-recent'); if(!el) return;
-  const rows=[...evals].sort((a,b)=>(b.trainingDate||'').localeCompare(a.trainingDate||'')).slice(0,5);
-  if(!rows.length){el.innerHTML='<div class="dash-empty">No evaluations in this period</div>';return;}
-  el.innerHTML=`<table class="dash-tbl"><thead><tr>
-    <th>Trainer</th><th>Evaluator</th><th>Session Date</th><th>Score</th><th>Status</th>
-  </tr></thead><tbody>${rows.map(e=>{
-    const tr=DB.byId(e.trainerId), ev=DB.byId(e.evaluatorId);
-    const trNm=tr?`${tr.firstName} ${tr.lastName}`:'—';
-    const evNm=ev?`${ev.firstName} ${ev.lastName}`:'—';
-    return `<tr onclick="openEvalView('${e.id}')">
-      <td class="td-bold">${Utils.esc(trNm)}</td>
-      <td>${Utils.esc(evNm)}</td>
-      <td>${e.trainingDate||'—'}</td>
-      <td>${_dashScoreChip(e.overallScore)}</td>
-      <td>${_evalStatusBadge(e.status)}</td>
-    </tr>`;
-  }).join('')}</tbody></table>`;
-}
 
 /* ── PENDING TABLE ── */
-function _dashPendingTable(all){
-  const el=document.getElementById('dash-pending'); if(!el) return;
-  const rows=all.filter(e=>e.status==='pending_ack').sort((a,b)=>(a.finalizedAt||'').localeCompare(b.finalizedAt||'')).slice(0,6);
-  if(!rows.length){el.innerHTML='<div class="dash-empty">No pending acknowledgements ✓</div>';return;}
-  const now=Date.now();
-  el.innerHTML=`<table class="dash-tbl"><thead><tr>
-    <th>Trainer</th><th>Evaluator</th><th>Days Pending</th>
-  </tr></thead><tbody>${rows.map(e=>{
-    const tr=DB.byId(e.trainerId), ev=DB.byId(e.evaluatorId);
-    const trNm=tr?`${tr.firstName} ${tr.lastName}`:'—';
-    const evNm=ev?`${ev.firstName} ${ev.lastName}`:'—';
-    const days=e.finalizedAt?Math.max(0,Math.floor((now-new Date(e.finalizedAt).getTime())/(1000*60*60*24))):0;
-    return `<tr onclick="openEvalView('${e.id}')">
-      <td class="td-bold">${Utils.esc(trNm)}</td>
-      <td>${Utils.esc(evNm)}</td>
-      <td>${_dashDpBadge(days)}</td>
-    </tr>`;
-  }).join('')}</tbody></table>`;
-}
 
 /* ── DASHBOARD TAB RENDERERS ───────────────────────────────── */
 
-function _dashFilterQA(rows,range){
-  return rows.filter(r=>{
-    const d=r.reviewDate||r.trainingDate;
-    if(!d) return !range.from&&!range.to; // v5.14 (2026-10-29, per Sandra): undated records only show under All Time
-    const dt=new Date(d+'T00:00:00');
-    if(range.from&&dt<range.from) return false;
-    if(range.to&&dt>range.to) return false;
-    return true;
-  });
-}
 
-function _dashOverviewCard(icon,color,bg,title,total,pending,avg,endorse,revise,major,onclick){
-  const avgStr=avg!=null?avg.toFixed(1)+'%':'—';
-  const scored=endorse+revise+major;
-  const endorseW=scored>0?Math.round(endorse/scored*100):0;
-  const reviseW=scored>0?Math.round(revise/scored*100):0;
-  const majorW=scored>0?Math.round(major/scored*100):0;
-  return `<div class="dash-card" style="cursor:pointer" onclick="${onclick}">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-      <div style="width:36px;height:36px;border-radius:8px;background:${bg};color:${color};display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">${icon}</div>
-      <div><div style="font-size:13.5px;font-weight:700;color:var(--text)">${title}</div><div style="font-size:11px;color:var(--text3);margin-top:1px">${total} review${total!==1?'s':''} in period</div></div>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px">
-      <div style="background:var(--bg);border-radius:6px;padding:8px 10px">
-        <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text3);font-weight:700">Total</div>
-        <div style="font-size:20px;font-weight:800;color:${color};line-height:1.2;margin-top:2px">${total}</div>
-        <div style="font-size:10.5px;color:var(--text3)">All statuses</div>
-      </div>
-      <div style="background:var(--bg);border-radius:6px;padding:8px 10px">
-        <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text3);font-weight:700">Pending Ack.</div>
-        <div style="font-size:20px;font-weight:800;color:#7c3aed;line-height:1.2;margin-top:2px">${pending}</div>
-        <div style="font-size:10.5px;color:var(--text3)">Awaiting ack.</div>
-      </div>
-      <div style="background:var(--bg);border-radius:6px;padding:8px 10px">
-        <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text3);font-weight:700">Avg Score</div>
-        <div style="font-size:20px;font-weight:800;color:${color};line-height:1.2;margin-top:2px">${avgStr}</div>
-        <div style="font-size:10.5px;color:var(--text3)">Acknowledged only</div>
-      </div>
-    </div>
-    ${scored>0?`<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text3);margin-bottom:5px">Disposition <span style="font-weight:400;text-transform:none;font-size:10px">(${scored} of ${total} scored)</span></div>
-    <div style="display:flex;gap:2px;border-radius:4px;overflow:hidden;height:6px;margin-bottom:6px">
-      <div style="width:${endorseW}%;background:#16a34a"></div>
-      <div style="width:${reviseW}%;background:#d97706"></div>
-      <div style="width:${majorW}%;background:#dc2626"></div>
-    </div>
-    <div style="display:flex;gap:10px;font-size:10.5px">
-      <span style="color:#16a34a">● Endorse ${endorse}</span>
-      <span style="color:#d97706">● Revise ${revise}</span>
-      <span style="color:#dc2626">● Major ${major}</span>
-    </div>`:'<div style="font-size:12px;color:var(--text3);text-align:center;padding:8px 0">No submitted reviews yet</div>'}
-  </div>`;
-}
 
-function _dashRenderOverview(range,prevRange,key){
-  const el=document.getElementById('dash-tab-content'); if(!el) return;
-  const idqaAll=_dashScopeIDQA(), cqaAll=_dashScopeCQA(), evalAll=_dashScopeEvals();
-  const idqaF=_dashFilterQA(idqaAll,range);
-  const cqaF=_dashFilterQA(cqaAll,range);
-  const evalF=_dashFilter(evalAll,range);
-
-  // IDQA stats
-  const idqaSub=idqaF.filter(r=>r.status==='completed'); // v5.14 (2026-10-29, per Sandra): acknowledged only
-  const idqaScored=idqaSub.map(r=>_idqaScore(r.ratings||{},r.delivType,r.criteriaVersion)).filter(s=>s.pct!=null);
-  const idqaAvg=idqaScored.length?idqaScored.reduce((s,x)=>s+x.pct,0)/idqaScored.length:null;
-  const idqaEnd=idqaScored.filter(s=>s.disposition==='Endorse').length;
-  const idqaRev=idqaScored.filter(s=>s.disposition==='Revise & Resubmit').length;
-  const idqaMaj=idqaScored.filter(s=>s.disposition==='Major Revision').length;
-
-  // CQA stats
-  const cqaSub=cqaF.filter(r=>r.status==='completed'); // v5.14 (2026-10-29, per Sandra): acknowledged only
-  const cqaScored=cqaSub.map(r=>_cqaScore(r.ratings,r.contentType,r.criteriaVersion)).filter(s=>s.pct!=null);
-  const cqaAvg=cqaScored.length?cqaScored.reduce((s,x)=>s+x.pct,0)/cqaScored.length:null;
-  const cqaEnd=cqaScored.filter(s=>s.disposition==='Endorse').length;
-  const cqaRev=cqaScored.filter(s=>s.disposition==='Revise & Resubmit').length;
-  const cqaMaj=cqaScored.filter(s=>s.disposition==='Major Revision').length;
-
-  // Trainer stats
-  const evalComp=evalF.filter(e=>e.status==='completed');
-  const evalPend=evalF.filter(e=>e.status==='pending_ack');
-  const evalDraft=evalF.filter(e=>e.status==='draft');
-  const evalAvg=_dashAvg(evalF);
-  const evalTotal=evalF.length;
-  const evalCompRate=evalTotal>0?((evalComp.length/evalTotal)*100).toFixed(0)+'%':'—';
-  // Combined totals across all 3 forms
-  const allTotal=[...idqaF,...cqaF,...evalF].filter(r=>r.status!=='draft').length; // v5.14 (2026-10-29, per Sandra): drafts not "submitted"
-  const allComp=idqaF.filter(r=>r.status==='completed').length+cqaF.filter(r=>r.status==='completed').length+evalComp.length;
-  const allPend=idqaF.filter(r=>r.status==='pending_ack').length+cqaF.filter(r=>r.status==='pending_ack').length+evalPend.length;
-  const allDraft=idqaF.filter(r=>r.status==='draft').length+cqaF.filter(r=>r.status==='draft').length+evalDraft.length;
-  const _rDist={1:0,2:0,3:0,4:0,5:0}; let _rTotal=0;
-  evalComp.forEach(e=>{ EVAL_CRITERIA.forEach(c=>{ const v=Number((e.ratings||{})[c.id]); if(v>=1&&v<=5){_rDist[v]++;_rTotal++;} }); });
-  const _rPct=(v)=>_rTotal>0?Math.round(_rDist[v]/_rTotal*100):0;
-  // Avg acknowledgement turnaround (finalizedAt → acknowledgedAt)
-  const _ackDaysArr=(recs)=>recs.filter(r=>r.status==='completed'&&r.finalizedAt&&r.acknowledgedAt).map(r=>Math.max(0,(new Date(r.acknowledgedAt)-new Date(r.finalizedAt))/864e5));
-  const _allAckDays=[..._ackDaysArr(idqaF),..._ackDaysArr(cqaF),..._ackDaysArr(evalF)];
-  const avgAckDays=_allAckDays.length?_allAckDays.reduce((s,v)=>s+v,0)/_allAckDays.length:null;
-
-  el.innerHTML=`
-    <div class="kpi-strip" style="margin-bottom:16px">
-      <div class="kpi-card">
-        <div class="kpi-icon" style="background:#f0f9ff">📊</div>
-        <div class="kpi-label">Total Submitted</div>
-        <div class="kpi-value" style="color:#0369a1">${allTotal}</div>
-        <div class="kpi-sub">All forms · in period</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-icon" style="background:#dcfce7">✅</div>
-        <div class="kpi-label">Completed</div>
-        <div class="kpi-value" style="color:#16a34a">${allComp}</div>
-        <div class="kpi-sub">${allTotal>0?((allComp/allTotal)*100).toFixed(0):0}% completion rate</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-icon" style="background:#f5f3ff">⏳</div>
-        <div class="kpi-label">Pending Ack.</div>
-        <div class="kpi-value" style="color:#7c3aed">${allPend}</div>
-        <div class="kpi-sub">Across all 3 forms</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-icon" style="background:#fffbeb">✏️</div>
-        <div class="kpi-label">Drafts</div>
-        <div class="kpi-value" style="color:#d97706">${allDraft}</div>
-        <div class="kpi-sub">In progress</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-icon" style="background:#ecfdf5">⏱️</div>
-        <div class="kpi-label">Avg Ack. Time</div>
-        <div class="kpi-value" style="color:#0891b2">${avgAckDays!=null?avgAckDays.toFixed(1)+' d':'—'}</div>
-        <div class="kpi-sub">Days to acknowledge</div>
-      </div>
-    </div>
-    <div style="display:grid;grid-template-columns:3fr 2fr;gap:14px;margin-bottom:14px;align-items:stretch">
-      <div class="dash-card" style="display:flex;flex-direction:column">
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;flex-shrink:0">
-          <div>
-            <div class="dash-card-title">Submissions vs Acknowledgements</div>
-            <div style="font-size:11px;color:var(--text3);margin-top:2px">Bars = submitted for ack. · Line = acknowledged · All forms</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-            <div style="display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden">
-              <button id="dochf-3" onclick="_dashRenderOverviewChart({months:3})" style="padding:4px 10px;font-size:11px;font-weight:600;background:transparent;border:none;cursor:pointer;color:var(--text3);transition:all .15s">3M</button>
-              <button id="dochf-6" onclick="_dashRenderOverviewChart({months:6})" style="padding:4px 10px;font-size:11px;font-weight:600;background:#2563eb;border:none;cursor:pointer;color:#fff;transition:all .15s">6M</button>
-              <button id="dochf-12" onclick="_dashRenderOverviewChart({months:12})" style="padding:4px 10px;font-size:11px;font-weight:600;background:transparent;border:none;cursor:pointer;color:var(--text3);transition:all .15s">12M</button>
-              <button id="dochf-custom" onclick="_dashChartToggleCustom()" style="padding:4px 10px;font-size:11px;font-weight:600;background:transparent;border:none;cursor:pointer;color:var(--text3);transition:all .15s">Custom</button>
-            </div>
-            <div id="dash-chart-custom" style="display:none;align-items:center;gap:5px">
-              <input type="month" id="dash-chart-from" style="padding:3px 6px;font-size:11px;border:1px solid var(--border);border-radius:4px;color:var(--text)">
-              <span style="font-size:11px;color:var(--text3)">→</span>
-              <input type="month" id="dash-chart-to" style="padding:3px 6px;font-size:11px;border:1px solid var(--border);border-radius:4px;color:var(--text)">
-              <button onclick="_dashChartApplyCustom()" style="padding:3px 8px;font-size:11px;font-weight:600;background:#2563eb;color:#fff;border:none;border-radius:4px;cursor:pointer">Apply</button>
-            </div>
-          </div>
-        </div>
-        <div style="flex:1;position:relative;min-height:200px"><canvas id="dash-overview-chart" style="position:absolute;top:0;left:0;width:100%!important;height:100%!important"></canvas></div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:10px">
-        ${_dashOverviewCard('◈','#7c3aed','#f5f3ff','Instructional Design QA',idqaF.length,idqaF.filter(r=>r.status==='pending_ack').length,idqaAvg,idqaEnd,idqaRev,idqaMaj,"setDashTab('idqa')")}
-        ${_dashOverviewCard('✦','#2563eb','#eff6ff','Content Development QA',cqaF.length,cqaF.filter(r=>r.status==='pending_ack').length,cqaAvg,cqaEnd,cqaRev,cqaMaj,"setDashTab('cqa')")}
-        <div class="dash-card" style="cursor:pointer" onclick="setDashTab('trainer')">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-            <div style="width:36px;height:36px;border-radius:8px;background:#f0fdf4;color:#16a34a;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">◉</div>
-            <div><div style="font-size:13.5px;font-weight:700;color:var(--text)">Trainer Evaluation</div><div style="font-size:11px;color:var(--text3);margin-top:1px">${evalF.length} eval${evalF.length!==1?'s':''} in period</div></div>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px">
-            <div style="background:var(--bg);border-radius:6px;padding:8px 10px">
-              <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text3);font-weight:700">Total</div>
-              <div style="font-size:20px;font-weight:800;color:#16a34a;line-height:1.2;margin-top:2px">${evalF.length}</div>
-              <div style="font-size:10.5px;color:var(--text3)">All statuses</div>
-            </div>
-            <div style="background:var(--bg);border-radius:6px;padding:8px 10px">
-              <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text3);font-weight:700">Pending Ack.</div>
-              <div style="font-size:20px;font-weight:800;color:#7c3aed;line-height:1.2;margin-top:2px">${evalPend.length}</div>
-              <div style="font-size:10.5px;color:var(--text3)">Awaiting ack.</div>
-            </div>
-            <div style="background:var(--bg);border-radius:6px;padding:8px 10px">
-              <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text3);font-weight:700">Avg Rating</div>
-              <div style="font-size:20px;font-weight:800;color:#16a34a;line-height:1.2;margin-top:2px">${evalAvg!=null?evalAvg.toFixed(1)+'/5':'—'}</div>
-              <div style="font-size:10.5px;color:var(--text3)">Acknowledged only</div>
-            </div>
-          </div>
-          ${evalComp.length>0?`<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text3);margin-bottom:5px">Rating Distribution <span style="font-weight:400;text-transform:none;font-size:10px">(${evalComp.length} of ${evalF.length} completed)</span></div>
-          <div style="display:flex;gap:2px;border-radius:4px;overflow:hidden;height:6px;margin-bottom:6px">
-            <div style="width:${_rPct(5)}%;background:#16a34a"></div>
-            <div style="width:${_rPct(4)}%;background:#84cc16"></div>
-            <div style="width:${_rPct(3)}%;background:#f59e0b"></div>
-            <div style="width:${_rPct(2)}%;background:#f97316"></div>
-            <div style="width:${_rPct(1)}%;background:#dc2626"></div>
-          </div>
-          <div style="display:flex;gap:8px;font-size:10px;flex-wrap:wrap">
-            <span style="color:#16a34a">● 5: ${_rDist[5]}</span>
-            <span style="color:#84cc16">● 4: ${_rDist[4]}</span>
-            <span style="color:#f59e0b">● 3: ${_rDist[3]}</span>
-            <span style="color:#f97316">● 2: ${_rDist[2]}</span>
-            <span style="color:#dc2626">● 1: ${_rDist[1]}</span>
-          </div>`:'<div style="font-size:12px;color:var(--text3);text-align:center;padding:8px 0">No completed evaluations yet</div>'}
-        </div>
-      </div>
-    </div>
-    <div style="display:grid;grid-template-columns:3fr 2fr;gap:14px">
-      <div class="dash-card">
-        <div class="dash-card-hdr"><div class="dash-card-title">Recent Activity</div></div>
-        <div id="dash-overview-recent"></div>
-      </div>
-      <div class="dash-card">
-        <div class="dash-card-hdr">
-          <div class="dash-card-title">Pending Acknowledgement</div>
-        </div>
-        <div id="dash-overview-pending"></div>
-      </div>
-    </div>
-    `;
-
-  // Recent activity — combine all 3 forms
-  const recentEl=document.getElementById('dash-overview-recent');
-  if(recentEl){
-    const acts=[];
-    idqaF.forEach(r=>{const u=DB.byId(r.designerId);acts.push({date:r.updatedAt||r.reviewDate||'',label:'ID QA',title:r.projectTitle||r.code||'—',person:u?`${u.firstName} ${u.lastName}`:'—',status:r.status,color:'#7c3aed',icon:'◈',onclick:`openIDQA('${r.id}');showView('id-qa')`});});
-    cqaF.forEach(r=>{const u=DB.byId(r.authorId);acts.push({date:r.updatedAt||r.reviewDate||'',label:'CD QA',title:r.projectTitle||r.code||'—',person:u?`${u.firstName} ${u.lastName}`:'—',status:r.status,color:'#2563eb',icon:'✦',onclick:`openCQA('${r.id}');showView('content-qa')`});});
-    evalF.forEach(e=>{const u=DB.byId(e.trainerId);acts.push({date:e.updatedAt||e.trainingDate||'',label:'Trainer Eval',title:e.trainingProgram||e.code||'—',person:u?`${u.firstName} ${u.lastName}`:'—',status:e.status,color:'#16a34a',icon:'◉',onclick:`${e.status==='draft'?`openEvalForm('${e.id}')`:`openEvalView('${e.id}')`};showView('evaluations')`});});
-    acts.sort((a,b)=>b.date.localeCompare(a.date));
-    const top=acts.slice(0,8);
-    if(!top.length){recentEl.innerHTML='<div class="dash-empty">No activity in this period</div>';return;}
-    recentEl.innerHTML=`<table class="dash-tbl"><thead><tr><th>Form</th><th>Project</th><th>Person</th><th>Status</th></tr></thead><tbody>${top.map(a=>`<tr onclick="${a.onclick}" style="cursor:pointer">
-      <td><span style="font-size:10.5px;font-weight:700;color:${a.color}">${a.icon} ${a.label}</span></td>
-      <td style="max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${Utils.esc(a.title)}</td>
-      <td>${Utils.esc(a.person)}</td>
-      <td><span class="badge ${a.status==='completed'?'b-completed':a.status==='pending_ack'?'b-pending':'b-draft'}">${a.status==='pending_ack'?'Pending Acknowledgement':a.status==='completed'?'Completed':'Draft'}</span></td>
-    </tr>`).join('')}</tbody></table>`;
-  }
-  _dashPendingTable2('dash-overview-pending');
-  _dashRenderOverviewChart({months:6});
-}
 
 // Pending Requests widget (2026-08-10, per Sandra): before this, Recording Exemption requests and
 // Training Report Reopen requests only ever surfaced inside the ONE specific session's Training
@@ -13520,467 +12837,24 @@ function _dashRenderPendingRequests(containerId,badgeId){
     </tr>`).join('')}</tbody></table>`;
 }
 
-function _dashRenderOverviewChart(cfg){
-  window._overviewChartCfg=cfg;
-  [3,6,12,'custom'].forEach(k=>{
-    const b=document.getElementById('dochf-'+k);
-    if(!b) return;
-    const isActive=(typeof k==='number'&&cfg.months===k)||(k==='custom'&&!cfg.months);
-    b.style.background=isActive?'#2563eb':'transparent';
-    b.style.color=isActive?'#fff':'var(--text3)';
-  });
-  if(window._overviewChartInst){window._overviewChartInst.destroy();window._overviewChartInst=null;}
-  const _cEl=document.getElementById('dash-overview-chart');
-  if(!_cEl||typeof Chart==='undefined') return;
-  const _allRecs=[..._dashScopeIDQA(),..._dashScopeCQA(),..._dashScopeEvals()];
-  let _months=[];
-  if(cfg.from&&cfg.to){
-    let cur=new Date(cfg.from+'-01');
-    const end=new Date(cfg.to+'-01');
-    while(cur<=end){_months.push({label:cur.toLocaleString('en',{month:'short'})+' \''+String(cur.getFullYear()).slice(2),y:cur.getFullYear(),m:cur.getMonth()});cur=new Date(cur.getFullYear(),cur.getMonth()+1,1);}
-  } else {
-    const n=cfg.months||6; const _now=new Date();
-    for(let i=n-1;i>=0;i--){const d=new Date(_now.getFullYear(),_now.getMonth()-i,1);_months.push({label:d.toLocaleString('en',{month:'short'})+' \''+String(d.getFullYear()).slice(2),y:d.getFullYear(),m:d.getMonth()});}
-  }
-  const _subData=_months.map(mn=>_allRecs.filter(r=>{const d=r.finalizedAt?new Date(r.finalizedAt):null;return d&&d.getFullYear()===mn.y&&d.getMonth()===mn.m;}).length);
-  const _ackData=_months.map(mn=>_allRecs.filter(r=>{const d=r.acknowledgedAt?new Date(r.acknowledgedAt):null;return d&&d.getFullYear()===mn.y&&d.getMonth()===mn.m;}).length);
-  const _maxVal=Math.max(..._subData,..._ackData,0);
-  const _step=_maxVal<=10?1:_maxVal<=50?5:10;
-  const _yMax=Math.ceil((_maxVal+1)/_step)*_step||5;
-  window._overviewChartInst=new Chart(_cEl,{data:{labels:_months.map(m=>m.label),datasets:[
-    {type:'bar',label:'Submitted for Ack.',data:_subData,backgroundColor:'rgba(37,99,235,0.15)',borderColor:'#2563eb',borderWidth:1.5,borderRadius:4,yAxisID:'y'},
-    {type:'line',label:'Acknowledged',data:_ackData,borderColor:'#16a34a',backgroundColor:'rgba(22,163,74,0.07)',tension:0.35,pointRadius:4,pointBackgroundColor:'#16a34a',fill:true,yAxisID:'y'}
-  ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'top',labels:{font:{size:11},boxWidth:12,padding:16}}},scales:{y:{beginAtZero:true,max:_yMax,ticks:{stepSize:_step,precision:0},grid:{color:'rgba(0,0,0,0.05)'}},x:{grid:{display:false},ticks:{font:{size:11}}}}}});
-}
-function _dashChartToggleCustom(){
-  const panel=document.getElementById('dash-chart-custom');
-  if(!panel) return;
-  const show=panel.style.display==='none'||!panel.style.display;
-  panel.style.display=show?'flex':'none';
-  const b=document.getElementById('dochf-custom');
-  if(b){b.style.background=show?'#2563eb':'transparent';b.style.color=show?'#fff':'var(--text3)';}
-}
-function _dashChartApplyCustom(){
-  const from=document.getElementById('dash-chart-from')?.value;
-  const to=document.getElementById('dash-chart-to')?.value;
-  if(!from||!to||from>to) return;
-  _dashRenderOverviewChart({from,to});
-}
 
-function _dashPendingTable2(elId){
-  const el=document.getElementById(elId); if(!el) return;
-  const now=Date.now();
-  const items=[];
-  _dashScopeEvals().filter(e=>e.status==='pending_ack').forEach(e=>{
-    const p=DB.byId(e.trainerId);
-    items.push({type:'Trainer',icon:'◉',color:'#16a34a',name:p?`${p.firstName} ${p.lastName}`:'—',date:e.finalizedAt,onclick:`openEvalView('${e.id}');showView('evaluations')`});
-  });
-  _dashScopeIDQA().filter(r=>r.status==='pending_ack').forEach(r=>{
-    const p=DB.byId(r.designerId);
-    items.push({type:'ID QA',icon:'◈',color:'#7c3aed',name:p?`${p.firstName} ${p.lastName}`:'—',date:r.finalizedAt,onclick:`openIDQA('${r.id}');showView('id-qa')`});
-  });
-  _dashScopeCQA().filter(r=>r.status==='pending_ack').forEach(r=>{
-    const p=DB.byId(r.authorId);
-    items.push({type:'CD QA',icon:'✶',color:'#2563eb',name:p?`${p.firstName} ${p.lastName}`:'—',date:r.finalizedAt,onclick:`openCQA('${r.id}');showView('content-qa')`});
-  });
-  items.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-  const top=items.slice(0,8);
-  if(!top.length){el.innerHTML='<div class="dash-empty">No pending acknowledgements ✓</div>';return;}
-  el.innerHTML=`<table class="dash-tbl"><thead><tr><th>Type</th><th>Name</th><th>Days Pending</th></tr></thead><tbody>${top.map(r=>{
-    const days=r.date?Math.max(0,Math.floor((now-new Date(r.date).getTime())/(1000*60*60*24))):0;
-    return `<tr style="cursor:pointer" onclick="${r.onclick}"><td><span style="font-size:10.5px;font-weight:700;color:${r.color}">${r.icon} ${r.type}</span></td><td class="td-bold">${Utils.esc(r.name)}</td><td>${_dashDpBadge(days)}</td></tr>`;
-  }).join('')}</tbody></table>`;
-}
 
 /* ── ID QA TAB ───────────────────── */
-function _dashRenderIDQA(range,prevRange,key){
-  const el=document.getElementById('dash-tab-content'); if(!el) return;
-  const all=_dashScopeIDQA();
-  const curr=_dashFilterQA(all,range);
-  const prev=prevRange.from?_dashFilterQA(all,prevRange):[];
-  const currSub=curr.filter(r=>r.status==='completed'); // v5.14 (2026-10-29, per Sandra): acknowledged only
-  const prevSub=prev.filter(r=>r.status==='completed');
-  const currScored=currSub.map(r=>({r,sc:_idqaScore(r.ratings||{},r.delivType,r.criteriaVersion)})).filter(x=>x.sc.pct!=null);
-  const prevScored=prevSub.map(r=>({r,sc:_idqaScore(r.ratings||{},r.delivType,r.criteriaVersion)})).filter(x=>x.sc.pct!=null);
-  const avg=currScored.length?currScored.reduce((s,x)=>s+x.sc.pct,0)/currScored.length:null;
-  const prevAvg=prevScored.length?prevScored.reduce((s,x)=>s+x.sc.pct,0)/prevScored.length:null;
-  const endorse=currScored.filter(x=>x.sc.disposition==='Endorse').length;
-  const revise=currScored.filter(x=>x.sc.disposition==='Revise & Resubmit').length;
-  const major=currScored.filter(x=>x.sc.disposition==='Major Revision').length;
-  const endorseRate=currScored.length?(endorse/currScored.length*100).toFixed(0)+'%':'—';
-  const tlMap={};
-  currSub.forEach(r=>{const tl=_idqaTimeliness(r);tlMap[tl]=(tlMap[tl]||0)+1;});
-  const onTime=tlMap['On Time']||0,early=tlMap['Early']||0,late=tlMap['Late']||0;
-  const _tlN=onTime+early+late; const onTimeRate=_tlN?(onTime+early)/_tlN*100:0; // v5.14 (2026-10-29, per Sandra): only reviews with target + actual dates
-
-  const idqaCurrPend=curr.filter(r=>r.status==='pending_ack');
-  const idqaCurrDraft=curr.filter(r=>r.status==='draft');
-  const prevPend=prev.filter(r=>r.status==='pending_ack');
-  const prevDraft=prev.filter(r=>r.status==='draft');
-  const kpis=[
-    {icon:'📐',bg:'#f5f3ff',color:'#7c3aed',label:'Total Reviews',val:curr.length,sub:'In period',trend:_dashTrendHtml(curr.length,prev.length)},
-    {icon:'✅',bg:'#dcfce7',color:'#16a34a',label:'Submitted',val:currSub.length,sub:`${curr.length>0?(currSub.length/curr.length*100).toFixed(0):0}% of total`,trend:_dashTrendHtml(currSub.length,prevSub.length)},
-    {icon:'⏳',bg:'#ede9fe',color:'#7c3aed',label:'Pending Ack.',val:idqaCurrPend.length,sub:`Awaiting acknowledgement`,trend:_dashTrendHtml(idqaCurrPend.length,prevPend.length)},
-    {icon:'✏️',bg:'#ffedd5',color:'#d97706',label:'Drafts',val:idqaCurrDraft.length,sub:`In progress`,trend:_dashTrendHtml(idqaCurrDraft.length,prevDraft.length)},
-    {icon:'📊',bg:'#eff6ff',color:'#2563eb',label:'Avg Score',val:avg!=null?avg.toFixed(1)+'%':'—',sub:'Acknowledged only',trend:avg!=null&&prevAvg!=null?_dashTrendHtml(avg,prevAvg):''},
-    {icon:'⭐',bg:'#f0fdf4',color:'#16a34a',label:'Endorse Rate',val:endorseRate,sub:`${endorse} of ${currScored.length} reviewed`,trend:''},
-    {icon:'🕐',bg:'#f0f9ff',color:'#0891b2',label:'On-Time / Early',val:(onTime+early+late)?onTimeRate.toFixed(0)+'%':'—',sub:`${onTime} on-time · ${early} early`,trend:''},
-  ];
-
-  el.innerHTML=`
-    <div class="kpi-strip">${kpis.map(k=>`<div class="kpi-card">
-      <div class="kpi-icon" style="background:${k.bg}">${k.icon}</div>
-      <div class="kpi-label">${k.label}</div>
-      <div class="kpi-value" style="color:${k.color}">${k.val}</div>
-      <div class="kpi-sub">${k.sub}</div>${k.trend}
-    </div>`).join('')}</div>
-    <div style="display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px">
-      <div class="dash-card">
-        <div class="dash-card-hdr">
-          <div><div class="dash-card-title">Score Trend</div><div class="dash-card-sub">Average QA score % over time</div></div>
-          <div class="gran-toggle"><button id="gran-m" class="on" onclick="setDashGran('monthly')">Monthly</button><button id="gran-w" onclick="setDashGran('weekly')">Weekly</button></div>
-        </div>
-        <div class="chart-wrap" style="height:190px"><canvas id="ch-idqa-trend"></canvas></div>
-      </div>
-      <div class="dash-card">
-        <div class="dash-card-hdr"><div class="dash-card-title">Disposition Breakdown</div></div>
-        <div class="chart-wrap" style="height:190px"><canvas id="ch-idqa-disp"></canvas></div>
-      </div>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-      <div class="dash-card">
-        <div class="dash-card-hdr"><div><div class="dash-card-title">Designer Performance</div><div class="dash-card-sub">Avg score · Top 5</div></div></div>
-        <div class="chart-wrap" style="height:190px"><canvas id="ch-idqa-designer"></canvas></div>
-      </div>
-      <div class="dash-card">
-        <div class="dash-card-hdr"><div class="dash-card-title">Reviews by Deliverable Type</div></div>
-        <div class="chart-wrap" style="height:190px"><canvas id="ch-idqa-type"></canvas></div>
-      </div>
-    </div>`;
-
-  // Charts
-  _dashIDQATrendChart(currScored.map(x=>x.r),key,range);
-  _dashDispChart('ch-idqa-disp',endorse,revise,major,currScored.length);
-  _dashIDQADesignerChart(currScored);
-  _dashIDQATypeChart(curr);
-}
 
 /* ── CD QA TAB ───────────────────── */
-function _dashRenderCDQA(range,prevRange,key){
-  const el=document.getElementById('dash-tab-content'); if(!el) return;
-  const all=_dashScopeCQA();
-  const curr=_dashFilterQA(all,range);
-  const prev=prevRange.from?_dashFilterQA(all,prevRange):[];
-  const currSub=curr.filter(r=>r.status==='completed'); // v5.14 (2026-10-29, per Sandra): acknowledged only
-  const prevSub=prev.filter(r=>r.status==='completed');
-  const currScored=currSub.map(r=>({r,sc:_cqaScore(r.ratings,r.contentType,r.criteriaVersion)})).filter(x=>x.sc.pct!=null);
-  const prevScored=prevSub.map(r=>({r,sc:_cqaScore(r.ratings,r.contentType,r.criteriaVersion)})).filter(x=>x.sc.pct!=null);
-  const avg=currScored.length?currScored.reduce((s,x)=>s+x.sc.pct,0)/currScored.length:null;
-  const prevAvg=prevScored.length?prevScored.reduce((s,x)=>s+x.sc.pct,0)/prevScored.length:null;
-  const endorse=currScored.filter(x=>x.sc.disposition==='Endorse').length;
-  const revise=currScored.filter(x=>x.sc.disposition==='Revise & Resubmit').length;
-  const major=currScored.filter(x=>x.sc.disposition==='Major Revision').length;
-  const endorseRate=currScored.length?(endorse/currScored.length*100).toFixed(0)+'%':'—';
-  const tlMap={};
-  currSub.forEach(r=>{const tl=_cqaTimeliness(r);tlMap[tl]=(tlMap[tl]||0)+1;});
-  const onTime=tlMap['On Time']||0,early=tlMap['Early']||0,late=tlMap['Late']||0;
-  const _tlN=onTime+early+late; const onTimeRate=_tlN?(onTime+early)/_tlN*100:0; // v5.14 (2026-10-29, per Sandra): only reviews with target + actual dates
-
-  const cqaCurrPend=curr.filter(r=>r.status==='pending_ack');
-  const cqaCurrDraft=curr.filter(r=>r.status==='draft');
-  const cqaPrevPend=prev.filter(r=>r.status==='pending_ack');
-  const cqaPrevDraft=prev.filter(r=>r.status==='draft');
-  const kpis=[
-    {icon:'✦',bg:'#eff6ff',color:'#2563eb',label:'Total Reviews',val:curr.length,sub:'In period',trend:_dashTrendHtml(curr.length,prev.length)},
-    {icon:'✅',bg:'#dcfce7',color:'#16a34a',label:'Submitted',val:currSub.length,sub:`${curr.length>0?(currSub.length/curr.length*100).toFixed(0):0}% of total`,trend:_dashTrendHtml(currSub.length,prevSub.length)},
-    {icon:'⏳',bg:'#ede9fe',color:'#7c3aed',label:'Pending Ack.',val:cqaCurrPend.length,sub:`Awaiting acknowledgement`,trend:_dashTrendHtml(cqaCurrPend.length,cqaPrevPend.length)},
-    {icon:'✏️',bg:'#ffedd5',color:'#d97706',label:'Drafts',val:cqaCurrDraft.length,sub:`In progress`,trend:_dashTrendHtml(cqaCurrDraft.length,cqaPrevDraft.length)},
-    {icon:'📊',bg:'#fef9c3',color:'#d97706',label:'Avg Score',val:avg!=null?avg.toFixed(1)+'%':'—',sub:'Acknowledged only',trend:avg!=null&&prevAvg!=null?_dashTrendHtml(avg,prevAvg):''},
-    {icon:'⭐',bg:'#f0fdf4',color:'#16a34a',label:'Endorse Rate',val:endorseRate,sub:`${endorse} of ${currScored.length} reviewed`,trend:''},
-    {icon:'🕐',bg:'#f0f9ff',color:'#0891b2',label:'On-Time / Early',val:(onTime+early+late)?onTimeRate.toFixed(0)+'%':'—',sub:`${onTime} on-time · ${early} early`,trend:''},
-  ];
-
-  el.innerHTML=`
-    <div class="kpi-strip">${kpis.map(k=>`<div class="kpi-card">
-      <div class="kpi-icon" style="background:${k.bg}">${k.icon}</div>
-      <div class="kpi-label">${k.label}</div>
-      <div class="kpi-value" style="color:${k.color}">${k.val}</div>
-      <div class="kpi-sub">${k.sub}</div>${k.trend}
-    </div>`).join('')}</div>
-    <div style="display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px">
-      <div class="dash-card">
-        <div class="dash-card-hdr">
-          <div><div class="dash-card-title">Score Trend</div><div class="dash-card-sub">Average QA score % over time</div></div>
-          <div class="gran-toggle"><button id="gran-m" class="on" onclick="setDashGran('monthly')">Monthly</button><button id="gran-w" onclick="setDashGran('weekly')">Weekly</button></div>
-        </div>
-        <div class="chart-wrap" style="height:190px"><canvas id="ch-cqa-trend"></canvas></div>
-      </div>
-      <div class="dash-card">
-        <div class="dash-card-hdr"><div class="dash-card-title">Disposition Breakdown</div></div>
-        <div class="chart-wrap" style="height:190px"><canvas id="ch-cqa-disp"></canvas></div>
-      </div>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px">
-      <div class="dash-card">
-        <div class="dash-card-hdr"><div><div class="dash-card-title">CD Performance</div><div class="dash-card-sub">Avg score · Top 5</div></div></div>
-        <div class="chart-wrap" style="height:190px"><canvas id="ch-cqa-author"></canvas></div>
-      </div>
-      <div class="dash-card">
-        <div class="dash-card-hdr"><div class="dash-card-title">Reviews by Content Type</div></div>
-        <div class="chart-wrap" style="height:190px"><canvas id="ch-cqa-type"></canvas></div>
-      </div>
-      <div class="dash-card">
-        <div class="dash-card-hdr"><div class="dash-card-title">Timeliness</div></div>
-        <div class="chart-wrap" style="height:190px"><canvas id="ch-cqa-timeliness"></canvas></div>
-      </div>
-    </div>`;
-
-  _dashCQATrendChart(currScored.map(x=>x.r),key,range);
-  _dashDispChart('ch-cqa-disp',endorse,revise,major,currScored.length);
-  _dashCQAAuthorChart(currScored);
-  _dashCQATypeChart(curr);
-  _dashCQATimelinessChart(onTime,early,late);
-}
 
 /* ── TRAINER TAB ─────────────────── */
-function _dashRenderTrainer(range,prevRange,key){
-  const el=document.getElementById('dash-tab-content'); if(!el) return;
-  const all=_dashScopeEvals();
-  const curr=_dashFilter(all,range);
-  const prev=prevRange.from?_dashFilter(all,prevRange):[];
-  const completed=curr.filter(e=>e.status==='completed');
-  const prevCompleted=prev.filter(e=>e.status==='completed');
-  const pending=curr.filter(e=>e.status==='pending_ack');
-  const drafts=curr.filter(e=>e.status==='draft');
-  const avgScore=_dashAvg(curr), prevAvg=_dashAvg(prev);
-  const compRate=curr.length>0?(completed.length/curr.length*100):0;
-  const prevCompRate=prev.length>0?(prevCompleted.length/prev.length*100):0;
-
-  const kpis=[
-    {icon:'📋',bg:'#dbeafe',color:'#2563eb',label:'Total Evals',val:curr.length,sub:'In period',trend:_dashTrendHtml(curr.length,prev.length)},
-    {icon:'✅',bg:'#dcfce7',color:'#16a34a',label:'Completed',val:completed.length,sub:`${curr.length>0?(completed.length/curr.length*100).toFixed(1):0}% of total`,trend:_dashTrendHtml(completed.length,prevCompleted.length)},
-    {icon:'⏳',bg:'#ede9fe',color:'#7c3aed',label:'Pending Ack.',val:pending.length,sub:`${curr.length>0?(pending.length/curr.length*100).toFixed(1):0}% of total`,trend:_dashTrendHtml(pending.length,prev.filter(e=>e.status==='pending_ack').length)},
-    {icon:'✏️',bg:'#ffedd5',color:'#d97706',label:'Drafts',val:drafts.length,sub:`${curr.length>0?(drafts.length/curr.length*100).toFixed(1):0}% of total`,trend:_dashTrendHtml(drafts.length,prev.filter(e=>e.status==='draft').length)},
-    {icon:'⭐',bg:'#fef9c3',color:avgScore!=null?_dashScoreColor(avgScore):'var(--text3)',label:'Avg. Rating',val:avgScore!=null?avgScore.toFixed(2)+' /5':'—',sub:'Acknowledged evals only',trend:avgScore!=null&&prevAvg!=null?_dashTrendHtml(avgScore,prevAvg):''},
-    {icon:'📈',bg:'#cffafe',color:'#0891b2',label:'Completion Rate',val:compRate.toFixed(1)+'%',sub:'Completed vs total',trend:_dashTrendHtml(compRate,prevCompRate),donut:true},
-  ];
-
-  el.innerHTML=`
-    <div class="kpi-strip">${kpis.map((k,i)=>`<div class="kpi-card">
-      <div class="kpi-icon" style="background:${k.bg}">${k.icon}</div>
-      <div class="kpi-label">${k.label}</div>
-      <div class="kpi-value" style="color:${k.color};${k.donut?'padding-right:52px':''}">${k.val}</div>
-      <div class="kpi-sub">${k.sub}</div>${k.trend}
-      ${k.donut?`<div class="kpi-donut-abs"><canvas id="kpi-donut-t" width="44" height="44"></canvas></div>`:''}
-    </div>`).join('')}</div>
-    <div class="dash-row dash-row-3">
-      <div class="dash-card">
-        <div class="dash-card-hdr">
-          <div><div class="dash-card-title">Average Rating Trend</div></div>
-          <div class="gran-toggle"><button id="gran-m" class="on" onclick="setDashGran('monthly')">Monthly</button><button id="gran-w" onclick="setDashGran('weekly')">Weekly</button></div>
-        </div>
-        <div class="chart-wrap" style="height:175px"><canvas id="ch-trend"></canvas></div>
-        <div class="bench-note"><span class="bench-dash"></span> Target ${DASH_BENCH.toFixed(1)}</div>
-      </div>
-      <div class="dash-card">
-        <div class="dash-card-hdr"><div class="dash-card-title">Status Breakdown</div></div>
-        <div class="chart-wrap" style="height:175px"><canvas id="ch-status"></canvas></div>
-      </div>
-      <div class="dash-card">
-        <div class="dash-card-hdr"><div><div class="dash-card-title">Avg. Rating by Trainer</div><div class="dash-card-sub">Top 5 · by overall score</div></div></div>
-        <div class="chart-wrap" style="height:175px"><canvas id="ch-trainer"></canvas></div>
-      </div>
-    </div>
-    <div class="dash-row dash-row-2b">
-      <div class="dash-card">
-        <div class="dash-card-hdr"><div class="dash-card-title">Recent Evaluations</div><button class="dash-view-all" onclick="showView('evaluations')">View All →</button></div>
-        <div id="dash-recent"></div>
-      </div>
-      <div class="dash-card">
-        <div class="dash-card-hdr"><div class="dash-card-title">Pending Acknowledgement</div><button class="dash-view-all" onclick="showView('evaluations');setEvalTab('conducted');document.getElementById('ef-filter-status').value='pending_ack';renderEvaluations()">View All →</button></div>
-        <div id="dash-pending"></div>
-      </div>
-    </div>
-    <div class="dash-row dash-row-3b">
-      <div class="dash-card">
-        <div class="dash-card-hdr"><div><div class="dash-card-title">Avg. Rating by Role</div><div class="dash-card-sub">Trainee position · Top 5</div></div></div>
-        <div class="chart-wrap" style="height:175px"><canvas id="ch-role"></canvas></div>
-      </div>
-      <div class="dash-card">
-        <div class="dash-card-hdr"><div class="dash-card-title">Evals by Delivery Method</div></div>
-        <div class="chart-wrap" style="height:175px"><canvas id="ch-modality"></canvas></div>
-      </div>
-      <div class="dash-card">
-        <div class="dash-card-hdr"><div><div class="dash-card-title">Evals by Venue</div><div class="dash-card-sub">Top 5</div></div></div>
-        <div class="chart-wrap" style="height:175px"><canvas id="ch-venue"></canvas></div>
-      </div>
-    </div>`;
-
-  const dCtx=document.getElementById('kpi-donut-t');
-  if(dCtx) _dashCharts['kpi-donut']=new Chart(dCtx,{type:'doughnut',data:{datasets:[{data:[compRate,100-compRate],backgroundColor:['#0891b2','#e2e8f0'],borderWidth:0}]},options:{cutout:'72%',plugins:{legend:{display:false},tooltip:{enabled:false}},animation:{duration:600}}});
-
-  _dashTrendChart(curr,key,range);
-  _dashStatusChart(curr);
-  _dashTrainerChart(curr);
-  _dashRoleChart(curr);
-  _dashModalityChart(curr,all);
-  _dashVenueChart(curr,all);
-  _dashRecentTable(curr);
-  _dashPendingTable(all);
-}
 
 /* ── SHARED DISPOSITION CHART ────── */
-function _dashDispChart(canvasId,endorse,revise,major,total){
-  const ctx=document.getElementById(canvasId); if(!ctx) return;
-  if(!total){ctx.closest('.chart-wrap').innerHTML='<div class="dash-empty">No submitted reviews yet</div>';return;}
-  _dashCharts[canvasId]=new Chart(ctx,{
-    type:'doughnut',
-    data:{
-      labels:['Endorse','Revise & Resubmit','Major Revision'],
-      datasets:[{data:[endorse,revise,major],backgroundColor:['#16a34a','#d97706','#dc2626'],borderWidth:2,borderColor:'#fff',hoverOffset:6}]
-    },
-    options:{
-      responsive:true,maintainAspectRatio:false,cutout:'62%',
-      plugins:{
-        legend:{position:'right',labels:{font:{size:11},padding:10,boxWidth:12}},
-        tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.parsed} (${total?(ctx.parsed/total*100).toFixed(1):0}%)`}}
-      }
-    }
-  });
-}
 
 /* ── ID QA CHART FUNCTIONS ───────── */
-function _dashIDQATrendChart(rows,key,range){
-  const ctx=document.getElementById('ch-idqa-trend'); if(!ctx) return;
-  const isWeekly=_dashGran==='weekly';
-  const buckets={};
-  rows.filter(r=>r.reviewDate).forEach(r=>{
-    const sc=_idqaScore(r.ratings||{},r.delivType,r.criteriaVersion); if(sc.pct==null) return;
-    const d=new Date(r.reviewDate+'T00:00:00');
-    const k=isWeekly?r.reviewDate.substring(0,7)+'-W'+Math.ceil(d.getDate()/7):r.reviewDate.substring(0,7);
-    if(!buckets[k]) buckets[k]={sum:0,cnt:0};
-    buckets[k].sum+=sc.pct; buckets[k].cnt++;
-  });
-  const labels=Object.keys(buckets).sort();
-  if(!labels.length){ctx.closest('.chart-wrap').innerHTML='<div class="dash-empty">No scored reviews yet</div>';return;}
-  const data=labels.map(l=>(buckets[l].sum/buckets[l].cnt).toFixed(1));
-  _dashCharts['ch-idqa-trend']=new Chart(ctx,{
-    type:'line',
-    data:{labels:labels.map(l=>{const[y,m]=l.split('-');return new Date(+y,+m-1,1).toLocaleDateString('en-PH',{month:'short',year:'2-digit'});}),
-      datasets:[{label:'Avg Score %',data,borderColor:'#7c3aed',backgroundColor:'rgba(124,58,237,.08)',borderWidth:2.5,pointRadius:4,pointBackgroundColor:'#7c3aed',tension:.35,fill:true},
-        {label:'Target 85%',data:labels.map(()=>85),borderColor:'#f59e0b',borderDash:[5,4],borderWidth:1.5,pointRadius:0,fill:false}]},
-    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
-      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.parsed.y}%`}}},
-      scales:{y:{min:0,max:100,ticks:{stepSize:20,font:{size:11},callback:v=>v+'%'},grid:{color:'#f1f5f9'}},x:{ticks:{font:{size:10},maxRotation:0},grid:{display:false}}}}
-  });
-}
 
-function _dashIDQADesignerChart(scoredRows){
-  const ctx=document.getElementById('ch-idqa-designer'); if(!ctx) return;
-  const map={};
-  scoredRows.forEach(({r,sc})=>{
-    const id=r.designerId; if(!id) return;
-    if(!map[id]) map[id]={sum:0,cnt:0};
-    map[id].sum+=sc.pct; map[id].cnt++;
-  });
-  let pairs=Object.entries(map).map(([id,v])=>{const u=DB.byId(id);return{nm:u?`${u.firstName} ${u.lastName}`:id,avg:v.sum/v.cnt,cnt:v.cnt};}).sort((a,b)=>b.avg-a.avg).slice(0,5);
-  if(!pairs.length){ctx.closest('.chart-wrap').innerHTML='<div class="dash-empty">No scored reviews yet</div>';return;}
-  const colors=pairs.map(p=>p.avg>=85?'#7c3aed':'#ea580c');
-  _dashCharts['ch-idqa-designer']=new Chart(ctx,{type:'bar',
-    data:{labels:pairs.map(p=>p.nm),datasets:[{data:pairs.map(p=>+p.avg.toFixed(1)),backgroundColor:colors,borderRadius:4,barThickness:16}]},
-    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.x.toFixed(1)}% (${pairs[ctx.dataIndex]?.cnt} reviews)`}}},
-      scales:{x:{min:0,max:100,ticks:{stepSize:20,font:{size:10},callback:v=>v+'%'},grid:{color:'#f1f5f9'}},y:{ticks:{font:{size:11}},grid:{display:false}}}}
-  });
-}
 
-function _dashIDQATypeChart(rows){
-  const ctx=document.getElementById('ch-idqa-type'); if(!ctx) return;
-  const map={};
-  rows.forEach(r=>{const t=r.delivType||'Unspecified';map[t]=(map[t]||0)+1;});
-  const entries=Object.entries(map).sort((a,b)=>b[1]-a[1]);
-  if(!entries.length){ctx.closest('.chart-wrap').innerHTML='<div class="dash-empty">No data yet</div>';return;}
-  const pal=['#7c3aed','#2563eb','#0891b2','#16a34a','#d97706','#ea580c','#e11d48','#6366f1'];
-  _dashCharts['ch-idqa-type']=new Chart(ctx,{type:'bar',
-    data:{labels:entries.map(e=>e[0]),datasets:[{data:entries.map(e=>e[1]),backgroundColor:pal.slice(0,entries.length),borderRadius:4,barThickness:18}]},
-    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.x} review${ctx.parsed.x!==1?'s':''}`}}},
-      scales:{x:{ticks:{stepSize:1,precision:0,font:{size:10}},grid:{color:'#f1f5f9'}},y:{ticks:{font:{size:11}},grid:{display:false}}}}
-  });
-}
 
 /* ── CD QA CHART FUNCTIONS ───────── */
-function _dashCQATrendChart(rows,key,range){
-  const ctx=document.getElementById('ch-cqa-trend'); if(!ctx) return;
-  const isWeekly=_dashGran==='weekly';
-  const buckets={};
-  rows.filter(r=>r.reviewDate).forEach(r=>{
-    const sc=_cqaScore(r.ratings,r.contentType,r.criteriaVersion); if(sc.pct==null) return;
-    const d=new Date(r.reviewDate+'T00:00:00');
-    const k=isWeekly?r.reviewDate.substring(0,7)+'-W'+Math.ceil(d.getDate()/7):r.reviewDate.substring(0,7);
-    if(!buckets[k]) buckets[k]={sum:0,cnt:0};
-    buckets[k].sum+=sc.pct; buckets[k].cnt++;
-  });
-  const labels=Object.keys(buckets).sort();
-  if(!labels.length){ctx.closest('.chart-wrap').innerHTML='<div class="dash-empty">No scored reviews yet</div>';return;}
-  const data=labels.map(l=>(buckets[l].sum/buckets[l].cnt).toFixed(1));
-  _dashCharts['ch-cqa-trend']=new Chart(ctx,{
-    type:'line',
-    data:{labels:labels.map(l=>{const[y,m]=l.split('-');return new Date(+y,+m-1,1).toLocaleDateString('en-PH',{month:'short',year:'2-digit'});}),
-      datasets:[{label:'Avg Score %',data,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.08)',borderWidth:2.5,pointRadius:4,pointBackgroundColor:'#2563eb',tension:.35,fill:true},
-        {label:'Target 85%',data:labels.map(()=>85),borderColor:'#f59e0b',borderDash:[5,4],borderWidth:1.5,pointRadius:0,fill:false}]},
-    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
-      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.parsed.y}%`}}},
-      scales:{y:{min:0,max:100,ticks:{stepSize:20,font:{size:11},callback:v=>v+'%'},grid:{color:'#f1f5f9'}},x:{ticks:{font:{size:10},maxRotation:0},grid:{display:false}}}}
-  });
-}
 
-function _dashCQAAuthorChart(scoredRows){
-  const ctx=document.getElementById('ch-cqa-author'); if(!ctx) return;
-  const map={};
-  scoredRows.forEach(({r,sc})=>{
-    const id=r.authorId; if(!id) return;
-    if(!map[id]) map[id]={sum:0,cnt:0};
-    map[id].sum+=sc.pct; map[id].cnt++;
-  });
-  let pairs=Object.entries(map).map(([id,v])=>{const u=DB.byId(id);return{nm:u?`${u.firstName} ${u.lastName}`:id,avg:v.sum/v.cnt,cnt:v.cnt};}).sort((a,b)=>b.avg-a.avg).slice(0,5);
-  if(!pairs.length){ctx.closest('.chart-wrap').innerHTML='<div class="dash-empty">No scored reviews yet</div>';return;}
-  const colors=pairs.map(p=>p.avg>=85?'#2563eb':'#ea580c');
-  _dashCharts['ch-cqa-author']=new Chart(ctx,{type:'bar',
-    data:{labels:pairs.map(p=>p.nm),datasets:[{data:pairs.map(p=>+p.avg.toFixed(1)),backgroundColor:colors,borderRadius:4,barThickness:16}]},
-    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.x.toFixed(1)}% (${pairs[ctx.dataIndex]?.cnt} reviews)`}}},
-      scales:{x:{min:0,max:100,ticks:{stepSize:20,font:{size:10},callback:v=>v+'%'},grid:{color:'#f1f5f9'}},y:{ticks:{font:{size:11}},grid:{display:false}}}}
-  });
-}
 
-function _dashCQATypeChart(rows){
-  const ctx=document.getElementById('ch-cqa-type'); if(!ctx) return;
-  const map={};
-  rows.forEach(r=>{const t=r.contentType||'Unspecified';map[t]=(map[t]||0)+1;});
-  const entries=Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,8);
-  if(!entries.length){ctx.closest('.chart-wrap').innerHTML='<div class="dash-empty">No data yet</div>';return;}
-  const pal=['#2563eb','#0891b2','#7c3aed','#16a34a','#d97706','#ea580c','#e11d48','#6366f1'];
-  _dashCharts['ch-cqa-type']=new Chart(ctx,{type:'bar',
-    data:{labels:entries.map(e=>e[0]),datasets:[{data:entries.map(e=>e[1]),backgroundColor:pal.slice(0,entries.length),borderRadius:4,barThickness:16}]},
-    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.x} review${ctx.parsed.x!==1?'s':''}`}}},
-      scales:{x:{ticks:{stepSize:1,precision:0,font:{size:10}},grid:{color:'#f1f5f9'}},y:{ticks:{font:{size:11}},grid:{display:false}}}}
-  });
-}
 
-function _dashCQATimelinessChart(onTime,early,late){
-  const ctx=document.getElementById('ch-cqa-timeliness'); if(!ctx) return;
-  const total=onTime+early+late;
-  if(!total){ctx.closest('.chart-wrap').innerHTML='<div class="dash-empty">No submitted reviews yet</div>';return;}
-  _dashCharts['ch-cqa-timeliness']=new Chart(ctx,{
-    type:'doughnut',
-    data:{labels:['On Time','Early','Late'],datasets:[{data:[onTime,early,late],backgroundColor:['#2563eb','#16a34a','#dc2626'],borderWidth:2,borderColor:'#fff',hoverOffset:6}]},
-    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',
-      plugins:{legend:{position:'right',labels:{font:{size:11},padding:10,boxWidth:12}},
-        tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.parsed} (${total?(ctx.parsed/total*100).toFixed(1):0}%)`}}}}
-  });
-}
 
 /* ── COLUMN HEADER FILTERS ────────── */
 function thToggle(e,type){
@@ -14490,7 +13364,6 @@ const STABS=[
   {id:'categories',  label:'Categories',          key:Store.CATEGORIES, desc:'Training categories used on ILT sessions.', sing:'Category'},
   {id:'audiences',   label:'Audiences',           key:Store.AUDIENCES, desc:'Target employee population or leadership level for a training session. Department is captured separately per attendee.', sing:'Audience'},
   {id:'departments', label:'Departments',         key:Store.DEPARTMENTS, desc:'Actual organizational department captured per attendee in the Attendance roster.', sing:'Department'},
-  {id:'programtypes',label:'Program Types',       key:Store.PROGRAM_TYPES, desc:'Delivery types available when adding or editing a Learning Program.', sing:'Program Type'},
   // v5.02 (2026-10-14, per Sandra): typed prerequisites saved from Learning Programs are reusable here.
   {id:'lpprereqs',   label:'Prerequisites',       key:Store.LP_PREREQS, desc:'Reusable prerequisites for Learning Programs (e.g., "Regular employee"). Entries typed on a program are saved here. Prerequisite programs are picked from the Learning Library instead.', sing:'Prerequisite'},
   // v5.04 (2026-10-15, per Sandra): methods tagged on each curriculum topic. Deactivate instead of deleting once used.
@@ -14506,25 +13379,21 @@ let _settingsSortAsc={};  // per-key sort direction: true=asc, false=desc
 let _settingsShowInactive={};  // per-key: true=show inactive, false=hide
 
 function renderSettings(){
-  const sections=[{id:'lists',label:'Lists'},{id:'templates',label:'Agenda Templates'},{id:'checklisttpl',label:'Checklist Templates'},{id:'attendance',label:'Attendance'},{id:'workload',label:'Trainer Delivery'},{id:'kpi',label:'Supervisor KPIs'},{id:'kpitargets',label:'Dashboard KPI Targets'},{id:'lpsettings',label:'Learning Library'},{id:'backup',label:'Data & Backup'}];
+  const sections=[{id:'lists',label:'Lists'},{id:'checklisttpl',label:'Checklist Templates'},{id:'attendance',label:'Attendance'},{id:'workload',label:'Trainer Delivery'},{id:'kpitargets',label:'Dashboard KPI Targets'},{id:'lpsettings',label:'Learning Library'},{id:'backup',label:'Data & Backup'}];
   document.getElementById('stabs').innerHTML=sections.map(t=>`<div class="stab${t.id===activeSettingsSection?' active':''}" data-stab="${t.id}">${t.label}</div>`).join('');
   document.querySelectorAll('#stabs .stab').forEach(el=>el.addEventListener('click',()=>{activeSettingsSection=el.dataset.stab;renderSettings();}));
   document.getElementById('stab-panes').innerHTML=
     `<div class="stab-pane${activeSettingsSection==='lists'?' active':''}" id="spane-lists"></div>`+
-    `<div class="stab-pane${activeSettingsSection==='templates'?' active':''}" id="spane-templates"></div>`+
     `<div class="stab-pane${activeSettingsSection==='checklisttpl'?' active':''}" id="spane-checklisttpl"></div>`+
     `<div class="stab-pane${activeSettingsSection==='attendance'?' active':''}" id="spane-attendance"></div>`+
     `<div class="stab-pane${activeSettingsSection==='workload'?' active':''}" id="spane-workload"></div>`+
-    `<div class="stab-pane${activeSettingsSection==='kpi'?' active':''}" id="spane-kpi"></div>`+
     `<div class="stab-pane${activeSettingsSection==='kpitargets'?' active':''}" id="spane-kpitargets"></div>`+
     `<div class="stab-pane${activeSettingsSection==='lpsettings'?' active':''}" id="spane-lpsettings"></div>`+
     `<div class="stab-pane${activeSettingsSection==='backup'?' active':''}" id="spane-backup"></div>`;
   if(activeSettingsSection==='lists') renderListsOverview();
-  else if(activeSettingsSection==='templates') renderAgendaTemplatesOverview();
   else if(activeSettingsSection==='checklisttpl') renderChecklistTemplatesOverview();
   else if(activeSettingsSection==='attendance') renderAttendanceSettingsPane();
   else if(activeSettingsSection==='workload') renderWorkloadSettingsPane();
-  else if(activeSettingsSection==='kpi') renderKpiSettingsPane();
   else if(activeSettingsSection==='kpitargets') renderKpiTargetsPane();
   else if(activeSettingsSection==='lpsettings') renderLpSettingsPane(); // v5.02: Setup Mode + SME & External Contacts
   else renderBackupPane();
@@ -14583,44 +13452,6 @@ async function saveAttendanceSettings(){
 // the month counts for that month; after it, they count from next month). Config, not
 // hard-coded, since these numbers may change. Same single-row ('default') pattern as
 // _attendanceSettings()/_workloadSettings() above.
-function _kpiSettings(){
-  const row=Cache.data[Store.KPI_SETTINGS]&&Cache.data[Store.KPI_SETTINGS][0];
-  return {
-    trainerEvalTarget: row&&row.trainerEvalTarget!=null?Number(row.trainerEvalTarget):1,
-    idAssuranceTarget: row&&row.idAssuranceTarget!=null?Number(row.idAssuranceTarget):1,
-    cdqaTarget: row&&row.cdqaTarget!=null?Number(row.cdqaTarget):3,
-    eligibilityCutoffDay: row&&row.eligibilityCutoffDay!=null?Number(row.eligibilityCutoffDay):15
-  };
-}
-function renderKpiSettingsPane(){
-  const pane=document.getElementById('spane-kpi'); if(!pane) return;
-  const cfg=_kpiSettings();
-  pane.innerHTML=`<div class="sec-hdr"><div><strong style="font-size:14px">Supervisor KPI Targets</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">Monthly targets LEAP Insights uses to compute Trainer Evaluation and Instructional Design Assurance coverage, and Content Development QA volume, on the Dashboard's Supervisor KPI snapshot. These do not calculate or display a final KPI rating — they drive the underlying coverage/volume figures only.</div></div></div>
-    <div class="card" style="padding:18px 20px;max-width:480px">
-      <div style="display:flex;flex-direction:column;gap:14px">
-        <div>
-          <label class="form-label">Trainer Evaluation — required per eligible Trainer / month</label>
-          <input type="number" id="kstg-trainer" class="form-control" style="width:120px" min="1" step="1" value="${cfg.trainerEvalTarget}">
-        </div>
-        <div>
-          <label class="form-label">ID Assurance — required per eligible Instructional Designer / month</label>
-          <input type="number" id="kstg-idqa" class="form-control" style="width:120px" min="1" step="1" value="${cfg.idAssuranceTarget}">
-        </div>
-        <div>
-          <label class="form-label">Content Development QA — total reviews required / month</label>
-          <input type="number" id="kstg-cdqa" class="form-control" style="width:120px" min="1" step="1" value="${cfg.cdqaTarget}">
-        </div>
-        <div>
-          <label class="form-label">Eligibility cutoff day of month</label>
-          <input type="number" id="kstg-cutoff" class="form-control" style="width:120px" min="1" max="28" step="1" value="${cfg.eligibilityCutoffDay}">
-          <p class="form-hint" style="margin-top:4px">A person whose Role Effective Date falls on or before this day of the month is included in that month's eligible population. On or after the following day, their requirement starts the next month.</p>
-        </div>
-      </div>
-      <div class="modal-err hidden" id="kstg-error" style="margin-top:12px"></div>
-      <button class="btn btn-primary btn-sm" style="margin-top:16px" onclick="saveKpiSettings()">Save</button>
-    </div>
-    ${_kpiMonthlyLockCardHtml()}`;
-}
 /* Dashboard KPI rows are dated definitions. Built-in keys feed existing charts; custom
    keys point at an existing measurable source and participate in the role scorecard. */
 const KT_SOURCES=[
@@ -14774,28 +13605,6 @@ function ktDelete(id){
     renderKpiTargetsPane();toast('KPI target deleted.','success');
   });
 }
-async function saveKpiSettings(){
-  const trainerEvalTarget=parseInt(document.getElementById('kstg-trainer').value,10);
-  const idAssuranceTarget=parseInt(document.getElementById('kstg-idqa').value,10);
-  const cdqaTarget=parseInt(document.getElementById('kstg-cdqa').value,10);
-  const eligibilityCutoffDay=parseInt(document.getElementById('kstg-cutoff').value,10);
-  const errEl=document.getElementById('kstg-error');
-  const bad=v=>isNaN(v)||v<1;
-  if(bad(trainerEvalTarget)||bad(idAssuranceTarget)||bad(cdqaTarget)||isNaN(eligibilityCutoffDay)||eligibilityCutoffDay<1||eligibilityCutoffDay>28){
-    errEl.textContent='All targets must be at least 1, and the cutoff day must be between 1 and 28.'; errEl.classList.remove('hidden'); return;
-  }
-  errEl.classList.add('hidden');
-  const patch={trainerEvalTarget, idAssuranceTarget, cdqaTarget, eligibilityCutoffDay};
-  const row=patchToSnake(Store.KPI_SETTINGS,patch);
-  const {data,error}=await sb.from(Store.KPI_SETTINGS).update(row).eq('id','default').select().single();
-  if(error){ _surfaceDbError(error,'Save'); return; }
-  const saved=rowToCamel(Store.KPI_SETTINGS,data);
-  const arr=Cache.data[Store.KPI_SETTINGS];
-  const i=arr.findIndex(x=>x.id==='default');
-  if(i>=0) arr[i]=saved; else arr.push(saved);
-  if(typeof AuditLog!=='undefined') await AuditLog.record('admin_change','Settings','default','Updated Supervisor KPI targets');
-  toast('Supervisor KPI targets saved.','success');
-}
 
 /* ── SUPERVISOR KPI COMPUTE (Phase 2, 2026-09-22, per Sandra) ────────────────────────────────
    Pure read functions -- no UI beyond the small Monthly Lock card in the KPI Settings pane below.
@@ -14814,143 +13623,15 @@ async function saveKpiSettings(){
      finalization month," no extra history tracking needed.
    - Content Development QA is volume-only, org-wide -- no eligible-population/coverage concept.
    ───────────────────────────────────────────────────────────────────────────────────────────── */
-function _kpiCutoffDate(month){
-  const day=_kpiSettings().eligibilityCutoffDay;
-  const [y,m]=month.split('-').map(Number);
-  return `${y}-${String(m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-}
-function _kpiMonthEligible(profile,month){
-  if(!profile||!profile.isActive||!profile.roleEffectiveDate) return false;
-  return profile.roleEffectiveDate<=_kpiCutoffDate(month);
-}
-function _kpiEligibleByPosition(posId,month){
-  return DB.all().filter(u=>u.positionId===posId&&_kpiMonthEligible(u,month));
-}
-function _kpiRecordQualifiesForMonth(rec,month){
-  if(!rec||!rec.finalizedAt||rec.status==='draft') return false;
-  return _mnlDateOf(rec.finalizedAt).slice(0,7)===month; // v5.14 (2026-10-29, per Sandra): Manila month
-}
-function _kpiTrainerCoverageRows(month){
-  const eligible=_kpiEligibleByPosition('pos_6',month);
-  const evals=EvalDB.all().filter(e=>_kpiRecordQualifiesForMonth(e,month));
-  return eligible.map(t=>{
-    const bySupervisor=evals.filter(e=>e.trainerId===t.id&&e.evaluatorId===t.supervisorId);
-    const anyEvaluator=evals.filter(e=>e.trainerId===t.id);
-    return {profileId:t.id,name:`${t.firstName} ${t.lastName}`,supervisorId:t.supervisorId||null,
-      covered:bySupervisor.length>0,coveredCount:bySupervisor.length,totalAnyEvaluator:anyEvaluator.length};
-  });
-}
-function _kpiIDCoverageRows(month){
-  const eligible=_kpiEligibleByPosition('pos_4',month);
-  const reviews=IDQADB.all().filter(r=>_kpiRecordQualifiesForMonth(r,month));
-  return eligible.map(d=>{
-    const bySupervisor=reviews.filter(r=>r.designerId===d.id&&r.reviewerId===d.supervisorId);
-    const anyReviewer=reviews.filter(r=>r.designerId===d.id);
-    return {profileId:d.id,name:`${d.firstName} ${d.lastName}`,supervisorId:d.supervisorId||null,
-      covered:bySupervisor.length>0,coveredCount:bySupervisor.length,totalAnyReviewer:anyReviewer.length};
-  });
-}
-function _kpiSummarize(rows){
-  return {eligibleCount:rows.length,coveredCount:rows.filter(r=>r.covered).length,
-    totalQualifying:rows.reduce((s,r)=>s+r.coveredCount,0),rows};
-}
-function _kpiTrainerCoverage(month,supervisorId){
-  let rows=_kpiTrainerCoverageRows(month);
-  if(supervisorId) rows=rows.filter(r=>r.supervisorId===supervisorId);
-  return {month, ..._kpiSummarize(rows)};
-}
-function _kpiIDCoverage(month,supervisorId){
-  let rows=_kpiIDCoverageRows(month);
-  if(supervisorId) rows=rows.filter(r=>r.supervisorId===supervisorId);
-  return {month, ..._kpiSummarize(rows)};
-}
-function _kpiCdqaVolume(month){
-  const rows=ContentQADB.all().filter(r=>_kpiRecordQualifiesForMonth(r,month));
-  const target=_kpiSettings().cdqaTarget;
-  return {month,target,completed:rows.length,remaining:Math.max(0,target-rows.length),rows};
-}
 // Union of every supervisorId with >=1 eligible Trainer or ID report that month -- the set of
 // Training Supervisors a locked snapshot needs a per-supervisor breakdown for.
-function _kpiAllSupervisorIds(month){
-  const ids=new Set();
-  _kpiEligibleByPosition('pos_6',month).concat(_kpiEligibleByPosition('pos_4',month))
-    .forEach(p=>{ if(p.supervisorId) ids.add(p.supervisorId); });
-  return [...ids];
-}
-function _kpiBuildSnapshotData(month){
-  const supervisors=_kpiAllSupervisorIds(month).map(sid=>{
-    const sup=DB.byId(sid);
-    return {supervisorId:sid, supervisorName:sup?`${sup.firstName} ${sup.lastName}`:'—',
-      trainer:_kpiTrainerCoverage(month,sid), id:_kpiIDCoverage(month,sid)};
-  });
-  return {month, supervisors, orgTrainer:_kpiTrainerCoverage(month), orgId:_kpiIDCoverage(month), cdqa:_kpiCdqaVolume(month)};
-}
-function kpiSnapshotFor(month){ return (Cache.data[Store.KPI_SNAPSHOTS]||[]).find(s=>s.month===month)||null; }
-function kpiIsLocked(month){ return !!kpiSnapshotFor(month); }
 // Single entry point Phase 3's Dashboard UI should call -- transparently reads a locked month's
 // frozen snapshot, or computes the current/future month live. supervisorId is optional (omit for
 // the org-wide/admin view).
-function kpiDataFor(month,supervisorId){
-  const snap=kpiSnapshotFor(month);
-  if(snap){
-    const d=snap.data;
-    const sRec=supervisorId?d.supervisors.find(x=>x.supervisorId===supervisorId):null;
-    return {locked:true, lockedAt:snap.lockedAt, lockedBy:snap.lockedBy,
-      trainer:supervisorId?(sRec?sRec.trainer:{month,eligibleCount:0,coveredCount:0,totalQualifying:0,rows:[]}):d.orgTrainer,
-      id:supervisorId?(sRec?sRec.id:{month,eligibleCount:0,coveredCount:0,totalQualifying:0,rows:[]}):d.orgId,
-      cdqa:d.cdqa};
-  }
-  return {locked:false,
-    trainer:_kpiTrainerCoverage(month,supervisorId), id:_kpiIDCoverage(month,supervisorId), cdqa:_kpiCdqaVolume(month)};
-}
-async function kpiLockMonth(month){
-  const me=Auth.user; if(!me||!me.isAdmin){ toast('Only an admin can lock a month.','error'); return; }
-  if(kpiIsLocked(month)){ toast(`${month} is already locked.`,'warning'); return; }
-  const data=_kpiBuildSnapshotData(month);
-  const row=patchToSnake(Store.KPI_SNAPSHOTS,{month,data,lockedBy:me.id});
-  const {data:saved,error}=await sb.from(Store.KPI_SNAPSHOTS).insert(row).select().single();
-  if(error){ _surfaceDbError(error,'Lock month'); return; }
-  Cache.data[Store.KPI_SNAPSHOTS].push(rowToCamel(Store.KPI_SNAPSHOTS,saved));
-  if(typeof AuditLog!=='undefined') await AuditLog.record('admin_change','Settings',month,`Locked Supervisor KPI figures for ${month}`);
-  toast(`${month} KPI figures locked.`,'success');
-  renderKpiSettingsPane();
-}
-async function kpiUnlockMonth(month){
-  const me=Auth.user; if(!me||!me.isAdmin) return;
-  const snap=kpiSnapshotFor(month); if(!snap) return;
-  confirm$('Unlock Month',`Unlock <strong>${month}</strong>? Its KPI figures will go back to computing live from current records, and the frozen snapshot will be deleted.`,'Unlock',async()=>{
-    const {error}=await sb.from(Store.KPI_SNAPSHOTS).delete().eq('id',snap.id);
-    if(error){ _surfaceDbError(error,'Unlock month'); return; }
-    const arr=Cache.data[Store.KPI_SNAPSHOTS]; const i=arr.findIndex(x=>x.id===snap.id); if(i>=0) arr.splice(i,1);
-    if(typeof AuditLog!=='undefined') await AuditLog.record('admin_change','Settings',month,`Unlocked Supervisor KPI figures for ${month}`);
-    toast(`${month} unlocked.`,'success');
-    renderKpiSettingsPane();
-  });
-}
 
 // Monthly Lock card (Phase 2): a minimal admin-facing way to preview live figures and lock/unlock
 // a month, ahead of the full Dashboard snapshot UI (Phase 3). Lives in the same KPI Settings pane.
 let _kpiLockMonthSel=_mnlDateOf(new Date()).slice(0,7);
-function _kpiMonthlyLockCardHtml(){
-  const month=_kpiLockMonthSel;
-  const d=kpiDataFor(month);
-  const locked=d.locked;
-  const lockedMonths=(Cache.data[Store.KPI_SNAPSHOTS]||[]).slice().sort((a,b)=>b.month.localeCompare(a.month));
-  return `<div class="sec-hdr" style="margin-top:28px"><div><strong style="font-size:14px">Monthly Snapshot</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">Preview this month's coverage/volume figures and lock a closed month so its numbers stop changing if records are edited later. Locking is admin-only and applies org-wide (not per-supervisor).</div></div></div>
-    <div class="card" style="padding:18px 20px;max-width:560px">
-      <div style="display:flex;align-items:flex-end;gap:12px;margin-bottom:14px">
-        <div><label class="form-label">Month</label><input type="month" id="kmon-sel" class="form-control" style="width:160px" value="${month}" onchange="_kpiLockMonthSel=this.value;renderKpiSettingsPane()"></div>
-        <span class="badge ${locked?'b-completed':'b-draft'}" style="margin-bottom:9px">${locked?'Locked':'Live (unlocked)'}</span>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px">
-        <div style="padding:10px 12px;background:#f0fdf4;border-radius:8px"><div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#16a34a">Trainer Eval</div><div style="font-size:15px;font-weight:700;margin-top:2px">${d.trainer.coveredCount}/${d.trainer.eligibleCount} Covered</div><div style="font-size:11px;color:var(--text3)">${d.trainer.totalQualifying} total evaluations</div></div>
-        <div style="padding:10px 12px;background:#f5f3ff;border-radius:8px"><div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#7c3aed">ID Assurance</div><div style="font-size:15px;font-weight:700;margin-top:2px">${d.id.coveredCount}/${d.id.eligibleCount} Covered</div><div style="font-size:11px;color:var(--text3)">${d.id.totalQualifying} total reviews</div></div>
-        <div style="padding:10px 12px;background:#eff6ff;border-radius:8px"><div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--pri)">CD QA</div><div style="font-size:15px;font-weight:700;margin-top:2px">${d.cdqa.completed}/${d.cdqa.target} Completed</div><div style="font-size:11px;color:var(--text3)">${d.cdqa.remaining} remaining</div></div>
-      </div>
-      ${locked?`<button class="btn btn-secondary btn-sm" onclick="kpiUnlockMonth('${month}')">Unlock Month</button>`:`<button class="btn btn-primary btn-sm" onclick="kpiLockMonth('${month}')">Lock Month</button>`}
-      ${lockedMonths.length?`<div style="margin-top:16px"><div class="form-label" style="margin-bottom:6px">Locked months</div><div style="display:flex;flex-wrap:wrap;gap:6px">${lockedMonths.map(s=>`<span class="badge b-completed" style="cursor:pointer" onclick="_kpiLockMonthSel='${s.month}';renderKpiSettingsPane()">${s.month}</span>`).join('')}</div></div>`:''}
-    </div>`;
-}
 
 // Trainer Workload Settings (Phase N, 2026-08-12, per Sandra's Trainer Workload spec): the
 // Monthly Live Facilitation Capacity and the three workload-band thresholds are deliberately
@@ -15053,151 +13734,16 @@ function deletePhHoliday(id){
 // Agenda Templates (Phase49, 2026-08-06, per Sandra): reusable ILT agenda blueprints. Settings
 // itself is already admin-gated (Auth.canView('settings') => Auth.isAdmin), so no extra
 // permission check is needed here beyond just being able to reach this page.
-function renderAgendaTemplatesOverview(){
-  const pane=document.getElementById('spane-templates'); if(!pane) return;
-  const all=AgendaTemplateDB.all().slice().sort((a,b)=>(a.title||'').localeCompare(b.title||''));
-  const rows=all.length?all.map(t=>`<tr>
-      <td><strong style="font-size:13.5px">${Utils.esc(t.title)}</strong>${t.isActive?'':' <span class="badge" style="background:#f1f5f9;color:#64748b;margin-left:6px">Inactive</span>'}</td>
-      <td style="font-size:13px;color:var(--text2)">${(t.items||[]).length} item${(t.items||[]).length!==1?'s':''}</td>
-      <td><div class="td-acts">
-        <button class="btn btn-sm btn-secondary" onclick="openAgendaTemplateDrawer('${t.id}')">Edit</button>
-        <button class="btn btn-sm btn-ghost" onclick="toggleAgendaTemplateActive('${t.id}')">${t.isActive?'Deactivate':'Activate'}</button>
-        <button class="btn btn-sm btn-ghost" style="color:#dc2626" onclick="deleteAgendaTemplate('${t.id}')">Delete</button>
-      </div></td>
-    </tr>`).join(''):'<tr><td colspan="3" style="text-align:center;padding:24px;color:var(--text3);font-size:13px">No agenda templates yet. Click "+ New Template" to create one.</td></tr>';
-  pane.innerHTML=`<div class="sec-hdr"><div><strong style="font-size:14px">Agenda Templates</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">Reusable ILT agenda blueprints. When filling out a Training Report's Agenda Delivery section, trainers can pull a template's topics in with one click, then still add more entries on top.</div></div>
-      <button class="btn btn-sm btn-primary" onclick="openAgendaTemplateDrawer(null)">+ New Template</button>
-    </div>
-    <div class="card" style="padding:0;overflow:hidden">
-      <table class="stg-tbl"><thead><tr><th>Template</th><th style="width:120px">Items</th><th style="width:220px">Actions</th></tr></thead><tbody>${rows}</tbody></table>
-    </div>`;
-}
 
-let _atplDraft=null; // {id:null|string, title:'', items:[{topic,duration}], isActive}
 
-function openAgendaTemplateDrawer(id){
-  if(id){
-    const t=AgendaTemplateDB.byId(id);
-    if(!t) return;
-    _atplDraft={id:t.id, title:t.title||'', items:(t.items&&t.items.length)?t.items.map(i=>({topic:i.topic||'',duration:i.duration||''})):[{topic:'',duration:''}], isActive:t.isActive!==false};
-  } else {
-    _atplDraft={id:null, title:'', items:[{topic:'',duration:''}], isActive:true};
-  }
-  renderAgendaTemplateDrawer();
-  openModal('agendatpl');
-}
-function closeAgendaTemplateDrawer(){ closeModal('agendatpl'); _atplDraft=null; }
 
-function renderAgendaTemplateDrawer(){
-  const body=document.getElementById('atpl-body'); if(!body||!_atplDraft) return;
-  const titleEl=document.getElementById('atpl-title'); if(titleEl) titleEl.textContent=_atplDraft.id?'Edit Agenda Template':'New Agenda Template';
-  const rows=_atplDraft.items.map((it,i)=>`<div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px">
-      <input type="text" class="form-control" style="flex:2" placeholder="Topic" value="${Utils.esc(it.topic)}" oninput="_atplSetItemField(${i},'topic',this.value)">
-      <input type="text" class="form-control" style="flex:1;max-width:140px" placeholder="Duration (e.g. 15 mins)" value="${Utils.esc(it.duration)}" oninput="_atplSetItemField(${i},'duration',this.value)">
-      <button class="btn btn-sm btn-ghost" style="color:var(--red);flex-shrink:0" onclick="_atplRemoveItemRow(${i})" title="Remove">✕</button>
-    </div>`).join('');
-  body.innerHTML=`
-    <div class="form-group">
-      <label class="form-label">Template Title <span class="req">*</span></label>
-      <input type="text" class="form-control" id="atpl-title-input" placeholder="e.g. New Hire Orientation — Day 1" value="${Utils.esc(_atplDraft.title)}" oninput="_atplSetTitle(this.value)">
-    </div>
-    <div class="drawer-sec-title" style="margin-top:16px">Agenda Items</div>
-    <div style="font-size:11.5px;color:var(--text3);margin-bottom:8px">Duration is for your own planning reference only — it isn't carried into the live Training Report, only the Topic is pulled in.</div>
-    <div id="atpl-items">${rows}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn btn-sm btn-secondary" onclick="_atplAddItemRow()">+ Add Item</button>
-      <button class="btn btn-sm btn-secondary" onclick="document.getElementById('atpl-csv-input').click()">⇪ Import CSV</button>
-      <input type="file" id="atpl-csv-input" accept=".csv" style="display:none" onchange="_atplHandleCSVFile(this.files[0])">
-      <button class="btn btn-sm btn-ghost" onclick="_atplDownloadCSVTemplate()">⇩ Download Template</button>
-    </div>
-    <div class="modal-err hidden" id="atpl-error" style="margin-top:12px"></div>
-    <div style="display:flex;gap:8px;margin-top:16px">
-      <button class="btn btn-primary btn-sm" onclick="saveAgendaTemplate()">Save Template</button>
-      <button class="btn btn-secondary btn-sm" onclick="closeAgendaTemplateDrawer()">Cancel</button>
-    </div>`;
-}
-function _atplSetTitle(v){ if(_atplDraft) _atplDraft.title=v; }
-function _atplSetItemField(i,field,val){ if(_atplDraft&&_atplDraft.items[i]) _atplDraft.items[i][field]=val; }
-function _atplAddItemRow(){ if(!_atplDraft) return; _atplDraft.items.push({topic:'',duration:''}); renderAgendaTemplateDrawer(); }
-function _atplRemoveItemRow(i){ if(!_atplDraft) return; _atplDraft.items.splice(i,1); if(!_atplDraft.items.length) _atplDraft.items.push({topic:'',duration:''}); renderAgendaTemplateDrawer(); }
 
 // CSV import/template for Agenda Templates (Phase50, 2026-08-06, per Sandra) -- same pattern as
 // the Participant Roster's "Add Multiple (CSV)" / "Download Template" (_tdaHandleCSVFile /
 // _tdaDownloadCSVTemplate / _tdaParseCSV), just with Topic/Duration columns instead of
 // Employee ID/Name/Role. Imported rows are APPENDED to whatever items are already in the
 // drawer (including the blank starter row, which is dropped if still empty), never replacing.
-function _atplDownloadCSVTemplate(){
-  const csv = 'Topic,Duration\nIntroduction to Dermo,30 mins\nMission & Vision,30 mins\n';
-  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'agenda_template_upload_template.csv';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-function _atplHandleCSVFile(file){
-  if(!file||!_atplDraft) return;
-  const reader=new FileReader();
-  reader.onload=()=>{
-    const {header,rows}=_tdaParseCSV(String(reader.result||''));
-    const topicIdx=header.findIndex(h=>h.includes('topic')||h.includes('agenda'));
-    const durationIdx=header.findIndex(h=>h.includes('duration'));
-    if(topicIdx===-1){
-      toast('CSV must have a Topic column.','error');
-      return;
-    }
-    // drop the blank starter row before appending imported ones, but keep any real rows the
-    // user had already typed in
-    _atplDraft.items=_atplDraft.items.filter(i=>(i.topic||'').trim());
-    let added=0, skippedBlank=0;
-    rows.forEach(cols=>{
-      const topic=(cols[topicIdx]||'').trim();
-      if(!topic){ skippedBlank++; return; }
-      const duration=durationIdx>=0?(cols[durationIdx]||'').trim():'';
-      _atplDraft.items.push({topic,duration});
-      added++;
-    });
-    if(!_atplDraft.items.length) _atplDraft.items.push({topic:'',duration:''});
-    renderAgendaTemplateDrawer();
-    toast(`${added} agenda item(s) imported${skippedBlank?`, ${skippedBlank} row(s) skipped (blank topic)`:''}.`, added?'success':'warning');
-  };
-  reader.readAsText(file);
-  document.getElementById('atpl-csv-input').value='';
-}
 
-async function saveAgendaTemplate(){
-  if(!_atplDraft) return;
-  const errEl=document.getElementById('atpl-error');
-  if(errEl) errEl.classList.add('hidden');
-  const title=(_atplDraft.title||'').trim();
-  const items=_atplDraft.items.map(i=>({topic:(i.topic||'').trim(),duration:(i.duration||'').trim()})).filter(i=>i.topic);
-  if(!title){ if(errEl){errEl.textContent='Please enter a template title.';errEl.classList.remove('hidden');} return; }
-  if(!items.length){ if(errEl){errEl.textContent='Please add at least one agenda item with a topic.';errEl.classList.remove('hidden');} return; }
-  try{
-    if(_atplDraft.id) await AgendaTemplateDB.update(_atplDraft.id,{title,items});
-    else await AgendaTemplateDB.create({title,items,isActive:true});
-    toast('Agenda template saved.','success');
-    closeAgendaTemplateDrawer();
-    renderSettings();
-  }catch(e){ /* error already surfaced by _surfaceDbError */ }
-}
-async function toggleAgendaTemplateActive(id){
-  const t=AgendaTemplateDB.byId(id); if(!t) return;
-  try{
-    await AgendaTemplateDB.update(id,{isActive:!t.isActive});
-    toast(`${t.title} ${t.isActive?'deactivated':'activated'}.`,'info');
-    renderSettings();
-  }catch(e){ /* error already surfaced */ }
-}
-function deleteAgendaTemplate(id){
-  const t=AgendaTemplateDB.byId(id); if(!t) return;
-  confirm$('Delete Template',`Permanently delete <strong>${Utils.esc(t.title)}</strong>? This cannot be undone.<br><br>Sessions that already used this template keep their own copy of the agenda — deleting the template does not change those records.`,'Delete',async()=>{
-    try{ await AgendaTemplateDB.delete(id); toast(`${t.title} deleted.`,'info'); renderSettings(); }catch(e){ /* error already surfaced */ }
-  });
-}
 
 // Checklist Templates (Phase D2, 2026-08-07, per Sandra): reusable Trainer Checklist blueprints
 // for ILT sessions -- same bespoke-drawer CRUD pattern as Agenda Templates above, just with a
@@ -15590,7 +14136,6 @@ function _selRefCount(key, id){
   if(key===Store.CATEGORIES){ const item=Sel.byId(key,id); return item?TrSessionDB.all().filter(s=>s.category===item.name).length:0; }
   if(key===Store.AUDIENCES){ const item=Sel.byId(key,id); return item?TrSessionDB.all().filter(s=>(s.audience||[]).includes(item.name)).length+LearningProgramDB.all().filter(p=>(p.audienceIds||[]).includes(id)).length:0; }
   // Program Types are stored on learning_programs by NAME (delivery_type), same as Category on sessions.
-  if(key===Store.PROGRAM_TYPES){ const item=Sel.byId(key,id); return item?LearningProgramDB.all().filter(p=>p.deliveryType===item.name).length:0; }
   // v5.02: audiences/departments/prerequisites referenced by id on Learning Programs.
   if(key===Store.LP_PREREQS) return LearningProgramDB.all().filter(p=>(p.prerequisiteItemIds||[]).includes(id)).length;
   if(key===Store.LEARNING_METHODS) return LearningProgramDB.all().filter(p=>(p.agenda||[]).some(a=>(a.methods||[]).includes(id))).length+(Cache.data[Store.TRSESSIONS]||[]).filter(s=>(s.programInfoSnapshot?.agenda||[]).some(a=>(a.methods||[]).includes(id))).length;
@@ -16156,7 +14701,7 @@ const BACKUP_STORE_KEYS=[
 
 function _buildBackupPayload(){
   const data={};
-  BACKUP_STORE_KEYS.forEach(k=>{ data[k]=Cache.data[k]||[]; });
+  new Set([...BACKUP_STORE_KEYS,...Object.keys(Cache.data)]).forEach(k=>{ data[k]=Cache.data[k]||[]; });
   return {exportedAt:new Date().toISOString(), storeVersion:STORE_VER, source:'supabase', data};
 }
 
@@ -16170,101 +14715,13 @@ function _downloadBackup(){
   _refreshBackupPane();
 }
 
-function _restoreFromFile(file){
-  // Restoring used to mean "overwrite these localStorage keys" — that doesn't apply anymore
-  // since Supabase is the source of truth. Bulk-restoring a JSON export back into Supabase
-  // safely (respecting RLS, foreign keys, and without clobbering newer data) needs a proper
-  // admin tool/Edge Function, not a client-side overwrite. Stubbed rather than silently
-  // corrupting data.
-  if(!file) return;
-  toast('Restoring from a backup file is temporarily unavailable during the Supabase migration. Contact IT if you need to restore data — it must be done directly against the Supabase database.','warning');
-}
 
 /* --- Option 2: OneDrive via Microsoft Graph API --- */
-let _msalInstance=null;
-async function _initMSAL(){
-  if(_msalInstance) return _msalInstance;
-  if(!LEAP_BACKUP_CONFIG.enabled||LEAP_BACKUP_CONFIG.clientId==='YOUR_AZURE_CLIENT_ID') return null;
-  try{
-    _msalInstance=new msal.PublicClientApplication({
-      auth:{clientId:LEAP_BACKUP_CONFIG.clientId, tenantId:LEAP_BACKUP_CONFIG.tenantId, redirectUri:location.href.split('?')[0]},
-      cache:{cacheLocation:'localStorage', storeAuthStateInCookie:false}
-    });
-    await _msalInstance.initialize();
-  }catch(err){ console.error('MSAL init failed:',err); _msalInstance=null; }
-  return _msalInstance;
-}
 
-async function _getGraphToken(){
-  const inst=await _initMSAL(); if(!inst) return null;
-  const scopes=['Files.ReadWrite'];
-  const accounts=inst.getAllAccounts();
-  try{
-    const result=accounts.length
-      ? await inst.acquireTokenSilent({scopes, account:accounts[0]})
-      : await inst.loginPopup({scopes});
-    return result.accessToken;
-  }catch(err){ console.warn('MSAL token error:',err); return null; }
-}
 
-async function backupToOneDrive(manual=false){
-  if(!LEAP_BACKUP_CONFIG.enabled||LEAP_BACKUP_CONFIG.clientId==='YOUR_AZURE_CLIENT_ID'){
-    if(manual) toast('OneDrive backup is not configured. Contact IT to set up credentials.','info');
-    return;
-  }
-  _setODStatus('Connecting to OneDrive…');
-  const token=await _getGraphToken();
-  if(!token){ _setODStatus('Sign-in failed or was cancelled.'); return; }
-  const payload=_buildBackupPayload();
-  const fname='LEAP_Backup_'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
-  const folder=LEAP_BACKUP_CONFIG.backupFolder.replace(/^\/|\/$/g,'');
-  const url=`https://graph.microsoft.com/v1.0/me/drive/root:/${folder}/${fname}:/content`;
-  try{
-    const res=await fetch(url,{method:'PUT',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    if(!res.ok) throw new Error(`Graph API responded with ${res.status}`);
-    const ts=new Date().toISOString();
-    Store.set('leap_last_od_backup',ts);
-    _setODStatus('Last backup: '+Utils.formatDate(new Date(ts)));
-    if(manual) toast('Backed up to OneDrive successfully.','success');
-    _refreshBackupPane();
-  }catch(err){
-    _setODStatus('Backup failed: '+err.message);
-    if(manual) toast('OneDrive backup failed: '+err.message,'error');
-  }
-}
 
-function _setODStatus(msg){ const el=document.getElementById('bk-od-status'); if(el) el.textContent=msg; }
 
-let _autoBackupTimer=null;
-function _scheduleAutoBackup(){
-  if(!LEAP_BACKUP_CONFIG.enabled) return;
-  clearTimeout(_autoBackupTimer);
-  _autoBackupTimer=setTimeout(()=>backupToOneDrive(false),10000);
-}
 
-async function _clearEvalData(){
-  confirm$('Clear All Evaluation Data',
-    '<strong style="color:#b91c1c">This will permanently delete all Trainer Evaluations, ID QA, and Content Dev QA records from Supabase.</strong><br><br>User accounts and settings lists are not affected. This cannot be undone — export a backup first if needed.',
-    'Clear All Evaluations',
-    async()=>{
-      try{
-        const results=await Promise.all([
-          sb.from('evaluations').delete().not('id','is',null),
-          sb.from('cdqa_reviews').delete().not('id','is',null),
-          sb.from('idqa_reviews').delete().not('id','is',null)
-        ]);
-        const err=results.find(r=>r.error);
-        if(err) throw err.error;
-        Cache.data.evaluations=[]; Cache.data.cdqa_reviews=[]; Cache.data.idqa_reviews=[];
-        const toRemove=[];
-        for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith('leap_idqa_seq_')) toRemove.push(k); }
-        toRemove.forEach(k=>localStorage.removeItem(k));
-        toast('All evaluation data cleared.','success');
-        _refreshBackupPane();
-      }catch(e){ _surfaceDbError(e,'Clear evaluation data'); }
-    }
-  );
-}
 
 /* ── ORPHAN REPAIR TOOL ───────────────────── */
 function _scanOrphans(){
@@ -16350,61 +14807,22 @@ function _refreshBackupPane(){
 function renderBackupPane(){
   const pane=document.getElementById('spane-backup'); if(!pane) return;
   const lastExp=Store.get('leap_last_export');
-  const lastOD=Store.get('leap_last_od_backup');
-  const configured=LEAP_BACKUP_CONFIG.enabled && LEAP_BACKUP_CONFIG.clientId!=='YOUR_AZURE_CLIENT_ID';
   pane.innerHTML=`
     <div style="max-width:700px;padding-bottom:32px">
       <div style="font-size:22px;font-weight:700;margin-bottom:4px">Data & Backup</div>
-      <div style="font-size:13px;color:var(--text2);margin-bottom:24px">Protect your LEAP Insights data with manual exports or automated OneDrive backups.</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:24px">Keep a copy of your LEAP data and repair broken links between records.</div>
 
-      <div style="font-size:15px;font-weight:700;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)">Option 1 — Manual JSON Export / Import</div>
-      <p style="font-size:13px;color:var(--text2);margin:8px 0 14px">Export all app data to a JSON file you can store anywhere. Use Import to restore from a previous export.</p>
+      <div style="font-size:15px;font-weight:700;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)">Manual Export</div>
+      <p style="font-size:13px;color:var(--text2);margin:8px 0 14px">Download LEAP data as a JSON file and keep it somewhere safe, such as your OneDrive Back Up folder. QA Calibration records are not included. Restoring from a file needs a database step, not a button.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
         <button class="btn btn-primary" onclick="_downloadBackup()">&#11015; Export All Data</button>
-        <label class="btn btn-secondary" style="cursor:pointer;margin:0">&#11014; Import from Backup
-          <input type="file" accept=".json" style="display:none" onchange="_restoreFromFile(this.files[0]);this.value=''">
-        </label>
       </div>
       <div style="font-size:12px;color:var(--text3);margin-top:8px">Last export: <strong>${lastExp ? Utils.formatDate(new Date(lastExp)) : 'Never'}</strong></div>
-
-      <div style="font-size:15px;font-weight:700;margin:28px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--border)">Option 2 — OneDrive Auto-Backup</div>
-      <p style="font-size:13px;color:var(--text2);margin:8px 0 14px">Saves a timestamped JSON backup to your organization&#x27;s OneDrive automatically after data changes. Requires IT to configure Azure App credentials below.</p>
-
-      <div style="background:var(--bg,#f9fafb);border:1px solid var(--border);border-radius:8px;padding:14px 16px;font-size:13px;margin-bottom:14px">
-        <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
-          <span style="width:10px;height:10px;border-radius:50%;flex-shrink:0;background:${configured ? '#22c55e' : '#f59e0b'}"></span>
-          <strong>${configured ? 'Configured and enabled' : 'Not configured — pending IT setup'}</strong>
-        </div>
-        <table style="font-size:12px;color:var(--text2);border-collapse:collapse;width:100%">
-          <tr><td style="padding:2px 10px 2px 0;white-space:nowrap;color:var(--text3)">Client ID</td><td><code>${LEAP_BACKUP_CONFIG.clientId === 'YOUR_AZURE_CLIENT_ID' ? '<em style="color:#d97706">Not set</em>' : LEAP_BACKUP_CONFIG.clientId}</code></td></tr>
-          <tr><td style="padding:2px 10px 2px 0;white-space:nowrap;color:var(--text3)">Tenant ID</td><td><code>${LEAP_BACKUP_CONFIG.tenantId === 'YOUR_AZURE_TENANT_ID' ? '<em style="color:#d97706">Not set</em>' : LEAP_BACKUP_CONFIG.tenantId}</code></td></tr>
-          <tr><td style="padding:2px 10px 2px 0;white-space:nowrap;color:var(--text3)">Backup folder</td><td><code>${LEAP_BACKUP_CONFIG.backupFolder === 'YOUR_ONEDRIVE_BACKUP_FOLDER_PATH' ? '<em style="color:#d97706">Not set</em>' : LEAP_BACKUP_CONFIG.backupFolder}</code></td></tr>
-        </table>
-      </div>
-
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
-        <button class="btn btn-secondary" onclick="backupToOneDrive(true)" ${configured ? '' : 'disabled title="Configure credentials first"'}>&#9729; Back Up to OneDrive Now</button>
-      </div>
-      <div id="bk-od-status" style="font-size:12px;color:var(--text3)">Last OneDrive backup: <strong>${lastOD ? Utils.formatDate(new Date(lastOD)) : 'Never'}</strong></div>
-
-      ${!configured ? `<div style="margin-top:20px;padding:12px 14px;background:#fef9c3;border:1px solid #fde68a;border-radius:6px;font-size:12px;color:#713f12;line-height:1.7">
-        <strong>IT Setup Instructions</strong><br>
-        In <code>index.html</code>, find the <code>LEAP_BACKUP_CONFIG</code> constant near the top of the script and replace the three placeholder values:<br>
-        &bull; <code>clientId</code> &mdash; Client ID from your Azure App Registration<br>
-        &bull; <code>tenantId</code> &mdash; your Azure Tenant (Directory) ID<br>
-        &bull; <code>backupFolder</code> &mdash; OneDrive path, e.g. <code>LEAP Insights/Backups</code><br>
-        &bull; Set <code>enabled: true</code><br>
-        Ensure the App Registration has <code>Files.ReadWrite</code> and <code>User.Read</code> delegated permissions, and the file&#x27;s URL is a Redirect URI. Set <code>ssoEnabled: true</code> to enable Azure login, <code>enabled: true</code> for OneDrive backup.
-      </div>` : ''}
 
       <div style="font-size:15px;font-weight:700;margin:32px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--border)">Repair Orphaned Records</div>
       <p style="font-size:13px;color:var(--text2);margin:8px 0 14px">Find evaluation records where the trainer, evaluator, or designer no longer matches a current user — and reassign them.</p>
       <button class="btn btn-secondary" onclick="_scanOrphans()">&#128269;&nbsp; Scan for Orphaned Records</button>
       <div id="orphan-results" style="margin-top:16px"></div>
-
-      <div style="font-size:15px;font-weight:700;margin:32px 0 8px;padding-bottom:6px;border-bottom:1px solid #fca5a5;color:#b91c1c">Danger Zone</div>
-      <p style="font-size:13px;color:var(--text2);margin:8px 0 14px">Permanently delete evaluation records from this browser. User accounts and settings lists are not affected. Export a backup first if you need to preserve records.</p>
-      <button class="btn" onclick="_clearEvalData()" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;font-weight:600">&#128465;&nbsp; Clear All Evaluation Data</button>
     </div>`;
 }
 
@@ -16450,7 +14868,6 @@ const EvalDB=_makeRecordDB('evaluations','Trainer Evaluation',r=>r?.code||r?.id|
 // Agenda Templates (Phase49, 2026-08-06, per Sandra): reusable ILT agenda blueprints, managed in
 // Settings by admins. Full-record CRUD via _makeRecordDB (title + items[] don't fit the
 // name-only Sel.add/Sel.byName assumptions used by Categories/Audiences/etc).
-const AgendaTemplateDB=_makeRecordDB('agenda_templates','Agenda Template',r=>r?.title||r?.id||'');
 // Checklist Templates (Phase D2, 2026-08-07, per Sandra): reusable Trainer Checklist blueprints,
 // managed in Settings by admins -- same bespoke drawer treatment as Agenda Templates.
 const ChecklistTemplateDB=_makeRecordDB('checklist_templates','Checklist Template',r=>r?.title||r?.id||'');
@@ -17981,7 +16398,11 @@ function _tdDocStatus(s){
 }
 
 
-// Counts working days (Mon-Fri only, weekends excluded, holidays not excluded per Sandra's spec)
+// v5.57 (2026-12-22, per Sandra): Philippine holidays (Settings > Trainer Delivery) no longer count as
+// working days. Applies to anything starting on or after the first day of the open quarter, so results
+// in periods that have already closed keep the count they were reported with.
+const SLA_HOLIDAYS_FROM='2026-10-01';
+// Counts working days (Mon-Fri, weekends excluded; Philippine holidays excluded from SLA_HOLIDAYS_FROM)
 // strictly AFTER startDateStr up to and including endDateStr. Matches the given example exactly:
 // July 1, 2026 is a Wednesday; July 3, 2026 is a Friday -> Thu(Jul2)+Fri(Jul3) = 2 working days.
 function _tdBusinessDaysBetween(startDateStr,endDateStr){
@@ -17990,12 +16411,13 @@ function _tdBusinessDaysBetween(startDateStr,endDateStr){
   const end=new Date(String(endDateStr).slice(0,10)+'T00:00:00');
   if(isNaN(start.getTime())||isNaN(end.getTime())) return null;
   if(end<start) return 0;
+  const skipHolidays=String(startDateStr).slice(0,10)>=SLA_HOLIDAYS_FROM;
   let count=0;
   const cur=new Date(start);
   cur.setDate(cur.getDate()+1);
   while(cur<=end){
     const dow=cur.getDay();
-    if(dow!==0&&dow!==6) count++;
+    if(dow!==0&&dow!==6&&!(skipHolidays&&PhHolidaysDB.isHoliday(_isoLocal(cur)))) count++;
     cur.setDate(cur.getDate()+1);
   }
   return count;
@@ -18678,8 +17100,9 @@ function _tdAddWorkingDays(dateStr,n){
   if(!dateStr) return '';
   const d=new Date(String(dateStr).slice(0,10)+'T00:00:00');
   if(isNaN(d.getTime())) return '';
+  const skipHolidays=String(dateStr).slice(0,10)>=SLA_HOLIDAYS_FROM; // v5.57: same rule as _tdBusinessDaysBetween
   let added=0;
-  while(added<n){ d.setDate(d.getDate()+1); const w=d.getDay(); if(w!==0&&w!==6) added++; }
+  while(added<n){ d.setDate(d.getDate()+1); const w=d.getDay(); if(w!==0&&w!==6&&!(skipHolidays&&PhHolidaysDB.isHoliday(_isoLocal(d)))) added++; }
   return d;
 }
 function _tdExportSLA(s,today){
@@ -23514,7 +21937,7 @@ function _tdrRenderTab(s){
     <div class="card" style="padding:18px 20px;margin-bottom:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
         <div style="font-weight:700;font-size:14.5px">2. Agenda Delivery</div>
-        ${readOnly?'':`<div style="display:flex;gap:8px;flex-wrap:wrap">${s.deliveryType==='ILT'&&!s.programId?'<button class="btn btn-sm btn-secondary" onclick="openAgendaTemplatePicker()">📋 Load from Template</button>':''}<button class="btn btn-sm btn-secondary" onclick="document.getElementById('tdr-agenda-csv-input').click()">⇪ Import CSV</button><input type="file" id="tdr-agenda-csv-input" accept=".csv" style="display:none" onchange="_tdrAgendaHandleCSVFile(this.files[0])"><button class="btn btn-sm btn-ghost" onclick="_tdrAgendaDownloadCSVTemplate()">⇩ Download Template</button><button class="btn btn-sm btn-secondary" onclick="_tdrAddAgendaRow()">+ Add Agenda Item</button></div>`}
+        ${readOnly?'':`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm btn-secondary" onclick="document.getElementById('tdr-agenda-csv-input').click()">⇪ Import CSV</button><input type="file" id="tdr-agenda-csv-input" accept=".csv" style="display:none" onchange="_tdrAgendaHandleCSVFile(this.files[0])"><button class="btn btn-sm btn-ghost" onclick="_tdrAgendaDownloadCSVTemplate()">⇩ Download Template</button><button class="btn btn-sm btn-secondary" onclick="_tdrAddAgendaRow()">+ Add Agenda Item</button></div>`}
       </div>
       ${c.agendaDelivery.length?`<div class="eval-tbl-wrap"><table class="eval-tbl" style="table-layout:fixed">
         <tr><th>Topics</th>${s.programId?'<th>Planned</th><th>Delivered In</th>':''}<th>Facilitator</th><th>Delivery Status</th><th>Remarks</th><th></th></tr>${agendaRows}</table></div>`:'<div style="font-size:12.5px;color:var(--text3)">No agenda items yet. Click "+ Add Agenda Item" to list what was covered.</div>'}
@@ -23782,41 +22205,6 @@ function _tdrAgendaHandleCSVFile(file){
 // rows already exist (never replaces) -- each new row gets the same default Facilitator as a
 // manually-added row. Only the Topic is pulled in; each template item's Duration is reference-
 // only for the template author and is not carried onto the live Agenda Delivery table.
-function openAgendaTemplatePicker(){
-  const body=document.getElementById('atplpick-body'); if(!body) return;
-  const active=AgendaTemplateDB.all().filter(t=>t.isActive).slice().sort((a,b)=>(a.title||'').localeCompare(b.title||''));
-  if(!active.length){
-    body.innerHTML=`<div style="font-size:12.5px;color:var(--text3)">No active agenda templates yet. Ask an admin to create one in Settings → Agenda Templates.</div>`;
-  } else {
-    body.innerHTML=`
-      <div class="form-group">
-        <label class="form-label">Template</label>
-        <select class="form-control" id="atplpick-select">
-          ${active.map(t=>`<option value="${t.id}">${Utils.esc(t.title)} (${(t.items||[]).length} item${(t.items||[]).length!==1?'s':''})</option>`).join('')}
-        </select>
-      </div>
-      <div style="display:flex;gap:8px;margin-top:14px">
-        <button class="btn btn-primary btn-sm" onclick="_applyAgendaTemplatePick()">Load Topics</button>
-        <button class="btn btn-secondary btn-sm" onclick="closeModal('agendatplpick')">Cancel</button>
-      </div>`;
-  }
-  openModal('agendatplpick');
-}
-function _applyAgendaTemplatePick(){
-  const sel=document.getElementById('atplpick-select'); if(!sel) return;
-  const t=AgendaTemplateDB.byId(sel.value); if(!t) return;
-  const s=TrSessionDB.byId(_tdrReport.sessionId);
-  const defaultFacilitator=s?(_tdrAgendaFacilitatorOptions(s)[0]||''):'';
-  let added=0;
-  (t.items||[]).forEach(it=>{
-    if(!it.topic) return;
-    _tdrReport.content.agendaDelivery.push({item:it.topic,facilitator:defaultFacilitator,status:'covered',remarks:''});
-    added++;
-  });
-  closeModal('agendatplpick');
-  toast(`Loaded ${added} topic${added!==1?'s':''} from "${t.title}".`,'success');
-  renderTrainingDetail();
-}
 
 async function _tdrSaveDraft(){
   try{
@@ -26810,7 +25198,6 @@ function clearEvalFilters(){
   document.getElementById('ef-group-status-btn')?.classList.remove('on');
   renderEvaluations();
 }
-function setEvalTab(tab){ qalTab('ef',tab); }
 
 function onDateFilterChange(){
   const val=(document.getElementById('ef-filter-date')||{}).value||'all';
@@ -31682,7 +30069,7 @@ const SC_ROLES={
     {code:'SUP-CQC',key:'cqc',name:'Content Quality Assurance Completion',w:10,scale:'R-0003',target:'5 per month'}]}
 };
 // v5.15a (2026-10-30, per Sandra): KPI definitions -- shown on hover in My Performance and in the Knowledge Base.
-const SC_DEFS={"idqa": "Average score of your acknowledged ID QA reviews in the period (reviews where you are the designer). Drafts and reviews waiting for your acknowledgement are not counted.", "cdqa": "Average score of your acknowledged CD QA reviews in the period (reviews where you are the author). Drafts and reviews waiting for acknowledgement are not counted.", "idContent": "Learners' Content Rating (1–5) from the post-training survey, on sessions of programs where you are tagged \"ID work\" on the session date. Weighted by number of responses.", "cdMaterial": "Learners' Materials Rating (1–5) from the post-training survey, on sessions of programs where you are tagged \"Development\" on the session date. Weighted by number of responses.", "idTime": "Share of your acknowledged ID QA reviews delivered on or before the target date (actual completion vs target completion).", "cdTime": "Share of your acknowledged CD QA reviews delivered on or before the target date (actual completion vs target completion).", "facil": "Learners' Facilitation Rating (1–5) from the post-training survey on completed ILT/VILT sessions you trained or co-facilitated. Weighted by number of responses.", "asmt": "Average of learners' final (post-test) scores on graded assessments in completed sessions you trained or co-facilitated. Confidence and commitment self-ratings are not included.", "obs": "Average overall score (1–5) of your acknowledged trainer observations (live sit-in or recording) for sessions in the period.", "report": "Share of your training reports submitted within 2 business days after the session ended. Reports still missing after 2 business days count as late.", "pdp": "Personal development plan items verified by your supervisor in the quarter. Target: 1 per quarter. Counts once verified; shows In progress until the quarter ends.", "rollup": "Average overall score of everyone below you in the reporting line (direct and indirect) for the same period.", "eei": "Employee Engagement Index rating (1–5) from the quarterly HR Employee Engagement survey, entered at quarter end by the Director or your manager.", "lei": "Leadership Effectiveness Index rating (1–5) from the quarterly HR survey, entered at quarter end by the Director or your manager.", "tec": "Trainer evaluations you finalized in the period. Target: 2 per month (in the Quarter view: the monthly average). Counted on the date you finalize it (including ones still waiting for acknowledgement). While the month or quarter is still open, it shows In progress until the target is reached.", "idc": "ID QA reviews you finalized as reviewer in the period. Target: 4 per month (Quarter view: monthly average). Counted on the date you finalize it (including ones still waiting for acknowledgement). While the month or quarter is still open, it shows In progress until the target is reached.", "cqc": "CD QA reviews you finalized as reviewer in the period. Target: 5 per month (Quarter view: monthly average). Counted on the date you finalize it (including ones still waiting for acknowledgement). While the month or quarter is still open, it shows In progress until the target is reached.", "kr": "Key Result achievement % for the quarter (from Tempo and LEAP), entered at quarter end. Target 80% = rating 3."};
+const SC_DEFS={"idqa": "Average score of your acknowledged ID QA reviews in the period (reviews where you are the designer). Drafts and reviews waiting for your acknowledgement are not counted.", "cdqa": "Average score of your acknowledged CD QA reviews in the period (reviews where you are the author). Drafts and reviews waiting for acknowledgement are not counted.", "idContent": "Learners' Content Rating (1–5) from the post-training survey, on sessions of programs where you are tagged \"ID work\" on the session date. Weighted by number of responses.", "cdMaterial": "Learners' Materials Rating (1–5) from the post-training survey, on sessions of programs where you are tagged \"Development\" on the session date. Weighted by number of responses.", "idTime": "Share of your acknowledged ID QA reviews delivered on or before the target date (actual completion vs target completion).", "cdTime": "Share of your acknowledged CD QA reviews delivered on or before the target date (actual completion vs target completion).", "facil": "Learners' Facilitation Rating (1–5) from the post-training survey on completed ILT/VILT sessions you trained or co-facilitated. Weighted by number of responses.", "asmt": "Average of learners' final (post-test) scores on graded assessments in completed sessions you trained or co-facilitated. Confidence and commitment self-ratings are not included.", "obs": "Average overall score (1–5) of your acknowledged trainer observations (live sit-in or recording) for sessions in the period.", "report": "Share of your training reports submitted within 2 working days after the session ended (weekends and Philippine holidays are not counted). Reports still missing after 2 working days count as late.", "pdp": "Personal development plan items verified by your supervisor in the quarter. Target: 1 per quarter. Counts once verified; shows In progress until the quarter ends.", "rollup": "Average overall score of everyone below you in the reporting line (direct and indirect) for the same period.", "eei": "Employee Engagement Index rating (1–5) from the quarterly HR Employee Engagement survey, entered at quarter end by the Director or your manager.", "lei": "Leadership Effectiveness Index rating (1–5) from the quarterly HR survey, entered at quarter end by the Director or your manager.", "tec": "Trainer evaluations you finalized in the period. Target: 2 per month (in the Quarter view: the monthly average). Counted on the date you finalize it (including ones still waiting for acknowledgement). While the month or quarter is still open, it shows In progress until the target is reached.", "idc": "ID QA reviews you finalized as reviewer in the period. Target: 4 per month (Quarter view: monthly average). Counted on the date you finalize it (including ones still waiting for acknowledgement). While the month or quarter is still open, it shows In progress until the target is reached.", "cqc": "CD QA reviews you finalized as reviewer in the period. Target: 5 per month (Quarter view: monthly average). Counted on the date you finalize it (including ones still waiting for acknowledgement). While the month or quarter is still open, it shows In progress until the target is reached.", "kr": "Key Result achievement % for the quarter (from Tempo and LEAP), entered at quarter end. Target 80% = rating 3."};
 function _scRoleOf(u){
   if(!u) return null;
   if(u.positionId==='pos_4') return 'id';
@@ -31780,7 +30167,7 @@ function _scActual(key,pid,r,kind,depth){
     TrSessionDB.all().forEach(s=>{ if(_tdSlaOwnerId(s)!==pid||s.status==='cancelled'||s.status==='tentative'||_tdSlaExempt(s)||!s.trainingDate) return;
       const end=_tdSessionEndDate(s); if(!end||end>=today||!_scIn(end,r)) return; const rep={submittedAt:_tdSlaSubmittedAt(s)};
       if(rep&&rep.submittedAt){ tot++; if((_tdBusinessDaysBetween(end,rep.submittedAt)||0)<=2) ok++; } else if((_tdBusinessDaysBetween(end,today)||0)>2) tot++; });
-    return {v:pct(ok,tot),n:tot,detail:`${ok} of ${tot} reports within 2 business days`};
+    return {v:pct(ok,tot),n:tot,detail:`${ok} of ${tot} reports within 2 working days`};
   }
   if(key==='pdp'){
     const q=r.quarter; const qr=_scPeriodRange('quarter',q); const items=_scPdps(pid).filter(x=>_scPdpDoneIn(x,qr)); // v5.19g: by verified completion date
@@ -32326,7 +30713,7 @@ const DP_DEFS={
   dp_nps:'Response-weighted Net Promoter Score (−100 to +100) from post-training surveys.',
   dp_qae:'Acknowledged ID and CD QA reviews with an Endorse disposition (≥85%, no 0s) ÷ all acknowledged reviews.',
   dp_otd:'ID and CD deliverables completed on or before their target date ÷ deliverables with both dates recorded.',
-  dp_sla:'Training reports submitted within 2 business days of session end ÷ reports due in the period (missing reports past 2 days count as late).'
+  dp_sla:'Training reports submitted within 2 working days of session end (weekends and Philippine holidays not counted) ÷ reports due in the period. Missing reports past 2 working days count as late.'
 };
 let _dpKind='quarter', _dpKey=null, _dpChart=null, _dpCache=null;
 function _dpRange(kind,key){ return {..._scPeriodRange(kind,key),kind,key}; }
@@ -32435,7 +30822,7 @@ function _dpCalc(key,r){
   else if(key==='dp_util'){ const x=_dpUtil(r); o={v:x.v,n:x.n,detail:`${Math.round(x.hrs*10)/10} h of ${Math.round(x.cap)} h capacity · ${x.n} facilitator${x.n!==1?'s':''}`,overload:x.v!=null&&x.v>85}; }
   else if(key==='dp_qae'){ const x=_dpQa(r); o={v:x.qae,n:x.scored.length,detail:`${x.endorse} of ${x.scored.length} acknowledged review${x.scored.length!==1?'s':''} endorsed`}; }
   else if(key==='dp_otd'){ const x=_dpQa(r); o={v:x.otd,n:x.timed.length,detail:`${x.timed.length-x.late.length} of ${x.timed.length} on time`}; }
-  else if(key==='dp_sla'){ const x=_dpSla(r); o={v:x.v,n:x.counted.length,detail:`${x.ok} of ${x.counted.length} within 2 business days${x.avgDays!=null?` · avg ${x.avgDays.toFixed(1)} days`:''}`}; }
+  else if(key==='dp_sla'){ const x=_dpSla(r); o={v:x.v,n:x.counted.length,detail:`${x.ok} of ${x.counted.length} within 2 working days${x.avgDays!=null?` · avg ${x.avgDays.toFixed(1)} days`:''}`}; }
   else o={v:null,detail:''};
   return (C[ck]=o);
 }
@@ -32609,7 +30996,7 @@ function _dpQualityHtml(r){
   const esc=Utils.esc, q=_dpQa(r), s=_dpSla(r), nm=id=>{ const u=DB.byId(id); return u?u.firstName+' '+u.lastName:'—'; };
   const disp=t=>{ const g=q.scored.filter(a=>a.type===t); return ['Endorse','Revise & Resubmit','Major Revision'].map(d=>g.filter(a=>a.sc.disposition===d).length); };
   const [ie,ir,im]=disp('ID'), [ce,cr,cm]=disp('CD');
-  return `<div class="mp-r1" style="grid-template-columns:repeat(3,minmax(0,1fr))">${_dpCard('QA Endorse Rate',_dpFmt('dp_qae',q.qae),`${q.endorse} of ${q.scored.length} acknowledged reviews · target ≥ 80%`)}${_dpCard('On-time Deliverables',_dpFmt('dp_otd',q.otd),`${q.timed.length-q.late.length} of ${q.timed.length} on time · target ≥ 90%`)}${_dpCard('Training Report SLA',_dpFmt('dp_sla',s.v),`${s.ok} of ${s.counted.length} within 2 business days${s.avgDays!=null?` · avg ${s.avgDays.toFixed(1)} days`:''}`)}</div>
+  return `<div class="mp-r1" style="grid-template-columns:repeat(3,minmax(0,1fr))">${_dpCard('QA Endorse Rate',_dpFmt('dp_qae',q.qae),`${q.endorse} of ${q.scored.length} acknowledged reviews · target ≥ 80%`)}${_dpCard('On-time Deliverables',_dpFmt('dp_otd',q.otd),`${q.timed.length-q.late.length} of ${q.timed.length} on time · target ≥ 90%`)}${_dpCard('Training Report SLA',_dpFmt('dp_sla',s.v),`${s.ok} of ${s.counted.length} within 2 working days${s.avgDays!=null?` · avg ${s.avgDays.toFixed(1)} days`:''}`)}</div>
   <div class="mp-r2" style="grid-template-columns:1fr 1fr"><div class="mp-c">${_dpHead('QA dispositions · '+esc(r.label),'acknowledged reviews only')}<table class="mp-tbl"><thead><tr><th></th><th>Endorse</th><th>Revise &amp; Resubmit</th><th>Major Revision</th></tr></thead><tbody><tr><td>Instructional Design</td><td>${ie}</td><td>${ir}</td><td>${im}</td></tr><tr><td>Content Development</td><td>${ce}</td><td>${cr}</td><td>${cm}</td></tr></tbody></table>
     ${_dpHead('Late deliverables')}<table class="mp-tbl"><thead><tr><th>Review</th><th>Deliverable</th><th>Owner</th><th>Target</th><th>Actual</th></tr></thead><tbody>${q.late.map(a=>`<tr><td>${esc(a.x.code||'')}</td><td>${esc(a.x.projectTitle||'')}</td><td>${esc(nm(a.person))}</td><td>${Utils.formatDate(a.x.targetDate)}</td><td>${Utils.formatDate(a.x.actualDate)}</td></tr>`).join('')||'<tr><td colspan="5" class="mp-sub">None late.</td></tr>'}</tbody></table></div>
   <div class="mp-c">${_dpHead('Training reports · '+esc(r.label))}<div class="dp-scroll"><table class="mp-tbl"><thead><tr><th>Session</th><th>Ended</th><th>Trainer</th><th>Status</th><th>Bus. days</th></tr></thead><tbody>${s.rows.sort((a,b)=>(a.state==='On time')-(b.state==='On time')).map(x=>`<tr><td>${esc(x.s.code||'')} ${esc(_dpSessName(x.s))}</td><td>${Utils.formatDate(x.end)}</td><td>${esc(nm(x.s.trainerId))}</td><td>${_mpChip(x.state,x.state==='On time'?'success':(x.state==='Due'?'neutral':'danger'))}</td><td>${x.bd}</td></tr>`).join('')||'<tr><td colspan="5" class="mp-sub">No reports due in this period.</td></tr>'}</tbody></table></div></div></div>`;
@@ -33056,41 +31443,6 @@ function toggleNavEvals(){
   if(chv) chv.style.transform=open?'rotate(0deg)':'rotate(-90deg)';
   if(par) par.classList.toggle('active',open);
 }
-async function loginWithAzure(){
-  const btn=document.getElementById('azure-sso-btn');
-  const al=document.getElementById('login-alert');
-  if(!LEAP_BACKUP_CONFIG.ssoEnabled||LEAP_BACKUP_CONFIG.clientId==='YOUR_AZURE_CLIENT_ID'){
-    al.textContent='Azure SSO is not yet configured. Contact IT.'; al.classList.add('show'); return;
-  }
-  const origText=btn.innerHTML;
-  btn.disabled=true; btn.style.opacity='0.7';
-  btn.innerHTML='<span style="font-size:13px">Signing in…</span>';
-  try{
-    const inst=new msal.PublicClientApplication({
-      auth:{clientId:LEAP_BACKUP_CONFIG.clientId, tenantId:LEAP_BACKUP_CONFIG.tenantId, redirectUri:location.href.split('?')[0]},
-      cache:{cacheLocation:'localStorage', storeAuthStateInCookie:false}
-    });
-    await inst.initialize();
-    const result=await inst.loginPopup({scopes:['openid','profile','email','User.Read']});
-    const email=(result.account?.username||'').toLowerCase();
-    if(!email){ throw new Error('Could not read email from Microsoft account.'); }
-    // NOTE: Azure SSO is not wired to Supabase Auth. Even once Azure credentials are set,
-    // this only verifies the user's Microsoft identity locally — it does NOT create an
-    // authenticated Supabase session, so any Supabase/RLS-protected read or write after this
-    // point will fail. Wiring this up properly requires configuring Azure as a Supabase Auth
-    // OIDC provider (sb.auth.signInWithOAuth) rather than using MSAL directly. Left disabled
-    // (ssoEnabled:false) pending that work.
-    const u=DB.byEmail(email);
-    if(!u) throw new Error('No LEAP Insights account found for '+email+'. Contact your administrator.');
-    if(!u.isActive) throw new Error('Your account is inactive. Contact your administrator.');
-    Auth._u=u;
-    al.classList.remove('show');
-    afterLogin(u);
-  }catch(err){
-    al.textContent=err.message||'Sign-in failed. Please try again.'; al.classList.add('show');
-    btn.innerHTML=origText; btn.disabled=false; btn.style.opacity='1';
-  }
-}
 
 async function sendForgotPassword(){
   const al=document.getElementById('login-alert');
@@ -33200,11 +31552,6 @@ function afterLogin(user){
 let _bootHandled=false;
 function init(){
   wireEvents();
-  (function(){
-    const btn=document.getElementById('azure-sso-btn'); const note=document.getElementById('azure-sso-note'); if(!btn) return;
-    const ready=LEAP_BACKUP_CONFIG.ssoEnabled&&LEAP_BACKUP_CONFIG.clientId!=='YOUR_AZURE_CLIENT_ID';
-    if(!ready){ btn.disabled=true; btn.style.opacity='0.45'; btn.style.cursor='not-allowed'; if(note) note.textContent='Azure SSO is not yet configured. Contact IT to enable.'; }
-  })();
   document.getElementById('fs-loading').style.display='flex';
   document.getElementById('fs-loading-msg').textContent='Connecting…';
   // Supabase fires onAuthStateChange once immediately with the restored session (if any) on
