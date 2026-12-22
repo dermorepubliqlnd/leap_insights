@@ -602,10 +602,14 @@
     .lpg-tbl tbody tr.lpg-row-new{background:var(--bg2)}
     .lpg-tbl tbody tr.lpg-row-new:hover{background:var(--bg2)}
     .lpg-tbl .form-control{padding:6px 10px;font-size:13px;line-height:1.35;width:100%}
-    .lpg-tbl select.form-control{padding-right:24px}
+    .lpg-tbl select.form-control{padding-left:8px;padding-right:18px}
     .lpg-tbl .switch{display:inline-block;vertical-align:middle}
     .lpg-checks{display:flex;flex-wrap:wrap;gap:3px 14px}
     .lpg-checks label{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;white-space:nowrap;cursor:pointer}
+    .lpg-na .lpg-checks{opacity:.4}
+    .lpg-checks.is-stack{flex-direction:column}
+    .stg-tbl.lpg-tbl thead th{white-space:normal;padding-left:9px;padding-right:9px;vertical-align:bottom}
+    .stg-tbl.lpg-tbl tbody tr.lpg-row td{padding-left:9px;padding-right:9px}
     .lpg-acts{display:flex;gap:4px;flex-wrap:nowrap;white-space:nowrap;align-items:center}
     .lpg-ic{background:none;border:1px solid transparent;border-radius:7px;padding:5px;cursor:pointer;color:var(--text3);display:inline-flex;align-items:center;justify-content:center}
     .lpg-ic:hover:not(:disabled){background:var(--bg);border-color:var(--border);color:var(--text)}
@@ -4861,7 +4865,7 @@ const _FIELD_MAPS = {
   // whether it counts as learning time, so one list answers both "what is this activity" and
   // "what does it measure". Both columns are nullable: a method that has neither behaves exactly
   // as it did before this change.
-  learning_methods:{ id:'id', name:'name', isActive:'is_active', suggestedLevel:'suggested_level', countsAsLearningTime:'counts_as_learning_time', applicablePhases:'applicable_phases' },
+  learning_methods:{ id:'id', name:'name', isActive:'is_active', suggestedLevel:'suggested_level', countsAsLearningTime:'counts_as_learning_time', applicablePhases:'applicable_phases', availableFor:'available_for', selfLedPhases:'self_led_phases' },
   // v5.54 (2026-12-18, per Sandra): which kind of change counts as minor, major or not allowed.
   change_rules:{ id:'id', key:'key', area:'area', name:'name', classification:'classification', detection:'detection', detectGroup:'detect_group', note:'note', sortOrder:'sort_order', isActive:'is_active', updatedAt:'updated_at', updatedBy:'updated_by' },
   // v5.04: dated L1 targets; programFamilyId null = organization default
@@ -4922,6 +4926,7 @@ function patchToSnake(table,patch){
    which part of the form to go and fix; anything unrecognised still shows the raw text, since a
    message nobody wrote is better than a wrong guess. */
 const DB_RULE_MESSAGES={
+  learning_programs_l2_valid:'Each L2 assessment needs an activity name. When its Requirement is Score, it also needs a passing percentage from 0 to 100.',
   learning_programs_levels_valid:'An evaluation row is incomplete. Every L3 row needs a method and a timing (days after training, or Baseline), and every L4 row needs a measure. Open Training Design and check the Post-Training rows.',
   learning_programs_assessments_valid:'An L2 assessment row is incomplete. Each one needs a name, Pre or Post ticked, and a pass mark from 0 to 100% where the Requirement is Score.',
   learning_programs_agenda_valid:'An agenda row is incomplete. Every activity needs a name and a duration in minutes.',
@@ -9994,9 +9999,20 @@ function _lpAgendaBreakRow(a){ return (a?.methods||[]).some(_lpAgendaBreak); }
    today. Otherwise narrowing a method's applicability would silently strip it from training
    designs that were valid when they were written. Null phases means all phases, so a method an
    admin has not tagged yet behaves as it always did. */
-function _lpMethodInPhase(m,phase,selectedIds){
+/* v5.91 (2026-12-23, per Sandra): Settings > Learning Methods says which delivery types a method is for, and
+   has its own phases for self-led. A method with no answer yet is offered to both, on the phases it has. */
+const LP_METHOD_TYPES={ilt:'Instructor-led',slt:'Self-led'};
+function _lpMethodTypesReady(){ return Sel.all(Store.LEARNING_METHODS).some(m=>Array.isArray(m.availableFor)); }
+function _lpMethodFor(m,type){ return !Array.isArray(m?.availableFor)||m.availableFor.includes(type); }
+function _lpMethodPhases(m,slt){
+  const own=slt?m.selfLedPhases:m.applicablePhases;
+  return Array.isArray(own)&&own.length?own:Array.isArray(m.applicablePhases)&&m.applicablePhases.length?m.applicablePhases:LP_DESIGN_PHASE_ORDER;
+}
+function _lpMethodInPhase(m,phase,selectedIds,slt=false){
   if(!m) return false;
   if(selectedIds&&selectedIds.includes(m.id)) return true;   // already on the row: always offered
+  if(!_lpMethodFor(m,slt?'slt':'ilt')) return false;
+  if(slt) return !phase||_lpMethodPhases(m,true).includes(phase);
   const ph=m.applicablePhases;
   if(!Array.isArray(ph)||!ph.length) return true;            // untagged = available everywhere
   return !phase||ph.includes(phase);
@@ -10110,7 +10126,7 @@ function _lpMethodCell(a,i,editable,phase='',allowBreaks=false,src='act'){
   const forPhase=phase||(allowBreaks?'during':'');
   const opts=(allowBreaks?_lpAgendaMethods(ids):Sel.all(Store.LEARNING_METHODS))
     .filter(m=>m.isActive||ids.includes(m.id))
-    .filter(m=>_lpMethodInPhase(m,forPhase,ids))
+    .filter(m=>_lpMethodInPhase(m,forPhase,ids,_lpIsSlt(_lpCur())))
     .filter(m=>ids.includes(m.id)||!_lpAgendaBreak(m.id)||!_lpIsSlt(_lpCur()))   // v5.90: breaks and meals belong to a room booking
     .sort((x,y)=>(x.name||'').localeCompare(y.name||''));
   const handler=src&&src!=='act'
@@ -11368,6 +11384,10 @@ function _lpActivationIssues(p){ // v5.19s (2026-11-16, per Sandra): all activat
   if(!_lpAgendaMinutes(p.agenda)) A('curr',_lpProgramTypeValue(p.deliveryType)==='SLT'&&p.deliveryType?'Add at least one activity with an estimated time before publishing.':'Add a valid agenda before publishing.');
   const deliveryError=_lpDeliveryPlanError(p); if(deliveryError) A('curr',deliveryError);
   if(_lpIsSlt(p)) _lpModuleNames(p).forEach((name,i)=>{ if(!name.trim()) A('curr',`Module ${i+1} needs a name before publishing.`); });   // v5.90
+  if(_lpIsSlt(p)){   // v5.91: the method sets the level and marks the assessments, so self-led cannot publish without it
+    (p.agenda||[]).forEach((a,i)=>{ if(!(a.methods||[]).length) A('curr',`Agenda item ${i+1} needs a method.`); });
+    for(const ph of ['pre','post']) if(ph==='post'||_lpPhasePlan(p)?.preEnabled) (_lpPhasePlan(p)?.[ph]||[]).forEach((x,i)=>{ if((x.title||'').trim()&&!(x.methods||[]).length) A('curr',`${LP_DESIGN_PHASE_LABELS[ph]} activity ${i+1} needs a method.`); });
+  }
   const requirementIssue=_lpTrainingRequirementIssue(p); if(requirementIssue) A('curr',requirementIssue);
   if(_lpWizOn(p)){
     const levelIssue=_lpAgendaLevelIssue(p);
@@ -11640,13 +11660,34 @@ function _lpWizHeading(step){
 function _lpWizBar(start,end=''){
   return `<div class="lp-wz-foot lp-wz-foot-sticky lp-wiz-bar"><div>${start}</div>${end?`<div>${end}</div>`:''}</div>`;
 }
+function _lpWizMissHtml(st,step){
+  const on=st[step]?.state==='missing';
+  return `<div class="lp-wz-miss" id="lp-wz-miss"${on?'':' hidden'}>${on?`<b>Missing on this step</b> ${st[step].msgs.map(Utils.esc).join(' · ')}`:''}</div>`;
+}
+/* v5.91 (2026-12-23, per Sandra): the messages above the page were written at the last save and stayed after
+   the gap was filled. They now follow the edit: the missing list is worked out again, and the save error
+   clears, because the next save checks everything afresh. */
+let _lpMsgTimer=0;
+function _lpRefreshWizMessages(e){
+  if(!_lpEditMode||!_lpWorking||!e.target?.closest?.('.lp-create-flow')||e.target.closest('dialog')||e.target.type==='search') return;
+  clearTimeout(_lpMsgTimer);
+  _lpMsgTimer=setTimeout(()=>{
+    const p=_lpWorking, box=document.getElementById('lp-wz-miss'), step=_lpWiz.step;
+    if(!p||!_lpEditMode||!_lpWizOn(p)) return;
+    if(_lpDraftError){ _lpDraftError=''; document.querySelectorAll('.lp-create-flow .lp-save-error-banner').forEach(x=>x.remove()); document.querySelectorAll('.lp-create-flow .lp-field-invalid').forEach(x=>x.classList.remove('lp-field-invalid')); }
+    _lpCapturePageFields();
+    if(box) box.outerHTML=_lpWizMissHtml(_lpWizStatus(p),step);
+  },200);
+}
+document.addEventListener('input',_lpRefreshWizMessages);
+document.addEventListener('change',_lpRefreshWizMessages);
 function _lpWizLayout(p,step,main,actions){
   const st=_lpWizStatus(p), esc=Utils.esc, i=LP_WIZ.findIndex(x=>x[0]===step);
   const next=LP_WIZ[i+1], prev=LP_WIZ[i-1], ed=_lpEditMode;
   const start=(prev?`<button type="button" class="btn btn-secondary btn-sm" onclick="lpWizGo('${prev[0]}','previous')">${_lpIc(LP_IC.back,14)} Previous <span class="lp-wiz-button-detail">${esc(_lpWizName(p,prev[0]))}</span></button>`:'')+
     (ed?'<button type="button" class="btn btn-secondary btn-sm" onclick="lpCancelDraft()">Discard</button><button type="button" class="btn btn-secondary btn-sm" id="lp-create" onclick="lpSaveDraft()">Save as Draft</button>':step==='review'?'':actions);
   const end=next?`<button type="button" class="btn btn-primary btn-sm" onclick="lpWizGo('${next[0]}','next')">${ed?'Save &amp; Next':'Next'} <span class="lp-wiz-button-detail">${esc(_lpWizName(p,next[0]))}</span> ${_lpIc(LP_IC.next,14)}</button>`:_lpActivateBtn(p);
-  const miss=step!=='team'&&st[step]?.state==='missing'?`<div class="lp-wz-miss"><b>Missing on this step</b> ${st[step].msgs.map(esc).join(' · ')}</div>`:'';
+  const miss=step==='team'?'':_lpWizMissHtml(st,step);
   return `<div class="lp-setup-flow lp-create-flow">${_lpWizProgress(step,st)}${_lpWizHelp(step,`${_lpWizHeading(step)}${miss}${step==='details'?'':_lpErrorBannerHtml()}${main}${_lpWizBar(start,end)}`,step==='team'?st.team.msgs:[])}</div>`;
 }
 function _lpWizReviewHtml(p){
@@ -14672,16 +14713,26 @@ function renderSelList(tab){
    ─────────────────────────────────────────────────────────────────────────────────────────── */
 const LIST_PAGE_COLS={};
 LIST_PAGE_COLS[Store.LEARNING_METHODS]=[
-  {id:'name', label:'Method', width:'300px', type:'text', placeholder:'e.g., Role Play'},
-  {id:'suggestedLevel', label:'Suggested level', width:'180px', type:'select', options:LP_DESIGN_EVALS, prompt:'None',
+  {id:'name', label:'Method', width:'240px', minWidth:'205px', type:'text', placeholder:'e.g., Role Play'},
+  {id:'suggestedLevel', label:'Suggested level', width:'150px', type:'select', options:LP_DESIGN_EVALS, prompt:'None',
    hint:'Sets the Kirkpatrick level on every Training Design row that uses this method.',
    dflt:''},
-  {id:'applicablePhases', label:'Phases', width:'300px', type:'checks', options:LP_DESIGN_PHASE_LABELS, order:LP_DESIGN_PHASE_ORDER,
+  {id:'availableFor', stack:true, label:'Available for', width:'130px', type:'checks', options:LP_METHOD_TYPES, order:['ilt','slt'], show:_lpMethodTypesReady,
+   hint:'Which programs offer this method in Training Design. Activities that already use it keep it.',
+   required:'Choose Instructor-led, Self-led or both.',
+   dflt:()=>['ilt','slt'],
+   get:it=>['ilt','slt'].filter(t=>_lpMethodFor(it,t))},
+  {id:'applicablePhases', stack:true, get label(){ return _lpMethodTypesReady()?'Instructor-led phases':'Phases'; }, width:'160px', type:'checks', off:it=>!_lpMethodFor(it,'ilt'), options:LP_DESIGN_PHASE_LABELS, order:LP_DESIGN_PHASE_ORDER,
    hint:'Which phases offer this method in Training Design. Untagged methods are offered everywhere.',
    required:'Choose at least one training phase.',
    dflt:()=>LP_DESIGN_PHASE_ORDER.slice(),
    get:it=>Array.isArray(it.applicablePhases)&&it.applicablePhases.length?it.applicablePhases.slice():LP_DESIGN_PHASE_ORDER.slice()},
-  {id:'countsAsLearningTime', label:'Learning time', width:'170px', type:'bool', trueLabel:'Counts', falseLabel:'Not learning time',
+  {id:'selfLedPhases', stack:true, label:'Self-led phases', width:'170px', type:'checks', options:LP_SLT_PHASES, order:LP_DESIGN_PHASE_ORDER, show:_lpMethodTypesReady, off:it=>!_lpMethodFor(it,'slt'),
+   hint:'Which parts of a self-led program offer this method.',
+   required:'Choose at least one self-led phase.',
+   dflt:()=>LP_DESIGN_PHASE_ORDER.slice(),
+   get:it=>LP_DESIGN_PHASE_ORDER.filter(k=>_lpMethodPhases(it,true).includes(k))},
+  {id:'countsAsLearningTime', label:'Learning time', width:'120px', type:'bool', trueLabel:'Counts', falseLabel:'Not learning time',
    hint:'Breaks and other non-learning blocks are excluded from learning hours.',
    dflt:true,
    // Unset (null) means it counts: the default every method kept before this flag existed.
@@ -14762,7 +14813,7 @@ let _lpgEdit=null;    // {id:'new'|<item id>, draft:{}, err:''} -- one row at a 
 let _lpgSearch='';
 
 function _lpgTab(){ return STABS.find(t=>t.id===_lpgOpen)||null; }
-function _lpgCols(key){ return LIST_PAGE_COLS[key]||null; }
+function _lpgCols(key){ return LIST_PAGE_COLS[key]?.filter(c=>!c.show||c.show())||null; }
 function _lpgSing(tab){ return tab.sing||tab.label.replace(/Types$/,'Type').replace(/s$/,''); }
 function _lpgDefault(col){ return typeof col.dflt==='function'?col.dflt():(col.dflt!==undefined?col.dflt:''); }
 function _lpgValue(col,item){ return col.get?col.get(item):(item[col.id]!==undefined&&item[col.id]!==null?item[col.id]:_lpgDefault(col)); }
@@ -14855,11 +14906,11 @@ const LPG_IC={
 function _lpgCellEditor(col,value,h,disabled){
   const dis=disabled?' disabled':'';
   if(col.type==='text')
-    return `<input class="form-control"${dis} placeholder="${Utils.esc(col.placeholder||'')}" value="${Utils.esc(String(value||''))}" onchange="${h.replace('{v}','this.value')}" onkeydown="_lpgKeydown(event)">`;
+    return `<input class="form-control"${dis}${col.minWidth?` style="min-width:${col.minWidth}"`:''} placeholder="${Utils.esc(col.placeholder||'')}" value="${Utils.esc(String(value||''))}" onchange="${h.replace('{v}','this.value')}" onkeydown="_lpgKeydown(event)">`;
   if(col.type==='select')
     return `<select class="form-control"${dis} onchange="${h.replace('{v}','this.value')}">${_lpDesignOptions(col.options,value||'',col.prompt||'None')}</select>`;
   if(col.type==='checks')
-    return `<div class="lpg-checks">${(col.order||[]).map(k=>
+    return `<div class="lpg-checks${col.stack&&_lpMethodTypesReady()?' is-stack':''}">${(col.order||[]).map(k=>
       `<label><input type="checkbox"${dis} ${(value||[]).includes(k)?'checked':''} onchange="${h.replace('{v}',`['${k}',this.checked]`)}">${Utils.esc(col.options[k]||k)}</label>`).join('')}</div>`;
   if(col.type==='bool')
     return `<label class="switch" title="${Utils.esc(value!==false?(col.trueLabel||'On'):(col.falseLabel||'Off'))}"><input type="checkbox"${dis} ${value!==false?'checked':''} onchange="${h.replace('{v}','this.checked')}"><span class="sw-track"></span></label>`;
@@ -14888,7 +14939,7 @@ async function _lpgSaveField(id,colId,raw){
   } else if(col.type==='select'){ value=raw||null; }
   else { value=!!raw; }
   if(JSON.stringify(value)===JSON.stringify(_lpgValue(col,item))) return;
-  try{ await Sel.update(tab.key,id,{[colId]:value}); _lpgFlash(id); }
+  try{ await Sel.update(tab.key,id,{[colId]:value}); if(colId==='availableFor') renderSettings(); _lpgFlash(id); }
   catch(e){ renderSettings(); /* error already surfaced */ }
 }
 function _lpgFlash(id){
@@ -14909,7 +14960,7 @@ function _lpgRow(tab,cols,item){
   const tog=`<button class="lpg-ic${item.isActive?'':' lpg-ic-off'}" ${draft?'disabled':''} title="${togLbl}" aria-label="${togLbl} ${Utils.esc(item.name)}" onclick="toggleSel('${tab.key}','${item.id}')">${LPG_IC.power}</button>`;
   const del=Auth.isAdmin?`<button class="lpg-ic lpg-ic-del" ${draft?'disabled':''} title="Delete" aria-label="Delete ${Utils.esc(item.name)}" onclick="deleteSel('${tab.key}','${item.id}')">${LPG_IC.trash}</button>`:'';
   return `<tr class="lpg-row${item.isActive?'':' lpg-row-off'}" data-row="${item.id}">
-    ${cols.map(c=>`<td>${_lpgCellEditor(c,_lpgValue(c,item),`_lpgSaveField('${item.id}','${c.id}',{v})`,draft)}</td>`).join('')}
+    ${cols.map(c=>{ const off=!!c.off?.(item); return `<td${off?' class="lpg-na"':''}>${_lpgCellEditor(c,_lpgValue(c,item),`_lpgSaveField('${item.id}','${c.id}',{v})`,draft||off)}</td>`; }).join('')}
     <td>${stat}</td>
     <td><div class="lpg-acts">${tog}${del}</div></td></tr>`;
 }
@@ -14973,7 +15024,7 @@ function renderListPage(){
       ${inactiveCount?`<button class="btn btn-sm btn-secondary" onclick="_settingsShowInactive['${tab.key}']=!_settingsShowInactive['${tab.key}'];renderSettings()">${showInactive?'Hide inactive':'Show inactive ('+inactiveCount+')'}</button>`:''}
       <span class="lpg-count">${_lpgCountText(tab)}</span>
     </div>
-    <div class="card" style="padding:0;overflow:hidden">
+    <div class="card" style="padding:0;overflow-x:auto">
       <table class="stg-tbl lpg-tbl" id="lpg-tbl"><thead>${head}</thead><tbody>${_lpgBodyHtml(tab,cols)}</tbody></table>
     </div>`;
 }
