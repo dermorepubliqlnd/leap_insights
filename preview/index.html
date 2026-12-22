@@ -6917,7 +6917,9 @@ function _lpDesignRows(p,phase){
   (ec.l3.items||[]).forEach((item,i)=>{ if(_lpEvalPhase('l3',item)===phase) rows.push({src:'l3',i,item}); });
   (ec.l4.items||[]).forEach((item,i)=>{ if(_lpEvalPhase('l4',item)===phase) rows.push({src:'l4',i,item}); });
   (ec.l1Items||[]).forEach((item,i)=>{ if(_lpEvalPhase('l1',item)===phase) rows.push({src:'l1',i,item}); });
-  return rows.map((r,idx)=>({r,idx})).sort((a,b)=>{
+  // v5.64: an item tied to an agenda topic is that topic's own row, so it is not listed a second time
+  const topics=new Set((p.agenda||[]).map(a=>a?.id).filter(Boolean));
+  return rows.filter(r=>!(r.item?.agendaRowId&&topics.has(r.item.agendaRowId))).map((r,idx)=>({r,idx})).sort((a,b)=>{
     const sa=Number(a.r.item?.seq), sb=Number(b.r.item?.seq);
     const ha=Number.isFinite(sa), hb=Number.isFinite(sb);
     if(ha&&hb) return sa-sb||a.idx-b.idx;
@@ -7942,6 +7944,55 @@ function _lpLoadAgendaPlanning(p){
 }
 /* v5.22: objectives live in the same `components` array as the phase plan, so every helper that
    rebuilds components has to carry them through untouched. */
+/* v5.64 (2026-12-22, per Sandra: "ok fix"): an agenda topic tagged L1 or L2 now IS that evaluation.
+   The tag used to be a label only: sessions read `assessments` and `evaluation_config`, so a tagged
+   Post-Training Assessment gave the session no L2 tab and no pass mark. On save, each tagged topic keeps
+   one matching evaluation item, tied to it by `agendaRowId`: name, method, requirement and objectives
+   follow the topic, and untagging or removing the topic removes the item. Items added by hand are never
+   touched, except that one with the same name during the session is linked instead of duplicated.
+   A program that already has its own L1 survey does not get a second one. L3 and L4 are unchanged. */
+function _lpSyncTopicEvals(p){
+  _lpEnsureAgendaIds(p);
+  const planning=_lpAgendaPlanning(p), ec=_lpEvalConfig(p), norm=x=>String(x||'').trim().toLowerCase();
+  const tagged=lv=>(p.agenda||[]).filter((a,i)=>planning[i]?.evaluation===lv&&(a.topic||'').trim()&&!(a.methods||[]).some(_lpAgendaBreak));
+  const canon=x=>JSON.stringify(Object.keys(x).sort().map(k=>[k,x[k]??null]));
+  const sync=(list,lv,field,build)=>{
+    const rows=tagged(lv), ids=new Set(rows.map(a=>a.id)), linked=new Set();
+    const live=x=>x.agendaRowId&&ids.has(x.agendaRowId);
+    if(lv==='l1'&&list.some(x=>!x.agendaRowId&&!(_lpEvalPhase(lv,x)==='during'&&rows.some(a=>norm(a.topic)===norm(x[field]))))) rows.length=0;
+    for(const a of rows){
+      const at=list.findIndex(x=>x.agendaRowId===a.id&&!linked.has(x)), by=at>=0?at:list.findIndex(x=>!linked.has(x)&&!live(x)&&_lpEvalPhase(lv,x)==='during'&&norm(x[field])===norm(a.topic));
+      const was=by>=0?list[by]:null, topic=a.topic.trim().slice(0,190);
+      let name=topic, n=2;
+      while(list.some(x=>x!==was&&(!x.agendaRowId||linked.has(x))&&norm(x[field])===norm(name))) name=`${topic} (${n++})`;
+      const {completionCriteria,completionThreshold,completionScale,objectiveIds,objectiveId,methods,...rest}=was||{};
+      const next=build({...rest,...(a.methods?.length?{methods:[...a.methods]}:{}),..._lpDesignPlanningFields(a),[field]:name,phase:'during',agendaRowId:a.id},!was);
+      const put=was&&canon(was)===canon(next)?was:next;
+      if(by>=0) list[by]=put; else list.push(put);
+      linked.add(put);
+    }
+    return list.filter(x=>!x.agendaRowId||linked.has(x));
+  };
+  p.assessments=sync(ec.l2.enabled?(p.assessments||[]).map(x=>({...x})):[],'l2','name',(x,isNew)=>{
+    const lead=(x.methods||[]).find(id=>Sel.byId(Store.LEARNING_METHODS,id)?.suggestedLevel==='l2')||(x.methods||[])[0];
+    x.type=(lead&&_lpAgendaMethodName(lead))||x.type||null;
+    // a topic named as a pre-test is taken before the teaching, so it is a baseline and has no pass mark
+    if(isNew){ x.pre=/\bpre[\s-]*(training|test|assessment|quiz|exam|session)/i.test(x.name); x.post=!x.pre; }
+    x.passingScore=_lpL2PassMark(x);
+    return x;
+  });
+  ec.l2.enabled=p.assessments.length>0;
+  ec.l1Items=sync(ec.l1Items||[],'l1','title',x=>x);
+  ec.l1=ec.l1Items.length>0;
+  p.evaluationConfig=ec;
+}
+/* Editing a published program outside Setup Mode: only when the tags themselves changed, or the program
+   already has linked items to keep in step. Otherwise fixing a typo would ask for a new version. */
+function _lpSyncTopicEvalsIfNeeded(w,before){
+  const tags=p=>{ const pl=_lpAgendaPlanning(p); return JSON.stringify((p.agenda||[]).map((a,i)=>[a.id,pl[i]?.evaluation||'']).filter(x=>x[1]==='l1'||x[1]==='l2').sort()); };
+  const linked=[...(before.assessments||[]),...(_lpEvalConfig(before).l1Items||[])].some(x=>x.agendaRowId);
+  if(linked||tags(w)!==tags(JSON.parse(JSON.stringify(before)))) _lpSyncTopicEvals(w);
+}
 function _lpAgendaPlanningComponents(p,agenda){
   const plan=_lpPhasePlan(p);
   const keys=_lpAgendaPlanningKeys(agenda), planning=_lpAgendaPlanning(p);
@@ -12488,6 +12539,7 @@ function _lpBucketDetailKeys(keys){
   return out;
 }
 async function _lpSmartSave(w,before,fail,finish){
+  _lpSyncTopicEvalsIfNeeded(w,before);   // v5.64
   const issue=_lpTrainingRequirementIssue(w)||_lpSessionPassIssue(w); if(issue) return fail(issue);
   const cls=_lpClassifyEdit(w,before), esc=Utils.esc;
   const r0=_lpDetailsPatch(w,before,fail); if(!r0) return;
@@ -12684,6 +12736,7 @@ async function lpSaveDraft(afterCreate){
   _lpEnsurePhaseIds(phasePlan);   // v5.58
   const phaseError=_lpPhasePlanError(phasePlan);
   if(phaseError) return fail(phaseError);
+  _lpSyncTopicEvals(p);   // v5.64
   const requirementIssue=_lpTrainingRequirementIssue(p)||_lpSessionPassIssue(p); if(requirementIssue) return fail(requirementIssue);
   if(_lpWizOn(p)&&_lpWiz.step==='curr'){
     const levelIssue=_lpAgendaLevelIssue(p);
@@ -12719,6 +12772,7 @@ async function lpSaveDraft(afterCreate){
     ...(x.minutes!==''&&x.minutes!=null?{minutes:Number(x.minutes)||null}:{}),...(x.required?{required:true}:{}),
     ...(x.daysBefore!==''&&x.daysBefore!=null?{daysBefore:x.daysBefore}:{}),...(x.methods?.length?{methods:x.methods}:{}),
     ..._lpDesignPlanningFields(x),...(Number.isFinite(x.seq)?{seq:x.seq}:{}),
+    ...(x.agendaRowId?{agendaRowId:x.agendaRowId}:{}),   // v5.64
     ...(x.seriesId?{seriesId:x.seriesId}:{})});   // v5.58: permanent id; dropping it made the database issue a new one on every save
   const assessments=[];
   if(ec.l2.enabled) for(const [i,a] of (p.assessments||[]).entries()){
