@@ -3646,8 +3646,7 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
                 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:10.5px;color:var(--text3)">
                   <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#bbf7d0;margin-right:3px"></span>My Facilitation</span>
                   <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#fef08a;margin-right:3px"></span>Co-Facilitation</span>
-                  <span><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#f59e0b;margin-right:3px"></span>Pending</span>
-                  <span><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#dc2626;margin-right:3px"></span>Overdue</span>
+                  <span><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#f59e0b;margin-right:3px"></span>Open items</span>
                 </div>
               </div>
               <div class="card" style="padding:14px 16px;margin-bottom:14px">
@@ -3659,7 +3658,7 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
               </div>
               <div class="card" style="padding:14px 16px">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-                  <div style="font-weight:700;font-size:13px">My Pending Tasks</div>
+                  <div style="font-weight:700;font-size:13px">My Open Checklist Items</div>
                   <a href="javascript:void(0)" onclick="tcSetTab('pending')" style="font-size:11.5px;color:var(--pri);text-decoration:none;font-weight:600">View All</a>
                 </div>
                 <div id="tc-pending-wrap"></div>
@@ -4172,9 +4171,12 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
       </div>
 
       <div id="td-ilt-program-wrap">
+        <label class="form-label" for="td-new-date">Training Date</label>
+        <input type="date" id="td-new-date" class="form-control" style="max-width:210px" onchange="_tdNewDateChanged()" aria-describedby="td-new-date-hint">
+        <div id="td-new-date-hint" style="font-size:12px;color:var(--text2);margin:5px 0 14px">First day of the training. Leave blank if it is not decided yet.</div>
         <label class="form-label" for="td-ilt-program">Learning Program</label>
-        <select id="td-ilt-program" class="form-control"></select>
-        <div class="lp-muted" style="font-size:11.5px;line-height:1.5;margin:6px 0 0">The active program supplies the title, total duration, category, evaluations and default ILT checklist. Session dates, trainer and delivery details are entered next.</div>
+        <select id="td-ilt-program" class="form-control" onchange="_tdNewProgramSummary()"></select>
+        <div id="td-new-summary" aria-live="polite"></div>
       </div>
 
       <div id="td-external-wrap" class="hidden" style="padding:4px 0 2px">
@@ -5608,7 +5610,7 @@ const PAGE_SUBTITLES={
   'training-delivery':'Centralized list and calendar view of all training delivery — ILT, VILT, self-led, and external',
   'ld-reports':'Exportable L&D reports — weekly training delivery and outlook (PowerPoint)',
   compliance:'Required and compliance training tracked by cycle — completion counts by department',
-  'trainer-checklist':'Trainer Checklist progress and reminders across ILT sessions — pre- and post-training task status at a glance',
+  'trainer-checklist':'What is done and what is still open on each ILT session checklist. Dates are recommended only.',
 };
 function _workspaceRecordLabel(view, subview, id){
   if(view==='team-performance'&&_tpPerson){
@@ -11283,7 +11285,12 @@ function _lpReadinessHtml(p){
 }
 // v5.19y (2026-11-18, per Sandra): schedule a session straight from a published program (same Add Training flow, program pre-selected).
 function _lpScheduleBtn(p){ if(!p||p.status!=='active'||_lpEditMode||_lpVersionEnded(p)||!['ILT','VILT','ILT/VILT','Blended','SLT','Self-led'].includes(p.deliveryType)) return ''; return `<button type="button" class="btn btn-primary btn-sm" onclick="lpSchedule('${p.id}')" data-workspace-action>Schedule Session</button>`; }
-function lpSchedule(id){ showView('training-delivery'); openTrainingTypePicker(); const sel=document.getElementById('td-ilt-program'); if(sel&&[...sel.options].some(o=>o.value===id)){ sel.value=id; sel.dispatchEvent(new Event('change',{bubbles:true})); } }
+function lpSchedule(id){
+  showView('training-delivery'); openTrainingTypePicker();
+  const p=LearningProgramDB.byId(id), date=document.getElementById('td-new-date');
+  if(p&&date&&_lpVersionUpcoming(p)) date.value=p.effectiveFrom;   // v5.65: a version that has not started yet needs a date inside its own dates
+  _tdPopulateInternalPrograms(id);
+}
 function _lpActivateBtn(p){
   if(!p||p.status!=='draft'||!lpCanEdit()||_lpEditMode) return '';
   const issues=_lpActivationIssues(p).length;
@@ -17448,20 +17455,16 @@ function _tcSessionChecklistStats(s){
   if(!row) return {applicable:false};
   const items=_tdcklItemsWithStatus(s,row);
   const isDone=it=>it._status==='completed'||it._status==='na';
-  const isOverdue=it=>it._status==='pending'&&(!_tdcklUsesVerifiedWorkflow(s)||it.deadlineMissed||!!it._target&&_todayStr()>it._target);
-  const isNotStarted=it=>it._status==='not_started';
   const total=items.length;
   const done=items.filter(isDone).length;
-  const overdue=items.filter(isOverdue).length;
-  const notStarted=items.filter(isNotStarted).length;
   const byPhase=(p)=>{
     const ph=items.filter(it=>it.phase===p);
-    return {total:ph.length,done:ph.filter(isDone).length,overdue:ph.filter(isOverdue).length,notStarted:ph.filter(isNotStarted).length};
+    return {total:ph.length,done:ph.filter(isDone).length};
   };
   let sessionStatus='not_started';
   if(total>0 && done===total) sessionStatus='completed';
   else if(done>0) sessionStatus='in_progress';
-  return {applicable:true,row,items,total,done,pct:total>0?Math.round(done/total*100):0,overdue,notStarted,openCount:overdue+notStarted,pre:byPhase('pre'),post:byPhase('post'),sessionStatus};
+  return {applicable:true,row,items,total,done,pct:total>0?Math.round(done/total*100):0,openCount:total-done,pre:byPhase('pre'),post:byPhase('post'),sessionStatus};
 }
 
 const TC_STATUS_BADGE={
@@ -17495,23 +17498,16 @@ function _tcIsMine(s){ const me=Auth.user?Auth.user.id:null; return !!me&&(s.tra
 function _tcTabRows(rows){
   if(tcTab==='mine') return rows.filter(r=>_tcIsMine(r.s));
   if(tcTab==='pending') return rows.filter(r=>r.stats.applicable&&r.stats.openCount>0);
-  if(tcTab==='overdue') return rows.filter(r=>r.stats.applicable&&r.stats.overdue>0);
   if(tcTab==='completed') return rows.filter(r=>r.stats.applicable&&r.stats.sessionStatus==='completed');
   return rows;
 }
 function _tcComputeKpis(baseRows){
   const applicable=baseRows.filter(r=>r.stats.applicable);
-  const totalItems=applicable.reduce((n,r)=>n+r.stats.total,0);
-  const doneItems=applicable.reduce((n,r)=>n+r.stats.done,0);
   return {
     total:baseRows.length,
     mine:baseRows.filter(r=>_tcIsMine(r.s)).length,
     applicableCount:applicable.length,
-    completionPct:totalItems>0?Math.round(doneItems/totalItems*100):0,
-    pendingTasks:applicable.reduce((n,r)=>n+r.stats.openCount,0),
-    pendingSessions:applicable.filter(r=>r.stats.openCount>0).length,
-    overdueTasks:applicable.reduce((n,r)=>n+r.stats.overdue,0),
-    overdueSessions:applicable.filter(r=>r.stats.overdue>0).length,
+    openSessions:applicable.filter(r=>r.stats.openCount>0).length,
     completedSessions:applicable.filter(r=>r.stats.sessionStatus==='completed').length
   };
 }
@@ -17889,13 +17885,12 @@ function _tcRenderAll(){
   document.getElementById('tc-kpis').innerHTML=
     _tdaKpiCard('clipboard','#0369a1','All ILT Sessions',kpis.total,range.label)+
     _tdaKpiCard('user','var(--sky)','Sessions I Facilitate',kpis.mine,range.label)+
-    _tdaKpiCard('check','var(--green)','Checklist Completion',kpis.completionPct+'%',`${kpis.applicableCount} of ${kpis.total} sessions`)+
-    _tdaKpiCard('clock','var(--amber)','Tasks Pending',kpis.pendingTasks,`Across ${kpis.pendingSessions} session${kpis.pendingSessions!==1?'s':''}`);
+    _tdaKpiCard('clipboard','var(--amber)','With Open Items',kpis.openSessions,`of ${kpis.applicableCount} with a checklist`)+
+    _tdaKpiCard('check','var(--green)','All Items Done',kpis.completedSessions,`of ${kpis.applicableCount} with a checklist`);
   const tabs=[
     {id:'all',label:'All ILT Sessions',count:null},
     {id:'mine',label:'My Sessions',count:null},
-    {id:'pending',label:'Pending Tasks',count:kpis.pendingTasks},
-    {id:'overdue',label:'Overdue',count:kpis.overdueTasks},
+    {id:'pending',label:'With Open Items',count:null},
     {id:'completed',label:'Completed',count:null}
   ];
   document.getElementById('tc-tabs').innerHTML=tabs.map(t=>`<button class="btn btn-sm ${tcTab===t.id?'btn-primary':'btn-ghost'}" style="border-radius:8px 8px 0 0" onclick="tcSetTab('${t.id}')">${Utils.esc(t.label)}${t.count!=null?` (${t.count})`:''}</button>`).join('');
@@ -17944,18 +17939,17 @@ function _tcPopulateFilterOptions(){
 function _tcProgressBarHtml(stats){
   if(!stats.applicable) return '<span style="font-size:11.5px;color:var(--text3)">— no checklist —</span>';
   const pct=stats.pct;
-  const color=pct>=100?'#16a34a':pct>=50?'#22c55e':pct>=25?'#f59e0b':'#cbd5e1';
+  const color=pct>=100?'#16a34a':'#2563eb';
   // Pre/Post breakdown (2026-08-13, per Sandra): numeric % only, not full separate bars -- lets a
   // trainer tell at a glance whether it's the Pre-Training (session-blocking) or Post-Training
   // side that's behind, without the table getting visually heavier.
-  const prePct=stats.pre.total>0?Math.round(stats.pre.done/stats.pre.total*100):null;
-  const postPct=stats.post.total>0?Math.round(stats.post.done/stats.post.total*100):null;
+  const part=x=>x.total>0?`${x.done}/${x.total}`:'—';
   return `<div>
     <div style="display:flex;align-items:center;gap:8px">
       <div style="flex:1;height:6px;background:var(--border);border-radius:4px;overflow:hidden;min-width:60px"><div style="height:100%;width:${pct}%;background:${color}"></div></div>
       <span style="font-size:11px;color:var(--text3);white-space:nowrap">${stats.done}/${stats.total}</span>
     </div>
-    <div style="font-size:10px;color:var(--text3);margin-top:3px;white-space:nowrap">Pre: <span style="font-weight:600;color:#0369a1">${prePct!=null?prePct+'%':'—'}</span> &nbsp;·&nbsp; Post: <span style="font-weight:600;color:#15803d">${postPct!=null?postPct+'%':'—'}</span></div>
+    <div style="font-size:10px;color:var(--text3);margin-top:3px;white-space:nowrap">Pre: <span style="font-weight:600;color:#0369a1">${part(stats.pre)}</span> &nbsp;·&nbsp; Post: <span style="font-weight:600;color:#15803d">${part(stats.post)}</span></div>
   </div>`;
 }
 function _tcFacilitatorHtml(s){
@@ -17981,7 +17975,7 @@ function _tcRenderTable(rows){
     const s=r.s, stats=r.stats;
     return `<tr style="cursor:pointer" onclick="_tcOpenSession('${s.id}')">
       <td style="padding:8px 10px;border-bottom:1px solid var(--border-lt)"><div style="font-weight:600;font-size:12.5px">${Utils.esc(s.trainingProgram||s.code||'Untitled')}</div>${s.batchNo?`<div style="font-size:11px;color:var(--text3)">Batch ${Utils.esc(s.batchNo)}</div>`:''}</td>
-      <td style="padding:8px 10px;border-bottom:1px solid var(--border-lt);font-size:12px;white-space:nowrap">${Utils.esc(_tdDateCell(s))}</td>
+      <td style="padding:8px 10px;border-bottom:1px solid var(--border-lt);font-size:12px;white-space:nowrap">${Utils.esc(_tdcklSessionDatesLabel(s))}</td>
       <td style="padding:8px 10px;border-bottom:1px solid var(--border-lt);font-size:12px;white-space:nowrap">${s.durationHours!=null?s.durationHours+'h':'—'}</td>
       <td style="padding:8px 10px;border-bottom:1px solid var(--border-lt)">${_tcFacilitatorHtml(s)}</td>
       <td style="padding:8px 10px;border-bottom:1px solid var(--border-lt);font-size:12.5px;text-align:center">${_lpAttendeeCount(s)}</td>
@@ -18049,11 +18043,10 @@ function _tcRenderCalendar(){
   mine.forEach(s=>{
     const stats=_tcSessionChecklistStats(s);
     _tdSessionDayList(s).forEach(d=>{
-      const bucket=(byDate[d]=byDate[d]||{trainer:false,cofac:false,pending:false,overdue:false,sessionId:s.id});
+      const bucket=(byDate[d]=byDate[d]||{trainer:false,cofac:false,open:false,sessionId:s.id});
       if(s.trainerId===Auth.user.id) bucket.trainer=true;
       if(s.coFacilitatorId===Auth.user.id) bucket.cofac=true;
-      if(stats.applicable&&stats.overdue>0) bucket.overdue=true;
-      else if(stats.applicable&&stats.openCount>0) bucket.pending=true;
+      if(stats.applicable&&stats.openCount>0) bucket.open=true;
     });
   });
   const dow=['S','M','T','W','T','F','S'];
@@ -18065,7 +18058,7 @@ function _tcRenderCalendar(){
     const b=byDate[dateStr];
     const bg=b?(b.trainer?'#bbf7d0':(b.cofac?'#fef08a':'transparent')):'transparent';
     const isToday=dateStr===todayStr;
-    const dots=b?`<div style="display:flex;gap:2px;justify-content:center;margin-top:1px">${b.overdue?'<span style="width:4px;height:4px;border-radius:50%;background:#dc2626;display:inline-block"></span>':''}${b.pending&&!b.overdue?'<span style="width:4px;height:4px;border-radius:50%;background:#f59e0b;display:inline-block"></span>':''}</div>`:'';
+    const dots=b?`<div style="display:flex;gap:2px;justify-content:center;margin-top:1px">${b.open?'<span style="width:4px;height:4px;border-radius:50%;background:#f59e0b;display:inline-block"></span>':''}</div>`:'';
     cellsHtml+=`<div style="text-align:center;padding:3px 0;border-radius:5px;background:${bg};${isToday?'box-shadow:inset 0 0 0 1.5px #4f46e5;':''}cursor:${b?'pointer':'default'}" ${b?`onclick="_tcOpenSession('${b.sessionId}')"`:''}>
       <div style="font-size:11px;font-weight:${isToday?'700':'400'};color:${isToday?'#4f46e5':'var(--text)'}">${day}</div>
       ${dots}
@@ -18090,7 +18083,7 @@ function _tcRenderUpcoming(){
         <div style="font-weight:600;font-size:12.5px">${Utils.esc(s.trainingProgram||s.code||'Untitled')}</div>
         <span class="badge" style="background:${isTrainer?'#dcfce7':'#fef9c3'};color:${isTrainer?'#15803d':'#a16207'};flex-shrink:0">${isTrainer?'F':'Co'}</span>
       </div>
-      <div style="font-size:11px;color:var(--text3);margin-top:2px">${s.batchNo?`Batch ${Utils.esc(s.batchNo)} · `:''}${Utils.esc(_tdDateCell(s))}</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:2px">${s.batchNo?`Batch ${Utils.esc(s.batchNo)} · `:''}${Utils.esc(_tdcklSessionDatesLabel(s))}</div>
     </div>`;
   }).join('');
 }
@@ -18103,22 +18096,22 @@ function _tcRenderPending(){
     if(!stats.applicable) return;
     stats.items.forEach(it=>{
       if(it._status==='pending'||it._status==='not_started'){
-        openTasks.push({s,it,overdue:it._status==='pending'});
+        openTasks.push({s,it});
       }
     });
   });
   openTasks.sort((a,b)=>(a.it._target||'').localeCompare(b.it._target||''));
-  if(!openTasks.length){ wrap.innerHTML=`<div style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text3)">${_tdIconSvg('check','var(--green)',14)} No pending tasks.</div>`; return; }
+  if(!openTasks.length){ wrap.innerHTML=`<div style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text3)">${_tdIconSvg('check','var(--green)',14)} No open items.</div>`; return; }
   const shown=openTasks.slice(0,4);
   const rest=openTasks.length-shown.length;
   const row=(x)=>`<div onclick="_tcOpenSession('${x.s.id}')" style="cursor:pointer;padding:7px 0;border-bottom:1px solid var(--border-lt);display:flex;gap:8px;align-items:flex-start">
-      <span style="margin-top:1px">${x.overdue?_tdIconSvg('alert-triangle','#dc2626',13):_tdIconSvg('clock','var(--text3)',13)}</span>
+      <span style="margin-top:1px">${_tdIconSvg('clipboard','var(--text3)',13)}</span>
       <div style="min-width:0">
-        <div style="font-size:12px;font-weight:600;color:${x.overdue?'#dc2626':'var(--text)'}">${Utils.esc(x.it.task||'Checklist item')}</div>
-        <div style="font-size:10.5px;color:var(--text3)">${Utils.esc(x.s.trainingProgram||x.s.code||'')}${x.it._target?` · Due ${Utils.esc(Utils.formatDate(x.it._target))}`:''}</div>
+        <div style="font-size:12px;font-weight:600;color:var(--text)">${Utils.esc(x.it.task||'Checklist item')}</div>
+        <div style="font-size:10.5px;color:var(--text3)">${Utils.esc(x.s.trainingProgram||x.s.code||'')}${x.it._target?` · Recommended by ${Utils.esc(Utils.formatDate(x.it._target))}`:''}</div>
       </div>
     </div>`;
-  wrap.innerHTML=shown.map(row).join('')+(rest>0?`<a href="javascript:void(0)" onclick="tcSetTab('pending')" style="display:block;text-align:center;font-size:11.5px;color:var(--pri);text-decoration:none;font-weight:600;margin-top:8px">Show ${rest} more task${rest!==1?'s':''}</a>`:'');
+  wrap.innerHTML=shown.map(row).join('')+(rest>0?`<a href="javascript:void(0)" onclick="tcSetTab('pending')" style="display:block;text-align:center;font-size:11.5px;color:var(--pri);text-decoration:none;font-weight:600;margin-top:8px">Show ${rest} more</a>`:'');
 }
 
 function _tdCalTitle(s){
@@ -18930,20 +18923,77 @@ function _tdVisibleDetailTabs(s,_tdMoActive,_tdGrp){
 // Detail page), only "+ Add Training" no longer opens it.
 let _tdNewTrainingType='Internal';
 function openTrainingTypePicker(){
+  const dateInput=document.getElementById('td-new-date'), pick=document.getElementById('td-ilt-program');
+  if(dateInput) dateInput.value=''; if(pick) pick.value='';
   const title=document.getElementById('td-type-pick-title');
   if(title) title.textContent='Add Training';
   document.getElementById('td-type-pick-error')?.classList.add('hidden');
   _tdSetTrainingType('Internal');
   openModal('td-type-pick');
 }
-function _tdPopulateInternalPrograms(){
+/* v5.65 (2026-12-22, per Sandra - P2): the date comes first and picks the version. One row per program,
+   showing the version that applies on that date; before, every active version was listed and a date
+   outside the chosen version was only refused later, on save. */
+const TD_NEW_TYPES=['ILT','VILT','ILT/VILT','Blended','SLT','Self-led'];
+function _tdProgramsForDate(date){
+  const families=new Map();
+  LearningProgramDB.all().filter(p=>p.status==='active'&&TD_NEW_TYPES.includes(p.deliveryType)).forEach(p=>{ const k=_lpFamilyId(p); if(!families.has(k)) families.set(k,[]); families.get(k).push(p); });
+  return [...families.values()].map(list=>{
+    list.sort((a,b)=>(a.effectiveFrom||'').localeCompare(b.effectiveFrom||''));
+    const on=date||_todayStr(), hit=_lpVersionForDate(list[0],on);
+    return {p:hit||(date?null:list.find(_lpVersionUpcoming)||null),any:hit||list[list.length-1]};
+  }).filter(x=>x.p||date).sort((a,b)=>(a.any.title||'').localeCompare(b.any.title||''));
+}
+function _tdPopulateInternalPrograms(keep){
   const select=document.getElementById('td-ilt-program'); if(!select) return;
-  // v5.19p (2026-11-16, per Sandra): on Preview, ended versions are hidden and overlapping versions show their dates.
-  const pv=true; // v5.19q (2026-11-16): released to Live
-  const programs=LearningProgramDB.all().filter(p=>p.status==='active'&&!(pv&&_lpVersionEnded(p))&&['ILT','VILT','ILT/VILT','Blended','SLT','Self-led'].includes(p.deliveryType))
-    .sort((a,b)=>(a.title||'').localeCompare(b.title||'')||(a.effectiveFrom||'').localeCompare(b.effectiveFrom||''));
-  const dates=p=>!pv?'':p.effectiveTo?` — until ${Utils.formatDate(p.effectiveTo)}`:_lpVersionUpcoming(p)?` — from ${Utils.formatDate(p.effectiveFrom)}`:'';
-  select.innerHTML='<option value="">— Select an active program —</option>'+programs.map(p=>`<option value="${Utils.esc(p.id)}">${Utils.esc(p.code||'')} · ${Utils.esc(p.title)} · ${Utils.esc(_lpVerLabel(p))} (${Utils.esc(p.deliveryType)})${Utils.esc(dates(p))}</option>`).join('');
+  const date=document.getElementById('td-new-date')?.value||'', was=keep||select.value, family=was?_lpFamilyId(LearningProgramDB.byId(was)||{}):'';
+  const esc=Utils.esc, rows=_tdProgramsForDate(date);
+  select.innerHTML='<option value="">— Select a program —</option>'+rows.map(({p,any})=>p
+    ?`<option value="${esc(p.id)}">${esc(p.code||'')} · ${esc(p.title)} · ${esc(_lpVerLabel(p))}${!date&&_lpVersionUpcoming(p)?` — from ${esc(Utils.formatDate(p.effectiveFrom))}`:''}</option>`
+    :`<option value="" disabled>${esc(any.code||'')} · ${esc(any.title)} — no version on this date</option>`).join('');
+  const same=rows.find(x=>x.p&&_lpFamilyId(x.p)===family);
+  select.value=same?same.p.id:'';
+  _tdNewProgramSummary();
+}
+function _tdNewDateChanged(){ document.getElementById('td-type-pick-error')?.classList.add('hidden'); _tdPopulateInternalPrograms(); }
+function _tdNewProgramSummary(){
+  const box=document.getElementById('td-new-summary'); if(!box) return;
+  const p=LearningProgramDB.byId(document.getElementById('td-ilt-program')?.value||''), date=document.getElementById('td-new-date')?.value||'';
+  if(!p){ box.innerHTML='<p style="font-size:12px;color:var(--text2);line-height:1.5;margin:8px 0 0">The program supplies the title, duration, agenda, evaluations and checklist. The facilitator, venue and time are entered next.</p>'; return; }
+  const esc=Utils.esc, slt=['SLT','Self-led'].includes(p.deliveryType), n=_tdAccreditedFor(p.id,date).length, enroll=_tdEnrollBy(p,date), parts=Number(p.deliveryParts)||1;
+  const row=(l,v,warn)=>`<div style="display:grid;grid-template-columns:112px 1fr;gap:8px;padding:5px 0;font-size:12.5px"><span style="color:var(--text2)">${l}</span><span style="color:${warn?'#92400e':'var(--text)'};font-weight:${warn?500:600}">${v}</span></div>`;
+  const off=date&&!_tdIsWorkDay(date);
+  box.innerHTML=`<div style="margin-top:12px;border:1px solid var(--border);border-radius:10px;padding:8px 14px;background:#f8fafc">
+    ${row('Version',`${esc(_lpVerLabel(p))}${date?` <span style="font-weight:400;color:var(--text2)">applies on ${esc(Utils.formatDate(date))}</span>`:''}`)}
+    ${row('Duration',`${esc(_lpDurationText(_lpDesignTime(p).during))}${parts>1?` in ${parts} parts`:''}`)}
+    ${row('Audience',esc(_lpAudText(p)),!_lpAudSet(p))}
+    ${slt?'':row('Facilitators',n?`${n} accredited`:'None accredited yet. Add one to the program before confirming the schedule.',!n)}
+    ${enroll?row('Pre-work',enroll.by?`Enroll participants by ${esc(Utils.formatDate(enroll.by))}`:`Enroll participants at least 2 working days before it is due`):''}
+    ${off?row('Note',`${esc(Utils.formatDate(date))} is a weekend or holiday.`,true):''}
+  </div>`;
+}
+/* The people who may facilitate this program: its accredited list, on the date of the training. Everyone
+   with a LEAP account is L&D; people from the SME & External Contacts list make a session SME-led. */
+function _tdAccreditedFor(programId,date){
+  const p=LearningProgramDB.byId(programId); if(!p) return [];
+  const on=date||_todayStr();
+  return LpPeopleDB.forFamily(_lpFamilyId(p),'facilitator').filter(r=>r.accreditationStatus==='accredited'&&(!r.expiresOn||r.expiresOn>=on)&&(!r.accreditedOn||r.accreditedOn<=on||r.accreditedOn<=_todayStr()))
+    .map(r=>({value:r.profileId||('ct:'+r.contactId),external:!r.profileId,...(({name,sub,inactive})=>({name,sub,inactive}))(_lpPerson(r))})).filter(x=>!x.inactive).sort((a,b)=>a.external-b.external||a.name.localeCompare(b.name));
+}
+/* Pre-work: participants need to be enrolled before the first pre-training activity is due. Two working
+   days, skipping weekends and holidays. A recommended date only - it never blocks and is never "late". */
+function _tdEnrollBy(p,start){
+  if(!p||!_lpPhasePlan(p)?.preEnabled) return null;
+  const rows=_lpDesignRows(p,'pre'); if(!rows.length) return null;
+  if(!start) return {by:'',first:''};
+  const lead=Math.max(0,...rows.map(r=>Number(_lpDesignDueValue('pre',r))||0)), first=_tdl3AddDays(start,-lead);
+  let by=first, n=0; while(n<2){ by=_tdl3AddDays(by,-1); if(_tdIsWorkDay(by)) n++; }
+  return {by,first};
+}
+function _tdEnrollNote(s){
+  if(['completed','cancelled'].includes(s.status)) return '';
+  const e=_tdEnrollBy(_tdPlanProgram(s),s.trainingDate); if(!e?.by) return '';
+  return `<p style="margin:12px 0 0;padding:9px 12px;border-radius:8px;background:#fff8ea;font-size:12.5px;color:#6b3f06"><strong>Pre-work:</strong> enroll participants by ${Utils.esc(Utils.formatDate(e.by))}. The first pre-training activity is due ${Utils.esc(Utils.formatDate(e.first))}.</p>`;
 }
 function _tdSetTrainingType(type){
   _tdNewTrainingType=type;
@@ -18964,7 +19014,7 @@ function _tdCreateFromProgramPick(){
   const p=id?LearningProgramDB.byId(id):null;
   if(!p||p.status!=='active'){
     const el=document.getElementById('td-type-pick-error');
-    if(el){el.textContent='Select an active Learning Program to continue.';el.classList.remove('hidden');}
+    if(el){el.textContent='Select a program to continue.';el.classList.remove('hidden');}
     return;
   }
   const type=['SLT','Self-led'].includes(p.deliveryType)?'Self-led':p.deliveryType==='VILT'?'VILT':'ILT';
@@ -19050,6 +19100,8 @@ async function _tdCreateFromTypePick(deliveryType,programId=''){
     closeModal('td-type-pick');
     openTrainingDetail(rec.id);
     tdDetailToggleEdit();
+    const firstDay=program?document.getElementById('td-new-date')?.value:'', dayInput=document.getElementById('tdd-part-date-0');
+    if(firstDay&&dayInput){ dayInput.value=firstDay; _tddFacilitatorDateChanged(); }   // v5.65: carried over; saved with the rest of the form
   }catch(e){
     if(errEl){ errEl.textContent=e.message||'Could not create the training record. Please try again.'; errEl.classList.remove('hidden'); }
   }
@@ -19232,7 +19284,9 @@ async function tdDetailSave(statusChoice,trigger){
   // Ad-hoc (2026-08-13, per Sandra): shares the Trainer/Co-Facilitator/Guest-fallback fields with
   // 'trainer' (ILT/VILT) -- treated the same as 'trainer' everywhere below for those fields.
   const trainerSelVal=document.getElementById('tdd-trainer')?.value||'';
-  const isGuestTrainer=(grp==='trainer'||grp==='adhoc')&&trainerSelVal==='__SME__';
+  const isGuestTrainer=(grp==='trainer'||grp==='adhoc')&&_tdIsSmeChoice(trainerSelVal);
+  const pickedGuest=iltLayout&&isGuestTrainer?(document.getElementById('tdd-trainer').selectedOptions[0]?.dataset.name||null):null;   // v5.65
+  const smeLedPick=iltLayout&&isGuestTrainer;
   // Same Guest fallback pattern extended to Co-Facilitator (Phase46, 2026-08-06): mutually
   // exclusive with coFacilitatorId.
   const cofacSelVal=document.getElementById('tdd-cofacilitator')?.value||'';
@@ -19262,7 +19316,7 @@ async function tdDetailSave(statusChoice,trigger){
     sessionDates:effectiveDateMode==='specific'?specificDatesSorted:[],
     deliveryPartDates:programSession?deliveryPartDates:s.deliveryPartDates,
     trainerId:((grp==='trainer'||grp==='adhoc')&&!isGuestTrainer)?(trainerSelVal||null):null,
-    guestTrainerName:((grp==='trainer'||grp==='adhoc')&&isGuestTrainer)?(document.getElementById('tdd-guest-name')?.value.trim()||null):null,
+    guestTrainerName:((grp==='trainer'||grp==='adhoc')&&isGuestTrainer)?(pickedGuest||document.getElementById('tdd-guest-name')?.value.trim()||null):null,
     ownerId:grp==='owner'?(document.getElementById('tdd-owner')?.value||null):null,
     // Facilitator Name removed entirely for External (2026-08-13, per Sandra) -- the field no
     // longer exists in this form; L&D Owner (below) covers accountability instead.
@@ -19270,8 +19324,8 @@ async function tdDetailSave(statusChoice,trigger){
     trainingProvider:grp==='external'?(document.getElementById('tdd-provider')?.value.trim()||''):null,
     // L&D Owner (2026-08-13, per Sandra): accountable internal team member for External sessions.
     ldOwnerId:grp==='external'?(document.getElementById('tdd-ldowner')?.value||null):null,
-    coFacilitatorId:((grp==='trainer'||grp==='adhoc')&&!isGuestCofac)?(cofacSelVal||null):null,
-    coFacilitatorGuestName:((grp==='trainer'||grp==='adhoc')&&isGuestCofac)?(document.getElementById('tdd-cofacilitator-guest-name')?.value.trim()||null):null,
+    coFacilitatorId:smeLedPick?(document.getElementById('tdd-accountable')?.value||null):((grp==='trainer'||grp==='adhoc')&&!isGuestCofac)?(cofacSelVal||null):null,
+    coFacilitatorGuestName:!smeLedPick&&((grp==='trainer'||grp==='adhoc')&&isGuestCofac)?(document.getElementById('tdd-cofacilitator-guest-name')?.value.trim()||null):null,
     ..._tdResolveVenue('tdd'),
     audience:grp==='adhoc'?[]:_readMultiSelect('tdd-audience'),
     // Expected/Maximum Participants (2026-08-13, per Sandra): not collected for External.
@@ -19332,7 +19386,6 @@ async function tdDetailSave(statusChoice,trigger){
     d.reportRequired=!isSmeLed;
     d.reportWaiverReason=isSmeLed?'sme_led':null;
     d.reportWaiverNote=null;
-    if(isSmeLed&&s.smeObservationRequired==null) d.smeObservationRequired=true; // v5.20f: default to observed
   }else if(_rrEl&&!_rrEl.disabled&&(deliveryType==='ILT'||deliveryType==='VILT')){
     const v=_rrEl.value;
     d.reportRequired=v==='yes'; d.reportWaiverReason=v==='yes'?null:v;
@@ -19344,6 +19397,8 @@ async function tdDetailSave(statusChoice,trigger){
       if(iltLayout) errs.push(message); else{ toast(message,'error'); return; }
     }
   }
+  if(smeLedPick&&d.reportRequired===false||smeLedPick&&d.reportRequired==null&&_tdReportWaived(s)) d.smeObservationRequired=document.getElementById('tdd-sme-mode')?.value!=='independent';   // v5.65
+  if(smeLedPick&&!d.coFacilitatorId&&d.status!=='tentative'&&d.status!=='cancelled') errs.push('Choose the accountable L&D person for this SME-led session.');
   // L3 due date: recomputed off THIS save's own dates whenever required and not yet completed, so
   // editing End Date later keeps it in sync; frozen once l3CompletedAt is set (a completed
   // evaluation shouldn't silently reschedule itself) -- see _tdl3ComputeDueDate.
@@ -19401,7 +19456,7 @@ async function tdDetailSave(statusChoice,trigger){
   // Guest Trainer fallback (Phase38 item 1): either a real system-user Trainer OR a Guest
   // Trainer Name is required for ILT/VILT sessions, not neither (replaces the old unconditional
   // "!d.trainerId" check). Ad-hoc (2026-08-13) shares this same Trainer requirement.
-  if((grp==='trainer'||grp==='adhoc') && !d.trainerId && !d.guestTrainerName) errs.push('Please select a Trainer, or enter a Guest Trainer Name.');
+  if((grp==='trainer'||grp==='adhoc') && !d.trainerId && !d.guestTrainerName) errs.push(iltLayout?'Choose an accredited facilitator.':'Please select a Trainer, or enter a Guest Trainer Name.');
   if(grp==='owner' && !d.ownerId) errs.push('Please select an Owner.');
   if(grp==='external' && !d.trainingProvider) errs.push('Please enter the Training Provider.');
   if(_tdShowsModality(deliveryType) && !d.modalityId) errs.push('Delivery Method is required for ILT, External, and Ad-hoc sessions.');
@@ -19664,8 +19719,7 @@ function _tdcklScheduleAutoItem(s){
     phase:'pre', mandatory:true, timelineDays:0, notes:[], custom:false,
     _i:null, _auto:true, _kind:'schedule', _target:null,
     _status:at?'completed':'not_started',
-    _timing:at?'On time':'Pending',
-    _automaticEvent:at?{action:'auto',at,actorId:s.confirmedBy||null,dueOn:null,result:'on_time'}:null};
+    _automaticEvent:at?{action:'auto',at,actorId:s.confirmedBy||null}:null};
 }
 
 // Roster received control (2026-12-10). Only rendered once roster_confirmed_on exists on the
@@ -19709,36 +19763,18 @@ function _tdcklItemsWithStatus(s,row){
     if(!verified) return [task];
     if(lastEvent?.dueOn&&['done','waived'].includes(it.completionState)) task._target=lastEvent.dueOn;
 
+    /* v5.65 (2026-12-22, per Sandra): the checklist is a working list, not a measure. Items are done or
+       open against a RECOMMENDED date; nothing here says late, overdue, on time or missed. What the
+       database recorded about timing before today is kept in the stored events and is simply not shown. */
     if(kind==='assessment'&&!_tdaHasAssessment(s)){
       task._status='na';
     }else if(kind){
       const at=kind==='report'?(reportDone?report.checklistSubmittedAt:null):(s.status==='completed'?s.deliveryFinalizedAt:null);
       const actor=kind==='report'?report?.checklistSubmittedBy:s.deliveryFinalizedBy;
       const legacy=kind==='report'?reportDone:s.status==='completed'&&!s.deliveryFinalizedAt;
-      const late=at&&target&&_mnlDateOf(at)>target;
-      task._timing=at?(late?'Late':'On time'):legacy?'Historical':target&&_todayStr()>target?'Overdue':'Pending';
-      task._status=at||legacy?'completed':target&&_todayStr()>target?'pending':'not_started';
-      task._automaticEvent=at?{action:'auto',at,actorId:actor,dueOn:target,result:late?'late':'on_time'}:null;
-    }else if(it.completionState==='waiver_requested'){
-      task._timing=it.deadlineMissed||target&&_todayStr()>target?'Overdue':'Pending';
-      task._status='pending';
-    }else if(it.isNA){
-      task._timing=it.deadlineMissed?'Deadline missed':'';
-    }else if(it.completedOn){
-      task._timing=it.completionResult==='on_time'?'On time':it.completionResult==='late'?'Late':'Self-reported';
-    }else{
-      const overdue=it.deadlineMissed||target&&_todayStr()>target;
-      task._timing=overdue?'Overdue':'Pending';
-      task._status=overdue?'pending':'not_started';
-    }
-    // Late roster (2026-12-10): a roster-dependent item whose confirmed list arrived after its
-    // target was never actionable in time, so it reads Late roster rather than Overdue/Late and
-    // the delay sits with the requesting department. Timing only -- the item's status and the
-    // stored deadlineMissed flag are left exactly as they are.
-    if(_tdcklIsRosterItem(task)&&['Overdue','Late'].includes(task._timing)){
-      const rosterOn=_tdcklRosterDate(s);
-      if(rosterOn&&task._target&&rosterOn>task._target) task._timing='Late roster';
-    }
+      task._status=at||legacy?'completed':'not_started';
+      task._automaticEvent=at?{action:'auto',at,actorId:actor}:null;
+    }else if(!it.isNA&&!it.completedOn) task._status='not_started';
     return [task];
   });
 }
@@ -19816,23 +19852,16 @@ function _tdcklOpenHistory(rowId,itemIndex){
   document.getElementById('tdckl-history-thread').innerHTML=events.reverse().map(e=>`<li>
     <strong>${labels[e.action]||'Updated'}</strong>
     <p>${Utils.esc(_tdcklWhen(e.at))}${e.actorId?` · ${Utils.esc(_lpName(e.actorId)||'')}`:''}</p>
-    ${e.dueOn?`<p>Due ${Utils.esc(Utils.formatDate(e.dueOn))}${e.deadlineMissed?' · Deadline missed':''}</p>`:''}
     ${e.reason?`<p>${Utils.esc(e.reason)}</p>`:''}
   </li>`).join('');
   document.getElementById('tdckl-history').showModal();
-}
-
-function _tdcklTimingHtml(it){
-  const timing=it._timing;
-  const color=['Late','Overdue','Deadline missed','Late roster'].includes(timing)?'#854d0e':timing==='On time'?'#166534':'var(--text2)';
-  return `<span class="tdckl-timing" style="color:${color}">${Utils.esc(timing||'—')}</span>`;
 }
 
 function _tdcklConfirmStatus(rowId,itemIndex,action,button){
   const item=SessionChecklistDB.byId(rowId)?.items?.[itemIndex];
   if(!item||_tdcklWritesInFlight.has(rowId)) return;
   const completing=action==='done';
-  const message=completing?'Did you complete this item today? Choose Continue to record today’s date and time.'
+  const message=completing?'Mark this as done? LEAP records today as the date you marked it.'
     :'Reopening clears the current completion date. The previous completion stays in History. When you mark it complete again, LEAP records a new date and time.';
   confirm$(completing?'Mark checklist item complete':'Reopen checklist item',
     `<p><strong>${Utils.esc(item.task)}</strong></p><p>${message}</p>`,
@@ -20072,7 +20101,6 @@ function _tdcklTargetDateLabel(s,phase,timelineDays){
 function _tdcklComputeStatus(it,targetDateStr){
   if(it.isNA) return 'na';
   if(it.completedOn) return 'completed';
-  if(targetDateStr && _todayStr()>=targetDateStr) return 'pending';
   return 'not_started';
 }
 // Lock guardrail (2026-08-07, round 5, per Sandra): once a phase locks, its items can no longer be
@@ -20354,8 +20382,7 @@ function _tdcklLegendHtml(){
   return `<div style="display:flex;align-items:center;gap:16px;font-size:11.5px;color:var(--text3);flex-wrap:wrap">
     <span style="font-weight:600;color:var(--text2)">Legend:</span>
     <span style="display:flex;align-items:center;gap:4px">${_tdIconSvg('check','#15803d',15)} Completed</span>
-    <span style="display:flex;align-items:center;gap:4px">${_tdIconSvg('clock','#b45309',15)} Pending</span>
-    <span style="display:flex;align-items:center;gap:4px"><svg width="15" height="15" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#64748b" stroke-width="1.6"/></svg> Not Started</span>
+    <span style="display:flex;align-items:center;gap:4px"><svg width="15" height="15" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#64748b" stroke-width="1.6"/></svg> Not done yet</span>
     <span style="display:flex;align-items:center;gap:4px"><span class="badge" style="background:#f8fafc;color:#94a3b8;font-size:9.5px">N/A</span> Not Applicable</span>
     <span style="display:flex;align-items:center;gap:4px;color:#dc2626;font-weight:700">* <span style="color:var(--text3);font-weight:400">Mandatory</span></span>
     <span style="display:flex;align-items:center;gap:4px">${_tdIconSvg('lock','#64748b',15)} Locked</span>
@@ -20379,7 +20406,6 @@ function _tdcklBoardHtml(s,row){
   const withStatus=autoSchedule?[autoSchedule,..._tdcklItemsWithStatus(s,row)]:_tdcklItemsWithStatus(s,row);
   const overallApplicable=withStatus.filter(it=>it._status!=='na').length;
   const overallCompleted=withStatus.filter(it=>it._status==='completed').length;
-  const overallPct=overallApplicable>0?Math.round((overallCompleted/overallApplicable)*100):0;
   const cols=CKTPL_PHASES.map(p=>{
     const colItems=withStatus.filter(it=>(it.phase||'pre')===p.id);
     const applicable=colItems.filter(it=>it._status!=='na').length;
@@ -20405,14 +20431,13 @@ function _tdcklBoardHtml(s,row){
           ${verified?_tdcklVerifiedStatusHtml(row,it,locked):`<span>${iconHtml}</span>`}
         </td>
         ${verified?`
-          <td style="padding:6px 4px;vertical-align:top">${_tdcklTimingHtml(it)}</td>
           <td style="padding:6px 4px;vertical-align:top">${it._auto?'':_tdcklActionsHtml(s,row,it,locked)}</td>
         `:`
           <td style="padding:6px 4px;vertical-align:top;white-space:nowrap"><input type="date" class="form-control" style="font-size:11px;padding:3px 5px;width:118px" value="${completedOnVal}" ${(it.isNA||locked)?'disabled':''} onchange="_tdcklSetCompletedOn('${row.id}',${it._i},this.value)"></td>
           <td style="padding:6px 2px;vertical-align:top">${remove}</td>
         `}
       </tr>`;
-    }).join(''):`<tr><td colspan="${verified?7:6}" style="font-size:11.5px;color:var(--text3);padding:10px 4px">No items in this phase.</td></tr>`;
+    }).join(''):`<tr><td colspan="6" style="font-size:11.5px;color:var(--text3);padding:10px 4px">No items in this phase.</td></tr>`;
     const lockBadge=locked?`<span title="Locked -- no further edits allowed for this phase" style="display:inline-flex;align-items:center;gap:3px;font-size:9.5px;font-weight:700;color:#64748b;background:#f1f5f9;padding:2px 6px;border-radius:4px;margin-left:6px">${_tdIconSvg('lock','#64748b',10)} LOCKED</span>`:'';
     return `<div>
       <div style="background:${p.bg};border-radius:8px 8px 0 0;padding:10px 12px">
@@ -20435,10 +20460,10 @@ function _tdcklBoardHtml(s,row){
           <thead><tr style="border-bottom:1px solid var(--border-lt)">
             <th style="text-align:left;font-size:10px;color:var(--text3);padding:4px;width:22px">#</th>
             <th style="text-align:left;font-size:10px;color:var(--text3);padding:4px">Checklist Item</th>
-            <th style="text-align:left;font-size:10px;color:var(--text3);padding:4px">Target Date</th>
+            <th style="text-align:left;font-size:10px;color:var(--text3);padding:4px">Recommended Date</th>
             ${verified?'<th style="text-align:left;font-size:10px;color:var(--text3);padding:4px">Completion Date</th>':''}
             <th style="text-align:left;font-size:10px;color:var(--text3);padding:4px">Status</th>
-            <th style="text-align:left;font-size:10px;color:var(--text3);padding:4px">${verified?'Timing':'Completed On'}</th>
+            ${verified?'':'<th style="text-align:left;font-size:10px;color:var(--text3);padding:4px">Completed On</th>'}
             <th style="text-align:left;font-size:10px;color:var(--text3);padding:4px">${verified?'Actions':''}</th>
           </tr></thead>
           <tbody>${rowsHtml}</tbody>
@@ -20447,16 +20472,7 @@ function _tdcklBoardHtml(s,row){
       </div>
     </div>`;
   }).join('');
-  const overallCounts={not_started:0,pending:0,completed:0,na:0};
-  withStatus.forEach(it=>{ overallCounts[it._status]=(overallCounts[it._status]||0)+1; });
-  const summaryRow=`<div style="display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center;margin:14px 0 4px">
-    ${_tdcklProgressRing(overallPct)}
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
-      ${_tdaKpiCard('check','var(--green)','Completed',overallCounts.completed)}
-      ${_tdaKpiCard('clock','var(--amber)','Pending',overallCounts.pending)}
-      ${_tdaKpiCard('x','#64748b','Not Started',overallCounts.not_started)}
-    </div>
-  </div>`;
+  const summaryRow=`<p style="margin:10px 0 0;font-size:12.5px;color:var(--text2)"><strong style="color:var(--text)">${overallCompleted} of ${overallApplicable} done.</strong> Mark an item when you have actually completed it. Dates are recommended only.</p>`;
   return `<div class="card" style="padding:18px 20px">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:6px;flex-wrap:wrap">
       <div>
@@ -23763,7 +23779,6 @@ function _tdOverviewChecklistWidget(s){
   const withStatus=_tdcklItemsWithStatus(s,row);
   const overallApplicable=withStatus.filter(it=>it._status!=='na').length;
   const overallCompleted=withStatus.filter(it=>it._status==='completed').length;
-  const overallPct=overallApplicable>0?Math.round((overallCompleted/overallApplicable)*100):0;
   const phaseCells=CKTPL_PHASES.map(p=>{
     const colItems=withStatus.filter(it=>(it.phase||'pre')===p.id);
     const applicable=colItems.filter(it=>it._status!=='na').length;
@@ -23784,7 +23799,7 @@ function _tdOverviewChecklistWidget(s){
         <span style="font-weight:400;color:var(--text3);font-size:12px"> — ${Utils.esc(row.templateTitle||'')}</span>
       </div>
       <div style="display:flex;align-items:center;gap:12px">
-        <span style="font-size:12.5px;font-weight:700;color:var(--text2)">${overallPct}% complete</span>
+        <span style="font-size:12.5px;font-weight:700;color:var(--text2)">${overallCompleted} of ${overallApplicable} done</span>
         ${goLink}
       </div>
     </div>
@@ -23912,7 +23927,7 @@ function _tdLinkedScheduleCard(s,editing,iltSetup=false){
       return `<div style="border:1px solid var(--border-lt);border-radius:10px;padding:12px 14px;background:#fff">
         ${partHeader}
         <div class="td-linked-part-fields" style="display:grid;grid-template-columns:1.25fr .9fr .9fr;gap:8px">
-          <label class="form-label" style="font-size:10.5px;margin:0">Date<input type="date" id="tdd-part-date-${i}" class="form-control" style="margin-top:4px;font-size:12px;padding:6px 8px" value="${Utils.esc(date)}"></label>
+          <label class="form-label" style="font-size:10.5px;margin:0">Date<input type="date" id="tdd-part-date-${i}" ${i===0?'onchange="_tddFacilitatorDateChanged()"':''} class="form-control" style="margin-top:4px;font-size:12px;padding:6px 8px" value="${Utils.esc(date)}"></label>
           <label class="form-label" style="font-size:10.5px;margin:0">Start Time<input type="time" id="tdd-part-start-${i}" class="form-control" style="margin-top:4px;font-size:12px;padding:6px 8px" value="${Utils.esc(start)}" oninput="_tddAutoPartEnd(${i},${minutes})" onchange="_tddAutoPartEnd(${i},${minutes})"></label>
           <label class="form-label" style="font-size:10.5px;margin:0">End Time <span style="font-weight:400;color:var(--text3)">(auto)</span><input type="time" id="tdd-part-end-${i}" class="form-control" style="margin-top:4px;font-size:12px;padding:6px 8px;background:#f8fafc" value="${Utils.esc(end)}" readonly></label>
         </div>
@@ -23932,6 +23947,7 @@ function _tdLinkedScheduleCard(s,editing,iltSetup=false){
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">${_tdHeadIcon('cal','amber')}<div style="font-weight:700;font-size:15px">Session Schedule</div><span style="font-size:11.5px;color:var(--text3)">${historical?'Historical schedule reference.':iltSetup?'':'Set the date and start time for each delivery part.'}</span></div>
     ${legacyNote}
     <div class="td-linked-schedule-grid" style="display:grid;grid-template-columns:repeat(${plan.length===1?1:2},minmax(0,1fr));gap:12px">${parts}</div>
+    ${historical?'':_tdEnrollNote(s)}
   </div>`;
 }
 
@@ -23955,6 +23971,19 @@ function _tdRecordingAccessHtml(s){
   return `<span style="color:var(--text3);font-weight:500">${_tdIsHistoricalMappedSession(s)?'Not recorded':'Not added'}</span>`;
 }
 
+/* v5.65: a new session starts with the audience names that match the program's job levels and departments.
+   The two lists are kept separately, so the program's own wording is always shown under the field. */
+function _tdProgramAudience(s){
+  const p=_tdPlanProgram(s); if(!p||!_lpAudSet(p)) return [];
+  const norm=x=>String(x||'').trim().toLowerCase(), names=_audienceOptionNames();
+  if(p.audienceAllLevels===true&&p.audienceAllDepartments===true) return names.filter(n=>/^all( employees| staff)?$/.test(norm(n)));
+  const want=new Set([...(p.audienceAllLevels===true?[]:(p.audienceLevelIds||[]).map(_lpReqLevelName)),...(p.audienceAllDepartments===true?[]:(p.audienceDepartmentIds||[]).map(id=>Sel.nameOf(Store.DEPARTMENTS,id)))].map(norm).filter(Boolean));
+  return names.filter(n=>want.has(norm(n)));
+}
+function _tdProgramAudienceNote(s){
+  const p=_tdPlanProgram(s); if(!p||!_lpAudSet(p)) return '';
+  return `<div style="font-size:12px;color:var(--text2);margin-top:4px">Program audience: ${Utils.esc(_lpAudText(p))}</div>`;
+}
 function _tdLinkedSessionInfoCard(s,editing,iltLayout=false){
   const iltSetup=iltLayout&&s.status==='tentative';
   const statusVal=s.status||'tentative';
@@ -23986,24 +24015,26 @@ function _tdLinkedSessionInfoCard(s,editing,iltLayout=false){
   const facilitatorControl=`${field('Facilitator',`<select id="tdd-trainer" class="form-control ${isGuest?'hidden':''}" style="${small}" onchange="_tddTrainerSelectChange()"><option value="">— Select Trainer —</option></select><div id="tdd-guest-name-wrap" class="${isGuest?'':'hidden'}"><input id="tdd-guest-name" class="form-control" style="${small}" value="${Utils.esc(s.guestTrainerName||'')}" placeholder="Guest Facilitator"><button type="button" class="btn btn-ghost btn-xs" onclick="_tddClearGuestTrainer()">Choose from list</button></div>`)}`;
   const deliveryMethod=`${field('Delivery Method',`<select id="tdd-modalityid" class="form-control" style="${small}"><option value="">— Select —</option></select>`)}`;
   const venueControl=`${field('Venue / Location',`<select id="tdd-venue" class="form-control" style="${small}" onchange="_toggleVenueOtherWrap('tdd')"><option value="">— Select Venue —</option></select><div class="hidden" id="tdd-venue-other-wrap" style="margin-top:6px"><input type="text" id="tdd-venue-other" class="form-control" style="${small}" value="${Utils.esc(s.venueOtherName||'')}" placeholder="Enter venue name"></div>`)}`;
-  const audienceControl=`${field('Audience',_audienceMultiSelectHtml('tdd-audience',s.audience||[],small))}`;
+  const audienceControl=`${field('Audience',_audienceMultiSelectHtml('tdd-audience',iltSetup&&!(s.audience||[]).length?_tdProgramAudience(s):(s.audience||[]),small)+_tdProgramAudienceNote(s))}`;
   const cofacilitator=`${field('Co-Facilitator (Optional)',`<select id="tdd-cofacilitator" class="form-control ${isGuestCofac?'hidden':''}" style="${small}" onchange="_tddCofacSelectChange()"><option value="">— None —</option></select><div id="tdd-cofacilitator-guest-wrap" class="${isGuestCofac?'':'hidden'}"><input id="tdd-cofacilitator-guest-name" class="form-control" style="${small}" value="${Utils.esc(s.coFacilitatorGuestName||'')}" placeholder="Guest Co-Facilitator"><button type="button" class="btn btn-ghost btn-xs" onclick="_tddClearCofacGuest()">Choose from list</button></div>`)}`;
   const notes=`${field('Session Notes (Optional)',`<textarea id="tdd-session-notes" class="form-control" rows="3" style="${small}" placeholder="Add session-specific notes or context...">${Utils.esc(s.sessionNotes||'')}</textarea>`)}`;
   const statusControl=`${field('Status',`<select id="tdd-status" class="form-control" style="${small}" onchange="_tddStatusChanged()"><option value="tentative" ${statusVal==='tentative'?'selected':''}>Tentative</option><option value="scheduled" ${statusVal==='scheduled'?'selected':''}>Scheduled</option>${statusVal==='completed'?'<option value="completed" selected>Completed</option>':''}<option value="cancelled" ${statusVal==='cancelled'?'selected':''}>Cancelled</option></select>${_tdCancelReasonHtml({...s,status:statusVal},`style="${small}"`)}`)}`;
   const recordingControl=`<div style="grid-column:span 2">${field((s.deliveryType==='ILT'||s.deliveryType==='VILT')&&!_tdReportWaived(s)?'Recording Link *':'Recording Link (Optional)',`<input type="url" id="tdd-recording" class="form-control" style="${small}" value="${Utils.esc(s.recordingLink||'')}" placeholder="Enter recording or Teams/Drive link"><div style="font-size:10px;color:var(--text3);margin-top:4px">${(s.deliveryType==='ILT'||s.deliveryType==='VILT')&&!_tdReportWaived(s)?'Required before Delivery Complete.':'Add when a recording is available.'}</div>`)}</div>`;
-  const facilitatorAtLoad=s.trainerId||(isGuest?'__SME__':'');
+  const facilitatorAtLoad=s.trainerId||(isGuest?_tdFacilitatorOptions(s).find(x=>x.external&&x.name===s.guestTrainerName)?.value||'__SME__':'');
   const initialReportLabel=iltSetup?_tdIltReportModeLabel(_tdIltFacilitatorReportMode(facilitatorAtLoad)):_tdReportReqLabel(s);
   if(iltLayout) return `<section class="card td-ilt-booking" aria-labelledby="td-ilt-booking-title">
     <div class="td-hh">${_tdHeadIcon('users','green')}<h3 id="td-ilt-booking-title">Booking Details</h3></div>
     ${iltSetup?'<p class="td-ilt-muted">Required to confirm the schedule.</p>':''}
     <div class="td-ilt-booking-fields">${facilitatorControl}${deliveryMethod}${venueControl}${audienceControl}</div>
+    ${_tdFacilitatorNote(s)}
+    ${_tdSmeLedBlock(s,small)}
     <div class="td-ilt-report-field"><span class="form-label">Training Report</span>
       <output id="tdd-ilt-report-mode" class="td-ilt-report-value" aria-label="Training Report" data-facilitator="${Utils.esc(facilitatorAtLoad)}" data-initial="${Utils.esc(initialReportLabel)}" data-follow="${iltSetup?'always':_tdIltReportModeCanFollowFacilitator(s)?'change':'no'}">${Utils.esc(initialReportLabel)}</output>
     </div>
     ${iltSetup?'':`<div class="td-ilt-booking-fields">${recordingControl}</div>`}
     <details class="td-ilt-optional"${s.coFacilitatorId||s.coFacilitatorGuestName||s.sessionNotes||s.status==='cancelled'?' open':''}>
       <summary>Optional Details</summary>
-      <div class="td-ilt-booking-fields">${cofacilitator}${iltSetup?'':statusControl}<div class="td-ilt-wide">${notes}</div></div>
+      <div class="td-ilt-booking-fields"><div id="tdd-cofac-field">${cofacilitator}</div>${iltSetup?'':statusControl}<div class="td-ilt-wide">${notes}</div></div>
     </details>
   </section>`;
   return `<div class="card" style="padding:18px 20px;height:100%;box-sizing:border-box">
@@ -24075,7 +24106,53 @@ function _tdIsLinkedIltSession(s){
 
 function _tdIltFacilitatorReportMode(selectedFacilitator){
   if(!selectedFacilitator) return '';
-  return selectedFacilitator==='__SME__'?'sme_led':'yes';
+  return _tdIsSmeChoice(selectedFacilitator)?'sme_led':'yes';
+}
+/* v5.65 (2026-12-22, per Sandra - P2): only the program's accredited facilitators are offered. Anyone else is
+   added as accredited in the program first. Whoever is already on the session stays selectable, so opening an
+   older booking never drops its facilitator. External people are held as `ct:<contact id>` and saved, as
+   before, as the session's guest facilitator name. */
+function _tdIsSmeChoice(v){ return v==='__SME__'||String(v||'').startsWith('ct:'); }
+function _tdFacilitatorDate(s){ return document.getElementById('tdd-part-date-0')?.value||s.trainingDate||''; }
+function _tdFacilitatorOptions(s,date){
+  const list=_tdAccreditedFor(s.programId,date??s.trainingDate);
+  if(s.trainerId&&!list.some(x=>x.value===s.trainerId)){ const u=DB.byId(s.trainerId); list.push({value:s.trainerId,name:u?`${u.firstName} ${u.lastName}`:'Unknown user',external:false,current:true}); }
+  if(!s.trainerId&&s.guestTrainerName&&!list.some(x=>x.external&&x.name===s.guestTrainerName)) list.push({value:'__SME__',name:s.guestTrainerName,external:true,current:true});
+  return list;
+}
+function _tdFacilitatorNote(s,date){
+  const none=!_tdAccreditedFor(s.programId,date??s.trainingDate).length;
+  return `<p id="tdd-fac-note" style="margin:10px 0 0;padding:9px 12px;border-radius:8px;font-size:12.5px;${none?'background:#fff8ea;color:#6b3f06':'background:#f8fafc;color:var(--text2)'}">${none?'<strong>This program has no accredited facilitator yet.</strong> Add one to confirm the schedule. You can save as Tentative for now.':'Only accredited facilitators are listed. To use someone else, add them as an accredited facilitator first.'}
+    <a href="javascript:void(0)" onclick="_tdGoAddFacilitator('${Utils.esc(s.programId)}')" style="color:var(--pri);font-weight:600;text-decoration:none;white-space:nowrap">Add accredited facilitator</a></p>`;
+}
+// The list follows the date in the form: someone whose accreditation ends before the training is not offered.
+function _tddFillFacilitators(s,value){
+  const sel=document.getElementById('tdd-trainer'); if(!sel) return;
+  const esc=Utils.esc, date=_tdFacilitatorDate(s), opts=_tdFacilitatorOptions(s,date);
+  sel.innerHTML='<option value="">— Select —</option>'+opts.map(x=>`<option value="${esc(x.value)}" data-name="${esc(x.name)}">${esc(x.name)}${x.current?' (current, not on the accredited list)':x.external?' (SME / external)':''}</option>`).join('');
+  sel.value=opts.some(x=>x.value===value)?value:'';
+  const note=document.getElementById('tdd-fac-note'); if(note) note.outerHTML=_tdFacilitatorNote(s,date);
+}
+function _tddFacilitatorDateChanged(){
+  const s=TrSessionDB.byId(_tdDetailId), sel=document.getElementById('tdd-trainer'); if(!s||!sel||!_tdIsLinkedIltSession(s)) return;
+  const was=sel.value, name=sel.selectedOptions[0]?.dataset.name||'';
+  _tddFillFacilitators(s,was);
+  if(was&&!sel.value) toast(`${name} is not accredited for that date. Choose another facilitator.`,'info');
+  _tddTrainerSelectChange();
+}
+function _tdGoAddFacilitator(programId){ guardedLeave(()=>{ showView('learning-programs'); lpOpen(programId); }); }
+/* SME-led: one L&D person answers for the session (stored as co-facilitator, which already carries the edit
+   rights and the SME Observation), and says whether the SME is observed or delivers independently. */
+function _tdSmeLedBlock(s,small){
+  const led=_tdReportWaived(s)||(!s.trainerId&&!!s.guestTrainerName), people=DB.all().filter(u=>u.isActive||u.id===s.coFacilitatorId).sort((a,b)=>(a.firstName+a.lastName).localeCompare(b.firstName+b.lastName));
+  return `<div id="tdd-sme-led" class="${led?'':'hidden'}" style="margin-top:12px;padding:12px;border:1px solid #c3e9d0;border-radius:10px;background:#effbf3">
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px">SME-led session</div>
+    <div class="td-ilt-booking-fields" style="margin-top:0">
+      <div><label class="form-label" for="tdd-accountable">Accountable L&amp;D Person *</label><select id="tdd-accountable" class="form-control" style="${small}"><option value="">— Select —</option>${people.map(u=>`<option value="${Utils.esc(u.id)}"${u.id===s.coFacilitatorId?' selected':''}>${Utils.esc(u.firstName+' '+u.lastName)}</option>`).join('')}</select></div>
+      <div><label class="form-label" for="tdd-sme-mode">SME Delivery</label><select id="tdd-sme-mode" class="form-control" style="${small}"><option value="observed"${s.smeObservationRequired===false?'':' selected'}>Observed by L&amp;D</option><option value="independent"${s.smeObservationRequired===false?' selected':''}>Delivers independently</option></select></div>
+    </div>
+    <div style="font-size:12px;color:var(--text2);margin-top:8px">Only survey results are needed after the session. Observed sessions also need the SME Observation.</div>
+  </div>`;
 }
 
 function _tdIltReportModeLabel(mode){
@@ -24095,6 +24172,9 @@ function _tddSyncIltSetupReport(){
   const useSelection=follow==='always'||(follow==='change'&&facilitator!==original);
   const mode=_tdIltFacilitatorReportMode(facilitator);
   control.textContent=useSelection?_tdIltReportModeLabel(mode):initial;
+  const sme=_tdIsSmeChoice(facilitator);
+  document.getElementById('tdd-sme-led')?.classList.toggle('hidden',!sme);
+  document.getElementById('tdd-cofac-field')?.classList.toggle('hidden',sme);
   const step=document.getElementById('td-ilt-report-step');
   if(step) step.textContent=(useSelection?mode==='sme_led':step.dataset.initialMode==='sme_led')?'Survey Results':'Training Report';
 }
@@ -25212,6 +25292,12 @@ function _tddPopulateEditDropdowns(s,ownerType){
       document.getElementById('tdd-guest-name-wrap')?.classList.add('hidden');
     }
   }
+  if(trainerSel&&_tdIsLinkedIltSession(s)){   // v5.65: accredited people only
+    const now=s.trainerId||(s.guestTrainerName?_tdFacilitatorOptions(s,_tdFacilitatorDate(s)).find(x=>x.external&&x.name===s.guestTrainerName)?.value||'':'');
+    _tddFillFacilitators(s,now);
+    trainerSel.classList.remove('hidden');
+    document.getElementById('tdd-guest-name-wrap')?.classList.add('hidden');
+  }
   const cofacSel=document.getElementById('tdd-cofacilitator');
   if(cofacSel){
     // Co-Facilitator options: full active roster (Phase P, 2026-08-12, per Sandra -- opened up
@@ -25294,7 +25380,7 @@ function _tddShowGuestTrainerInput(name){
 }
 function _tddTrainerSelectChange(){
   const sel=document.getElementById('tdd-trainer');
-  if(sel && sel.value==='__SME__') _tddShowGuestTrainerInput('');
+  if(sel && sel.value==='__SME__' && !_tdIsLinkedIltSession(TrSessionDB.byId(_tdDetailId))) _tddShowGuestTrainerInput('');
   _tddRefreshCofacExclusion();
   _tddSyncIltSetupReport();
 }
