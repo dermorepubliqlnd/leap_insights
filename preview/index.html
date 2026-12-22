@@ -32184,7 +32184,7 @@ function _dpKgSession(s,rows){   // rows: the roster on screen, before it is sav
   return out;
 }
 function _dpKg(r){
-  const sess=TrSessionDB.all().filter(s=>_tdStatus(s)==='Completed'&&_scIn(_tdSessionEndDate(s),r)&&['ILT','VILT','Self-led'].includes(s.deliveryType)).map(_dpKgSession);
+  const sess=TrSessionDB.all().filter(s=>_tdStatus(s)==='Completed'&&_scIn(_tdSessionEndDate(s),r)&&['ILT','VILT','Self-led'].includes(s.deliveryType)).map(s=>_dpKgSession(s));   // v5.80a: map() was passing the row number as the roster
   const pairs=sess.flatMap(x=>x.pairs), sum=k=>sess.reduce((a,b)=>a+b[k],0);
   const elig=sess.filter(x=>x.status!=='Not applicable');
   return {sess,pairs,v:pairs.length?pairs.reduce((a,b)=>a+b.g,0)/pairs.length:null,pre100:sum('pre100'),unmatched:sum('unmatched'),invalid:sum('invalid'),
