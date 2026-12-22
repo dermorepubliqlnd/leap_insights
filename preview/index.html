@@ -1928,6 +1928,9 @@ button.leap-stepper-step{cursor:pointer}
     .lp-obj-grp:last-of-type,.lp-obj-rblock:last-child{padding-bottom:2px}
     /* v5.28: the old objectives layout rules are gone with the layout they styled. */
     .lp-obj-chip{display:inline-block;margin-top:5px;padding:2px 7px;border-radius:4px;background:var(--pri-lt);color:var(--pri);font-size:10.5px;font-weight:700;letter-spacing:.02em}
+    .lp-obj-unset{color:#b45309;font-weight:600;font-size:12px}
+    .lp-objmenu-add{display:block;font-family:inherit;width:100%;text-align:left;background:none;border:0;padding:7px 8px;font-size:12.5px;font-weight:600;color:#2563eb;border-radius:var(--r-sm);cursor:pointer}
+    .lp-objmenu-add:hover{background:var(--bg)}
     .lp-obj-chip--none{background:var(--bg);color:var(--text3);font-weight:600}
     /* v5.38: every control in a design row reads at the same size -- the Level select, the
        objectives picker, the completion select and the pass-mark input were at four sizes. */
@@ -7252,6 +7255,35 @@ function _lpObjNextIds(cur,id,on){
   if(id===LP_OBJ_ALL||id===LP_OBJ_NA) return [id];      // a blanket answer replaces the rest
   return cur.filter(x=>x!==LP_OBJ_ALL&&x!==LP_OBJ_NA).concat([id]);
 }
+/* v5.95 (2026-12-23, per Sandra): "All Learning Objectives" means something only once an objective is
+   written. Before that the menu offers to write one, and a choice saved earlier says so on the row. */
+const LP_OBJ_NONE='No objectives set';
+function _lpHasObjectives(p){ return _lpEloOptions(p).length>0||_lpTlos(_lpObjectives(p)).some(t=>(t.text||'').trim()); }
+function _lpObjSummary(p,ids){
+  if(ids.includes(LP_OBJ_ALL)&&!_lpHasObjectives(p)) return `<span class="lp-obj-unset">${LP_OBJ_NONE}</span>`;
+  const labels=_lpObjLabels(p,ids);
+  return labels.length?Utils.esc(labels.join(', ')):'<span class="lp-muted">&mdash; Select &mdash;</span>';
+}
+function _lpObjRefreshAll(){
+  const p=_lpCur(); if(!p) return;
+  document.querySelectorAll('#lp-root .lp-objmenu[data-handler]').forEach(menu=>{
+    const ids=(menu.dataset.ids||'').split(',').filter(Boolean);
+    menu.innerHTML=_lpObjMenuBody(p,ids,menu.dataset.handler);
+    const btn=menu.closest('.lp-objwrap')?.querySelector('.lp-objbtn');
+    if(btn) btn.innerHTML=_lpObjSummary(p,ids)+'<span class="lp-objbtn-car">&#9662;</span>';
+  });
+}
+let _lpObjTimer=0;
+function lpObjectiveStart(){
+  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
+  const o=_lpEnsureObjectives(p);
+  if(!o.tlos.length) o.tlos.push({id:_lpNewObjectiveId(),text:'',elos:[]});
+  if(!o.tlos[0].elos.length) o.tlos[0].elos.push({id:_lpNewObjectiveId(),text:''});
+  _lpDesignCollapsed.delete(_lpDesignPhaseKey(p,'obj'));
+  renderLearningPrograms();
+  const el=document.getElementById((o.tlos[0].text||'').trim()?'lp-elo-0-0':'lp-tlo-0');
+  el?.scrollIntoView({behavior:'smooth',block:'center'}); el?.focus({preventScroll:true});
+}
 function _lpObjLabels(p,ids){
   const order=_lpEloOptions(p);
   return ids.map(id=>LP_OBJ_BLANKET[id]||(order.find(e=>e.id===id)?`ELO ${order.find(e=>e.id===id).no}`:''))
@@ -7260,6 +7292,7 @@ function _lpObjLabels(p,ids){
 function _lpObjChips(p,ids){
   const order=_lpEloOptions(p);
   const chips=ids.map(id=>{
+    if(id===LP_OBJ_ALL&&!_lpHasObjectives(p)) return `<span class="lp-obj-unset">${LP_OBJ_NONE}</span>`;
     const blanket=LP_OBJ_BLANKET[id];
     const elo=order.find(e=>e.id===id);
     if(!blanket&&!elo) return '';
@@ -7274,20 +7307,22 @@ function _lpObjOptionDisabled(ids,id,opts){
   if(ids.includes(LP_OBJ_ALL)||ids.includes(LP_OBJ_NA)) return true;
   return (id===LP_OBJ_ALL||id===LP_OBJ_NA)&&opts.some(option=>ids.includes(option.id));
 }
-function _lpObjPicker(p,ids,handler,key){
-  const esc=Utils.esc, opts=_lpEloOptions(p);
-  const labels=_lpObjLabels(p,ids);
-  const summary=labels.length?esc(labels.join(', ')):'<span class="lp-muted">&mdash; Select &mdash;</span>';
+function _lpObjMenuBody(p,ids,handler){
+  const esc=Utils.esc, opts=_lpEloOptions(p), any=_lpHasObjectives(p);
   const row=(id,text,title,off=_lpObjOptionDisabled(ids,id,opts))=>`<label class="lp-mopt${off?' is-off':''}" title="${esc(title||text)}"><input type="checkbox" data-objid="${esc(id)}"${off?' disabled':''} ${ids.includes(id)?'checked':''} onchange="${handler.replace('{id}',`'${id}'`)}"><span class="lp-mopt-t">${esc(text)}</span></label>`;
-  const body=[
-    row(LP_OBJ_ALL,'All Learning Objectives','This activity serves the whole program'),
+  return [
+    any?'':`<div class="lp-objmenu-empty">No learning objectives yet.</div><button type="button" class="lp-objmenu-add" onclick="lpObjectiveStart()">+ Add learning objective</button><div class="lp-objmenu-sep"></div>`,
+    any||ids.includes(LP_OBJ_ALL)?row(LP_OBJ_ALL,'All Learning Objectives','This activity serves the whole program'):'',
     row(LP_OBJ_NA,'Not applicable','This activity deliberately serves no stated objective'),
-    opts.length?'<div class="lp-objmenu-sep"></div>':'<div class="lp-objmenu-sep"></div><div class="lp-objmenu-empty">No enabling objectives yet. Add them under Learning Objectives.</div>',
+    !any?'':opts.length?'<div class="lp-objmenu-sep"></div>':'<div class="lp-objmenu-sep"></div><div class="lp-objmenu-empty">No enabling objectives yet. Add them under Learning Objectives.</div>',
     ...opts.map(e=>row(e.id,`ELO ${e.no} · ${e.text}`,e.text))
   ].join('');
+}
+function _lpObjPicker(p,ids,handler,key){
+  const esc=Utils.esc;
   return `<div class="td-viewmenu-wrap lp-objwrap" onclick="event.stopPropagation()">
-    <button type="button" class="lp-objbtn" aria-haspopup="true" title="Objectives this activity is linked to" onclick="lpMethodMenu(this)">${summary}<span class="lp-objbtn-car">&#9662;</span></button>
-    <div class="td-viewmenu lp-mmenu lp-objmenu" id="lp-objmenu-${esc(key)}">${body}</div></div>`;
+    <button type="button" class="lp-objbtn" aria-haspopup="true" title="Objectives this activity is linked to" onclick="lpMethodMenu(this)">${_lpObjSummary(p,ids)}<span class="lp-objbtn-car">&#9662;</span></button>
+    <div class="td-viewmenu lp-mmenu lp-objmenu" id="lp-objmenu-${esc(key)}" data-handler="${esc(handler).replace(/"/g,'&quot;')}" data-ids="${esc(ids.join(','))}">${_lpObjMenuBody(p,ids,handler)}</div></div>`;
 }
 function _lpObjectiveCell(phase,r,i,editing){
   const p=_lpCur(), ids=_lpObjIds(r.item);
@@ -7297,6 +7332,7 @@ function _lpObjectiveCell(phase,r,i,editing){
 function _lpObjRefresh(key,ids){
   const menu=document.getElementById(`lp-objmenu-${key}`); if(!menu) return;
   const program=_lpCur(), opts=_lpEloOptions(program);
+  menu.dataset.ids=ids.join(',');
   menu.querySelectorAll('input[data-objid]').forEach(cb=>{
     const id=cb.dataset.objid;
     cb.checked=ids.includes(id);
@@ -7306,8 +7342,7 @@ function _lpObjRefresh(key,ids){
   });
   const btn=menu.closest('.lp-objwrap')?.querySelector('.lp-objbtn');
   if(btn){
-    const labels=_lpObjLabels(program,ids);
-    btn.innerHTML=(labels.length?Utils.esc(labels.join(', ')):'<span class="lp-muted">&mdash; Select &mdash;</span>')+'<span class="lp-objbtn-car">&#9662;</span>';
+    btn.innerHTML=_lpObjSummary(program,ids)+'<span class="lp-objbtn-car">&#9662;</span>';
   }
 }
 function lpDesignRowObjective(phase,src,i,id,on){
@@ -7455,6 +7490,9 @@ function _lpTrainingRequirementIssue(p){
 function _lpObjectiveCoverage(p){
   const elos=_lpEloOptions(p);
   const rows=LP_DESIGN_PHASE_ORDER.flatMap(ph=>_lpDesignRows(p,ph)).filter(r=>_lpDesignRowTitle(r)||_lpDesignRowLevel(r));
+  // v5.95: topics in the agenda or a module carry links as well; they were left out, so an objective taught there read as Not Linked
+  (p.agenda||[]).forEach((a,i)=>{ if((a.topic||'').trim()&&!_lpAgendaBreakRow(a)) rows.push({src:'agenda',i,item:a}); });
+  const levelOf=r=>r.src==='agenda'?_lpMethodSuggestedLevel(r.item.methods):_lpDesignRowLevel(r);
   const linked=rows.filter(r=>_lpObjIds(r.item).length);
   return {
     elos:elos.map(e=>({...e,evals:linked.filter(r=>{
@@ -7463,13 +7501,14 @@ function _lpObjectiveCoverage(p){
     })})),
     // A row that carries a level but names no objective is still worth a glance -- an assessment
     // measuring nothing stated. A plain activity with no link is ordinary, so it is not counted.
-    unlinked:rows.filter(r=>_lpDesignRowLevel(r)&&!_lpObjIds(r.item).length),
+    unlinked:rows.filter(r=>levelOf(r)==='l2'&&!_lpObjIds(r.item).length),
     total:rows.length
   };
 }
 function lpObjectiveField(kind,ti,ei,value){
   const p=_lpWorking; if(!_lpDesignGuard(p)) return;
   const o=_lpEnsureObjectives(p), t=o.tlos[ti]; if(!t) return;
+  clearTimeout(_lpObjTimer); _lpObjTimer=setTimeout(_lpObjRefreshAll,250);   // v5.95: the menus follow what is typed here
   if(kind==='tlo'){ t.text=value; return; }
   if(!t.elos[ei]) return;
   t.elos[ei].text=value;                // no re-render: typing must not lose the cursor
@@ -11410,6 +11449,8 @@ function _lpActivationIssues(p){ // v5.19s (2026-11-16, per Sandra): all activat
   if(_lpAudOn()&&!_lpAudSet(p)&&!p.supersedesProgramId&&(p.createdAt||'').slice(0,10)>=LP_REQ_REQUIRED_FROM) A('aud','Set the Target Audience (levels and departments) before publishing.'); // v5.20a / v5.20b own area
   // v5.41: no separate classification to answer - the Category (checked above) carries it.
   if(!_lpComplianceSetupOn()&&_lpReqNeeded(p)) A('comp','Answer "Required?" in the Compliance Requirement section before publishing.');
+  if(!_lpTlos(_lpObjectives(p)).some(t=>(t.text||'').trim())||!_lpEloOptions(p).length)   // v5.95, per Sandra: ILT and SLT; drafts only, so published programs are untouched
+    A('curr','Add at least one terminal objective (TLO) and one enabling objective (ELO) before publishing.');
   if(!_lpAgendaMinutes(p.agenda)) A('curr',_lpProgramTypeValue(p.deliveryType)==='SLT'&&p.deliveryType?'Add at least one activity with an estimated time before publishing.':'Add a valid agenda before publishing.');
   const deliveryError=_lpDeliveryPlanError(p); if(deliveryError) A('curr',deliveryError);
   if(_lpIsSlt(p)) _lpModuleNames(p).forEach((name,i)=>{ if(!name.trim()) A('curr',`Module ${i+1} needs a name before publishing.`); });   // v5.90
@@ -11731,7 +11772,7 @@ function _lpWizReviewHtml(p){
       <button type="button" class="lp-link-btn" onclick="lpWizGo('${key}','jump')">${messages.length?'Resolve':'Review'} →</button></div>`;
   }).join('');
   const objectives=_lpTlos(_lpObjectives(p));
-  const coverage=_lpObjectiveCoverage(p).elos;
+  const cover=_lpObjectiveCoverage(p), coverage=cover.elos;
   const linked=coverage.filter(e=>e.evals.length).length;
   /* v5.52 (2026-12-18, per Sandra): the linked activities are no longer listed under each objective.
      Every objective tends to link to most of the same evaluations, so the lists repeated almost
@@ -11755,7 +11796,7 @@ function _lpWizReviewHtml(p){
   const card=(id,label,tone,icon,body,meta='')=>_lpWizardSection(p,id,label,tone,_lpIc(icon),body,{collapse:false,meta});
   return `<div class="lp-review-grid"><div>
     ${card('lp-review-readiness','Publication Readiness','green',LP_IC.checks,readiness,`<span class="lp-cov-badge ${blockers?'is-gap':'is-ok'}">${blockers?blockers+' outstanding '+(blockers===1?'requirement':'requirements'):'Ready'}</span>`)}
-    ${card('lp-review-coverage','Objective Coverage','amber',LP_IC.target,`${coverage.length?`<div class="lp-review-progress"><progress aria-label="Linked enabling objectives" value="${linked}" max="${coverage.length}"></progress><span>${linked} of ${coverage.length} ELOs linked</span></div>${mapping}`:'<p>No enabling objectives recorded.</p>'}<p class="lp-muted lp-review-note">Unlinked objectives are design recommendations. They do not block publication.</p>`)}
+    ${card('lp-review-coverage','Objective Coverage','amber',LP_IC.target,`${coverage.length?`<div class="lp-review-progress"><progress aria-label="Linked enabling objectives" value="${linked}" max="${coverage.length}"></progress><span>${linked} of ${coverage.length} ELOs linked</span></div>${mapping}`:'<p>No enabling objectives recorded.</p>'}${coverage.length&&cover.unlinked.length?`<p class="lp-review-note">${cover.unlinked.length} L2 assessment${cover.unlinked.length===1?' has':'s have'} no linked objective: ${esc(cover.unlinked.map(r=>r.src==='agenda'?r.item.topic.trim():_lpDesignRowTitle(r)).join(', '))}.</p>`:''}<p class="lp-muted lp-review-note">${coverage.length?'Missing links are reminders. They do not block publication.':'At least one TLO and one ELO are needed to publish.'}</p>`)}
   </div><div>
     ${card('lp-review-summary','Training Summary','blue',LP_IC.layers,summary)}
     ${card('lp-review-settings','Publication Settings','purple',LP_IC.clock,row('Version',esc(_lpVerLabel(p))+' (Draft)')+row('Effective Date',date)+row('Publication Status',`<span class="lp-cov-badge ${blockers?'is-gap':'is-ok'}">${status}</span>`))}
@@ -13138,6 +13179,7 @@ function _lpErrorTargetSelector(message){
     const field=/days (before|after) training/.test(m)?'-due':m.includes('needs a duration')?'-minutes':m.includes('completion criterion')?'-criteria':'';
     return `#lp-design-${activity[1].toLowerCase()}-${Number(activity[2])-1}${field}`;
   }
+  if(m.startsWith('Add at least one terminal objective')) return '#lp-design-body-obj';
   const mod=m.match(/^Module (\d+) needs a name/); if(mod) return `#lp-module-${mod[1]}`;
   if(m.startsWith('Select a valid Checklist')) return '#lp-d-checklist';
   const agendaLevel=m.match(/^Agenda item (\d+) needs a Kirkpatrick level/);
