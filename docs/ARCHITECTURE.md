@@ -117,7 +117,7 @@ A session is **Fully Closed** only when all of these hold:
 - a training report exists and is submitted or approved
 - Level 3 and Level 4 requirements are complete
 - the SME observation is complete, where one is required
-- no checklist close-out items remain
+- Live: no checklist close-out items remain. Preview (v5.68): every planned post-training activity and L2 follow-up test is done or marked not needed; the checklist no longer counts
 
 This is implemented by one authoritative function. **Do not add a second closure calculation.** An earlier duplicate that omitted the SME check was removed for exactly this reason.
 
