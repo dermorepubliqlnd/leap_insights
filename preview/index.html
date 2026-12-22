@@ -1546,6 +1546,7 @@ button.leap-stepper-step{cursor:pointer}
 .lp-published-table .lp-published-empty{text-align:center;padding:20px 8px}
 .lp-published-table .lp-impl-status-completed{background:#e4f3e9;color:#15803d}
 .lp-published-table .lp-impl-status-scheduled{background:var(--pri-lt);color:var(--pri-h)}
+.lp-published-table .lp-impl-status-in_progress{background:#e0e7ff;color:#3730a3}
 .lp-published-table .lp-impl-status-tentative{background:#fdf1dd;color:#854d0e}
 .lp-published-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(124px,100%),1fr));align-items:end;gap:8px;margin-bottom:10px}
 .lp-published-filters label{min-width:0;font-size:12px;font-weight:600;color:var(--text2)}
@@ -2568,6 +2569,7 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
 #td-act-error{color:#b91c1c;font-size:12.5px}
 .td-plan tr.td-plan-part td{background:var(--s);font-weight:700;font-size:12px;color:var(--c);padding:5px 10px}
 .td-ilt-status-badge[data-status=scheduled]{background:#dbeafe;color:#164287;border-color:#7aa2df}
+.td-ilt-status-badge[data-status=in_progress]{background:#e0e7ff;color:#3730a3;border-color:#a5b4fc}
 .td-ilt-status-badge[data-status=completed]{background:#dcfce7;color:#17653a;border-color:#5db584}
 .td-ilt-status-badge[data-status=cancelled]{background:#fee2e2;color:#991b1b;border-color:#e98a8a}
 </style>
@@ -10719,7 +10721,8 @@ function _lpPublishedTable(columns,rows,empty){
   return `<div class="lp-published-table"><table class="dash-tbl"><thead><tr>${columns.map(label=>`<th scope="col">${Utils.esc(label)}</th>`).join('')}</tr></thead>
     <tbody>${rows||`<tr><td colspan="${columns.length}" class="lp-muted lp-published-empty">${Utils.esc(empty)}</td></tr>`}</tbody></table></div>`;
 }
-const LP_IMPL_STATUSES=[['','All statuses'],['tentative','Tentative'],['scheduled','Confirmed'],['completed','Delivery Complete'],['cancelled','Cancelled']];
+const LP_IMPL_STATUSES=[['','All statuses'],['tentative','Tentative'],['scheduled','Confirmed'],['in_progress','In Progress'],['completed','Delivery Complete'],['cancelled','Cancelled']];
+function _lpImplKey(s){ return s.status==='scheduled'&&_tdStatus(s)==='In Progress'?'in_progress':s.status||''; }
 function _lpImplFacilitator(s){
   return _smeName(s)||s.facilitatorName||(s.ownerId?_lpName(s.ownerId):'')||'—';
 }
@@ -10728,7 +10731,7 @@ function _lpFilteredImplementations(p){
   return _lpProgramVersions(p).filter(v=>!f.version||v.id===f.version).flatMap(v=>_lpMappedSessions(v.id).filter(s=>{
     const start=s.trainingDate||'';
     const end=_tdSessionEndDate(s)||start;
-    return (!f.status||s.status===f.status)&&(!f.from||!!end&&end>=f.from)&&(!f.to||!!start&&start<=f.to)
+    return (!f.status||_lpImplKey(s)===f.status)&&(!f.from||!!end&&end>=f.from)&&(!f.to||!!start&&start<=f.to)
       &&(!query||[s.code,s.trainingProgram,s.batchNo,_lpImplFacilitator(s)].some(value=>String(value||'').toLowerCase().includes(query)));
   }).map(session=>({version:v,session}))).sort((a,b)=>(b.session.trainingDate||'').localeCompare(a.session.trainingDate||''));
 }
@@ -10750,13 +10753,13 @@ function _lpPublishedImplementationResults(p){
   ]);
   const rows=items.map(({version,session:s})=>{
     const report=reportBySession.get(s.id), reportLink=report&&canOpen;
-    const status=LP_IMPL_STATUSES.find(([key])=>key===s.status)?.[1]||s.status||'—';
+    const status=LP_IMPL_STATUSES.find(([key])=>key===_lpImplKey(s))?.[1]||s.status||'—';
     const sid=esc(s.id);
     const sessionLabel=esc(s.code||s.id)+(s.batchNo?' · Batch '+esc(s.batchNo):'');
     return `<tr><td>${canOpen?`<button type="button" class="lp-link-btn" onclick="lpOpenImplementationSession('${sid}')">${sessionLabel}</button>`:sessionLabel}</td>
       <td>${s.trainingDate?esc(Utils.formatDate(s.trainingDate)):'—'}</td><td>${esc(_lpImplFacilitator(s))}</td>
       <td>${rosters.has(s.id)?rosters.get(s.id).length:'—'}</td><td>${esc(_lpSessionVerLabel(s,version))}</td>
-      <td><span class="badge lp-impl-status-${esc(s.status||'')}">${esc(status)}</span></td>
+      <td><span class="badge lp-impl-status-${esc(_lpImplKey(s))}">${esc(status)}</span></td>
       <td>${reportLink?`<button type="button" class="lp-link-btn" onclick="lpOpenLinkedReport('${sid}')">View report</button>`:'—'}
       ${showUnlink&&s.programId===p.id&&s.programLinkOrigin==='catalog_mapping'?` <button type="button" class="btn btn-ghost btn-xs" onclick="lpUnmapSession('${sid}')">Unlink</button>`:''}</td></tr>`;
   }).join('');
@@ -16669,19 +16672,14 @@ function _tdStatusBadge(st){
   return `<span class="badge" style="background:${c.bg};color:${c.fg}">${_tdStatusLabel(st)}</span>`;
 }
 
-// Primary session status shown in the detail header and Session Information.
-// Keep this aligned with the actual editable session status instead of mixing in
-// date-derived progress or L3 follow-up state. Progress and L3 remain visible in
-// their dedicated workflow areas.
-function _tdSavedStatusLabel(s){
-  const raw=(s?.status||'tentative').toLowerCase();
-  return ({tentative:'Tentative',scheduled:'Confirmed',completed:'Delivery Complete',cancelled:'Cancelled'})[raw]||raw.replace(/(^|_)([a-z])/g,(_,a,b)=>(a?' ':'')+b.toUpperCase());
-}
+// Session status on the session page. Same words as the calendar: Confirmed before the training date, In Progress
+// from that date until delivery is marked complete (v5.89, 2026-12-23, per Sandra). Worked out, never stored.
+function _tdSavedStatusLabel(s){ return s?.status?_tdStatusLabel(_tdStatus(s)):'Tentative'; }
 function _tdSavedStatusBadge(s){
   const c=_tdSavedTone(s);
   return `<span class="badge" style="background:${c.bg};color:${c.fg};font-weight:700;font-size:11.5px" title="Session status">${Utils.esc(_tdSavedStatusLabel(s))}</span>`;
 }
-function _tdSavedTone(s){ return TD_STATUS_TONES[{tentative:'Tentative',scheduled:'Upcoming',completed:'Completed'}[s?.status||'tentative']]||TD_STATUS_TONES.Cancelled; }
+function _tdSavedTone(s){ return TD_STATUS_TONES[s?.status?_tdStatus(s):'Tentative']||TD_STATUS_TONES.Cancelled; }
 
 function _tdTypeBadge(dt){
   if(!dt) return '<span style="color:var(--text3)">— not set —</span>';
@@ -22981,7 +22979,7 @@ function renderTrainingDetail(){
       <div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <h2 style="margin:0;font-size:20px;font-weight:700">${Utils.esc(s.trainingProgram||'Untitled Training')}</h2>
-          ${iltSession?`<span class="td-ilt-badge td-ilt-type-badge">ILT</span><span class="td-ilt-badge td-ilt-status-badge" data-status="${Utils.esc(s.status)}">${Utils.esc(_tdSavedStatusLabel(s))}</span>`:_tdTypeBadge(s.deliveryType)}
+          ${iltSession?`<span class="td-ilt-badge td-ilt-type-badge">ILT</span><span class="td-ilt-badge td-ilt-status-badge" data-status="${Utils.esc(_lpImplKey(s))}">${Utils.esc(_tdSavedStatusLabel(s))}</span>`:_tdTypeBadge(s.deliveryType)}
         </div>
         <div style="font-size:12.5px;color:var(--text3);margin-top:4px">${iltSession?setupLine:summaryLine}</div>
       </div>
@@ -24530,7 +24528,7 @@ function _tdWorkspaceHeader(s){
   const title=document.getElementById('page-title'), sub=document.getElementById('page-subtitle'), acts=document.getElementById('topbar-acts');
   if(!title||document.getElementById('view-training-delivery')?.classList.contains('hidden')) return;
   if(!s){ if(title.dataset.tdSession){ delete title.dataset.tdSession; title.textContent=PAGE_TITLES['training-delivery']; sub.textContent=PAGE_SUBTITLES['training-delivery']||''; acts.innerHTML=''; } return; }
-  const esc=Utils.esc, tone={tentative:'#fef3c7;color:#854d0e',scheduled:'#dbeafe;color:#1d4ed8',completed:'#dcfce7;color:#15803d',cancelled:'#f1f5f9;color:#475569'}[s.status]||'#f1f5f9;color:#475569';
+  const esc=Utils.esc, tn=_tdSavedTone(s), tone=`${tn.bg};color:${tn.fg}`;
   title.dataset.tdSession='1'; title.textContent=s.trainingProgram||'Training Session';
   sub.innerHTML=`<span class="lp-published-meta">${[s.code||'',s.batchNo?'Batch '+s.batchNo:'',_tdIsLinkedIltSession(s)?'Instructor-led':s.deliveryType||''].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}<span class="badge" style="background:${tone}">${esc(_tdSavedStatusLabel(s))}</span></span>`;
   acts.innerHTML=_tdIsLinkedIltSession(s)&&_tdDetailTab==='overview'?_tdLinkedIltSetupActions(s,_tdDetailEditing,_tdCanEditSession(s))
