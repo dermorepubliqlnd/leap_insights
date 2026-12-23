@@ -622,7 +622,7 @@
     .lpg-name{font-size:13.5px;color:var(--text)}
     .stg-tbl.lpg-tbl td.lpg-menu{text-align:center}
     .lpg-menu .lp-icon-btn svg{transform:rotate(90deg) scale(1.35)}
-    .stg-tbl.lpg-tbl thead th{white-space:normal;padding-left:9px;padding-right:9px;vertical-align:bottom}
+    .stg-tbl.lpg-tbl thead th{white-space:nowrap;padding-left:9px;padding-right:9px;vertical-align:middle}
     .stg-tbl.lpg-tbl tbody tr.lpg-row td{padding-left:9px;padding-right:9px}
     .lpg-acts{display:flex;gap:4px;flex-wrap:nowrap;white-space:nowrap;align-items:center}
     .lpg-tbl tbody tr.lpg-saved>td{background:#f0fdf4;transition:background .25s}
@@ -14826,12 +14826,13 @@ function renderSelList(tab){
    a list with no spec keeps the drawer, unchanged.
    ─────────────────────────────────────────────────────────────────────────────────────────── */
 const LIST_PAGE_COLS={};
+const LP_SLT_PHASE_ORDER=['during','post'];   // v5.111: self-led has no Before phase
 const LP_PHASE_CHIPS={pre:'Before',during:'During',post:'After'};
 const LPG_NO_PHASE='Choose at least one phase, for instructor-led or self-led. To retire a method, deactivate it.';
 /* What the two rows of buttons mean in storage. A type with nothing selected leaves available_for and keeps
    its last phases, because the database needs at least one phase in each list it holds. */
 function _lpgPhaseData(ilt,slt){
-  const pick=l=>LP_DESIGN_PHASE_ORDER.filter(k=>(l||[]).includes(k)), a=pick(ilt), b=pick(slt);
+  const pick=(l,all)=>all.filter(k=>(l||[]).includes(k)), a=pick(ilt,LP_DESIGN_PHASE_ORDER), b=pick(slt,LP_SLT_PHASE_ORDER);
   return a.length||b.length?{availableFor:[...(a.length?['ilt']:[]),...(b.length?['slt']:[])],...(a.length?{applicablePhases:a}:{}),...(b.length?{selfLedPhases:b}:{})}:null;
 }
 LIST_PAGE_COLS[Store.LEARNING_METHODS]=[
@@ -14845,11 +14846,11 @@ LIST_PAGE_COLS[Store.LEARNING_METHODS]=[
    hint:'When instructor-led programs offer this method. None selected means it is not offered.',
    dflt:()=>LP_DESIGN_PHASE_ORDER.slice(),
    get:it=>_lpMethodFor(it,'ilt')?LP_DESIGN_PHASE_ORDER.filter(k=>_lpMethodPhases(it,false).includes(k)):[]},
-  {id:'selfLedPhases', label:'Self-led phases', width:'236px', type:'chips', tone:'slt', options:{during:'During',post:'After'}, order:LP_DESIGN_PHASE_ORDER,
+  {id:'selfLedPhases', label:'Self-led phases', width:'170px', type:'chips', tone:'slt', options:{during:'During',post:'After'}, order:LP_SLT_PHASE_ORDER,
    hint:'When self-led programs offer this method. None selected means it is not offered.',
-   dflt:()=>LP_DESIGN_PHASE_ORDER.slice(),
-   get:it=>_lpMethodFor(it,'slt')?LP_DESIGN_PHASE_ORDER.filter(k=>_lpMethodPhases(it,true).includes(k)):[]},
-  {id:'countsAsLearningTime', label:'Learning time', width:'100px', type:'bool', trueLabel:'Counts', falseLabel:'Not learning time',
+   dflt:()=>LP_SLT_PHASE_ORDER.slice(),
+   get:it=>_lpMethodFor(it,'slt')?LP_SLT_PHASE_ORDER.filter(k=>_lpMethodPhases(it,true).includes(k)):[]},
+  {id:'countsAsLearningTime', label:'Learning time', width:'140px', type:'bool', trueLabel:'Counts', falseLabel:'Not learning time',
    hint:'Breaks and other non-learning blocks are excluded from learning hours.',
    dflt:true,
    // Unset (null) means it counts: the default every method kept before this flag existed.
