@@ -1868,7 +1868,6 @@ button.leap-stepper-step{cursor:pointer}
     .lp-alloc-mn{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
     .lp-alloc-pc{color:var(--text3);font-variant-numeric:tabular-nums;text-align:right;min-width:52px}
     .lp-alloc-empty{margin:0;font-size:12.5px}
-    .lp-design-activities select[id^="lp-type-"]{padding-inline:8px 16px}
     .lp-requirement,.lp-requirement-values{display:flex;align-items:center;gap:4px}
     .lp-requirement select{flex:1;min-width:0}
     .lp-requirement-values{flex:none;white-space:nowrap;color:var(--text3);font-size:11.5px}
@@ -6758,11 +6757,15 @@ function _lpSltTypeCell(a,i,editable){
   const esc=x=>Utils.esc(x).replace(/"/g,'&quot;'), base=_lpIsBaselineL2(a), id=(a.methods||[])[0]||'';
   if(!editable) return esc(_lpSltTypeName(a))||'<span class="lp-muted">&mdash;</span>';
   const all=Sel.all(Store.LEARNING_METHODS).filter(m=>m.id===id||(m.isActive&&!_lpAgendaBreak(m.id)&&_lpMethodInPhase(m,'during',[],true))).sort((x,y)=>(x.name||'').localeCompare(y.name||''));
-  const opt=(v,l,on)=>`<option value="${esc(v)}"${on?' selected':''}>${esc(l)}</option>`, one=m=>opt(m.id,m.name,!base&&m.id===id);
-  const checks=all.filter(m=>_lpMethodGroup(m)==='evaluation'), hasL2=checks.some(m=>m.suggestedLevel==='l2');
-  return `<select class="form-control" id="lp-type-${i}" aria-label="Type, row ${i+1}" onchange="lpSltType(${i},this.value)">${id?'':'<option value="">Select</option>'}
-    <optgroup label="Content">${all.filter(m=>_lpMethodGroup(m)!=='evaluation').map(one).join('')}</optgroup>
-    <optgroup label="Assessments and feedback">${hasL2?opt('__baseline','Baseline Assessment',base):''}${checks.map(one).join('')}</optgroup></select>`;
+  // v5.103 (2026-12-23, per Sandra): the same searchable menu and group names as instructor-led, picking one instead of ticking several
+  const opt=(v,l,on,lv)=>`<button type="button" class="lp-mopt${on?' is-on':''}" data-v="${esc(v)}" aria-pressed="${on}" onclick="lpSltType(${i},this.dataset.v)"><span class="lp-mopt-t">${esc(l)}${lv?` <span class="lp-mopt-lv">${LP_DESIGN_EVALS_SHORT[lv]||lv}</span>`:''}</span></button>`;
+  const group=(g,l)=>l.length?`<div class="lp-mgroup" role="group" aria-label="${esc(LP_METHOD_GROUPS[g])}"><div class="lp-mgroup-t">${esc(LP_METHOD_GROUPS[g])}</div>${l.join('')}</div>`:'';
+  const one=m=>opt(m.id,m.name,!base&&m.id===id,m.suggestedLevel), checks=all.filter(m=>_lpMethodGroup(m)==='evaluation'), name=_lpSltTypeName(a);
+  const evals=[...(checks.some(m=>m.suggestedLevel==='l2')?[['Baseline Assessment',opt('__baseline','Baseline Assessment',base,'l2')]]:[]),...checks.map(m=>[m.name,one(m)])].sort((x,y)=>x[0].localeCompare(y[0])).map(x=>x[1]);
+  return `<div class="td-viewmenu-wrap lp-objwrap" onclick="event.stopPropagation()">
+    <button type="button" class="lp-objbtn" id="lp-type-${i}" aria-haspopup="true" aria-label="Type, row ${i+1}: ${name?esc(name):'not set'}" onclick="lpMethodMenu(this)"><span>${name?esc(name):'<span class="lp-muted">&mdash; Select &mdash;</span>'}</span><span class="lp-objbtn-car">&#9662;</span></button>
+    <div class="td-viewmenu lp-mmenu lp-objmenu has-srch">${_lpMenuSearchHtml('Search types')}
+      <div class="lp-mmenu-list">${group('learning',all.filter(m=>_lpMethodGroup(m)!=='evaluation').map(one))}${group('evaluation',evals)}<div class="lp-mmenu-empty" style="display:none">No types match.</div></div></div></div>`;
 }
 function lpSltType(i,value){
   const p=_lpCur(), item=p?.agenda?.[i]; if(!item||!value||!_lpDesignGuard(p)) return;
