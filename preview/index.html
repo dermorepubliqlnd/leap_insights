@@ -1994,6 +1994,7 @@ button.leap-stepper-step{cursor:pointer}
     .lp-design-methods .lp-mbtn{max-width:100%}
     .lp-design-methods .lp-method-more{margin:2px 0 0}
     .lp-method-warn{margin-top:4px;font-size:11px;line-height:1.4;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:3px 6px}
+    .lp-mmenu-note{padding:4px 8px 6px;font-size:12px;line-height:1.4;color:#64748b}
     .lp-mopt-lv{margin-left:6px;padding:0 5px;border-radius:4px;background:#eef2ff;color:#4338ca;font-size:10px;font-weight:700}
     .lp-design-level{display:inline-block;padding:2px 7px;border-radius:5px;font-weight:600}
     .lp-design-level-detail:not(:empty){display:grid;gap:6px;margin-top:6px}
@@ -6747,33 +6748,11 @@ function _lpSltFlat(p){   // e.g. a multi-part instructor-led draft switched to 
   const plan=_lpPhasePlan(p); if(plan?.modules) delete _lpEnsurePhasePlan(p).modules;
 }
 /* v5.100, v5.102 (2026-12-23, per Sandra): Course Content is one list in the order learners take it - pre-test, content,
-   final check, survey. The Method is picked once, and the choices are the methods Settings offers self-led
+   final check, survey. A row can carry several Methods (v5.105), and the choices are the methods Settings offers self-led
    During the course; nothing is fixed here. Baseline is chosen under Passing Score, as for instructor-led (v5.104). A new row starts with the
    method of the content row above it. After Completion stays for work done days later. */
 function _lpSltNextType(p){ const a=[...(p?.agenda||[])].reverse().find(x=>(x.methods||[]).length&&!_lpMethodSuggestedLevel(x.methods)); return a?[...a.methods]:[]; }
 function _lpSltModules(p){ return (p.agenda||[]).filter(a=>!_lpMethodSuggestedLevel(a.methods)).length; }
-function _lpSltTypeName(a){ return (a.methods||[]).map(_lpAgendaMethodName).filter(Boolean).join(', '); }
-function _lpSltTypeCell(a,i,editable){
-  const esc=x=>Utils.esc(x).replace(/"/g,'&quot;'), id=(a.methods||[])[0]||'';
-  if(!editable) return esc(_lpSltTypeName(a))||'<span class="lp-muted">&mdash;</span>';
-  const all=Sel.all(Store.LEARNING_METHODS).filter(m=>m.id===id||(m.isActive&&!_lpAgendaBreak(m.id)&&_lpMethodInPhase(m,'during',[],true))).sort((x,y)=>(x.name||'').localeCompare(y.name||''));
-  // v5.103 (2026-12-23, per Sandra): the same searchable menu and group names as instructor-led, picking one instead of ticking several
-  const opt=(v,l,on,lv)=>`<button type="button" class="lp-mopt${on?' is-on':''}" data-v="${esc(v)}" aria-pressed="${on}" onclick="lpSltType(${i},this.dataset.v)"><span class="lp-mopt-t">${esc(l)}${lv?` <span class="lp-mopt-lv">${LP_DESIGN_EVALS_SHORT[lv]||lv}</span>`:''}</span></button>`;
-  const group=(g,l)=>l.length?`<div class="lp-mgroup" role="group" aria-label="${esc(LP_METHOD_GROUPS[g])}"><div class="lp-mgroup-t">${esc(LP_METHOD_GROUPS[g])}</div>${l.join('')}</div>`:'';
-  const one=m=>opt(m.id,m.name,m.id===id,m.suggestedLevel), checks=all.filter(m=>_lpMethodGroup(m)==='evaluation'), name=_lpSltTypeName(a);
-  return `<div class="td-viewmenu-wrap lp-objwrap" onclick="event.stopPropagation()">
-    <button type="button" class="lp-objbtn" id="lp-type-${i}" aria-haspopup="true" aria-label="Method, row ${i+1}: ${name?esc(name):'not set'}" onclick="lpMethodMenu(this)"><span>${name?esc(name):'<span class="lp-muted">&mdash; Select &mdash;</span>'}</span><span class="lp-objbtn-car">&#9662;</span></button>
-    <div class="td-viewmenu lp-mmenu lp-objmenu has-srch">${_lpMenuSearchHtml('Search methods')}
-      <div class="lp-mmenu-list">${group('learning',all.filter(m=>_lpMethodGroup(m)!=='evaluation').map(one))}${group('evaluation',checks.map(one))}<div class="lp-mmenu-empty" style="display:none">No methods match.</div></div></div></div>`;
-}
-function lpSltType(i,value){
-  const p=_lpCur(), item=p?.agenda?.[i]; if(!item||!value||!_lpDesignGuard(p)) return;
-  _lpCapturePageFields();
-  const was=_lpMethodSuggestedLevel(item.methods)||'';
-  item.methods=[value]; _lpLevelMoved(item,was,_lpMethodSuggestedLevel(item.methods)||'');
-  item.design={...item.design,evaluation:_lpMethodSuggestedLevel(item.methods)||''};
-  renderLearningPrograms(); document.getElementById('lp-type-'+i)?.focus();
-}
 function _lpSltItem(v,before){   // a row taken from another section, as a Course Content row
   const methods=[...(v.methods||[])], level=_lpMethodSuggestedLevel(methods)||'';
   const row={id:_lpAgendaRowId(),topic:v.title||'',duration:v.minutes??'',part:1,methods,objectiveIds:v.objectiveIds||[],design:{evaluation:level}};
@@ -7532,7 +7511,7 @@ function lpTrainingRequirement(phase,src,i,field,input){
 }
 function _lpTrainingRequirementIssue(p){
   const message=(item,src)=>{
-    const lvl=_lpItemLevel(item,src);
+    const lvl=_lpItemLevel(item,src), mix=_lpMethodMixIssue(item); if(mix) return mix;   // v5.105
     if(_lpRequirementDisabled(item)||(lvl!=='l2'&&lvl!=='l3')) return '';
     const {kind,threshold,scale}=_lpRequirement(item), minimum=Number(threshold), maximum=Number(scale);
     if(kind==='score'&&!_lpIsBaselineL2(item)&&(threshold===''||!Number.isFinite(minimum)||minimum<0||minimum>100)) return 'needs a passing score from 0 to 100%.';
@@ -7856,7 +7835,7 @@ function _lpDesignRowItem(p,src,i){
 }
 function lpDesignRowMethodToggle(phase,src,i,id,on){
   const p=_lpWorking; if(!_lpDesignGuard(p)||!id) return;
-  const item=_lpDesignRowItem(p,src,i); if(!item) return;
+  const item=_lpDesignRowItem(p,src,i); if(!item||_lpMethodMixStop(item.methods,id,on)) return;
   const cur=new Set(item.methods||[]);
   if(on) cur.add(id); else cur.delete(id);
   const order=Sel.all(Store.LEARNING_METHODS).map(m=>m.id);
@@ -10232,6 +10211,25 @@ function _lpMethodClashHtml(ids,key){
   const list=clash.others.map(m=>`${esc(m.name)} (${S[m.suggestedLevel]||m.suggestedLevel})`).join(', ');
   return `<div class="lp-method-warn" id="lp-mwarn-${key}" role="status" title="A row carries one Kirkpatrick level. Add the other measure as its own row so it can have its own timing and evaluator.">\u26a0 Measured at ${S[clash.inForce]||clash.inForce}. ${list} measure${clash.others.length===1?'s':''} elsewhere \u2014 add as its own row.</div>`;
 }
+/* v5.105 (2026-12-23, per Sandra): one Kirkpatrick level per row is now enforced, for both delivery types. Methods
+   with no level, or the level already on the row, stay available; the rest are switched off and the menu says why.
+   Saving and publishing check it too, in case a method's level is changed later in Settings. */
+function _lpMethodMixes(ids,id){
+  const have=_lpMethodLevels(ids), lv=Sel.byId(Store.LEARNING_METHODS,id)?.suggestedLevel;
+  return !!lv&&have.length>0&&!have.includes(lv);
+}
+function _lpMethodLevelNote(ids){
+  const lv=_lpMethodLevels(ids)[0];
+  return `<div class="lp-mmenu-note"${lv?'':' hidden'}>${lv?`This row is ${LP_DESIGN_EVALS_SHORT[lv]||lv}. Add other levels as their own row.`:''}</div>`;
+}
+function _lpMethodMixIssue(item){
+  const l=_lpMethodLevels(item?.methods); if(l.length<2) return '';
+  return `mixes ${l.map(x=>LP_DESIGN_EVALS_SHORT[x]||x).join(' and ')} methods. Keep one level and add the other as its own row.`;
+}
+function _lpMethodMixStop(ids,id,on){
+  if(!on||!_lpMethodMixes(ids,id)) return false;
+  toast('A row can have only one Kirkpatrick level. Add this method as its own row.','error'); renderLearningPrograms(); return true;
+}
 // Repaints one method cell in place, so picking several methods does not close the menu each time.
 function _lpMethodCellRefresh(key,ids){
   const sum=document.getElementById('lp-msum-'+key);
@@ -10241,6 +10239,12 @@ function _lpMethodCellRefresh(key,ids){
   }
   const warn=document.getElementById('lp-mwarn-'+key);
   if(warn) warn.outerHTML=_lpMethodClashHtml(ids,key);
+  const menu=document.getElementById('lp-mmenu-'+key);
+  if(menu){
+    const note=menu.querySelector('.lp-mmenu-note'); if(note) note.outerHTML=_lpMethodLevelNote(ids);
+    menu.querySelectorAll('input[data-mid]').forEach(x=>{ const id=x.dataset.mid, off=!ids.includes(id)&&(Sel.byId(Store.LEARNING_METHODS,id)?.isActive===false||_lpMethodMixes(ids,id));
+      x.checked=ids.includes(id); x.disabled=off; x.closest('.lp-mopt')?.classList.toggle('is-off',off); });
+  }
   return !!sum;
 }
 /* v5.42 (2026-12-18, per Sandra): a during row shows a Kirkpatrick level when one of its methods
@@ -10317,15 +10321,15 @@ function _lpMethodCell(a,i,editable,phase='',allowBreaks=false,src='act'){
   const S=LP_DESIGN_EVALS_SHORT;
   const optHtml=m=>{
     const lv=m.suggestedLevel?` <span class="lp-mopt-lv">${S[m.suggestedLevel]||m.suggestedLevel}</span>`:'';
-    const off=!m.isActive&&!ids.includes(m.id);
-    return `<label class="lp-mopt${off?' is-off':''}" title="${esc(m.name)}${m.suggestedLevel?' \u00b7 measures at '+(S[m.suggestedLevel]||m.suggestedLevel):''}"><input type="checkbox"${off?' disabled':''}${ids.includes(m.id)?' checked':''} onchange="${handler.replace('{id}',`'${esc(m.id)}'`)}"><span class="lp-mopt-t">${esc(m.name)}${lv}</span></label>`;
+    const off=!ids.includes(m.id)&&(!m.isActive||_lpMethodMixes(ids,m.id));
+    return `<label class="lp-mopt${off?' is-off':''}" title="${esc(m.name)}${m.suggestedLevel?' \u00b7 measures at '+(S[m.suggestedLevel]||m.suggestedLevel):''}"><input type="checkbox" data-mid="${esc(m.id)}"${off?' disabled':''}${ids.includes(m.id)?' checked':''} onchange="${handler.replace('{id}',`'${esc(m.id)}'`)}"><span class="lp-mopt-t">${esc(m.name)}${lv}</span></label>`;
   };
   const body=Object.entries(LP_METHOD_GROUPS).map(([g,label])=>{ const l=opts.filter(m=>_lpMethodGroup(m)===g); return l.length?`<div class="lp-mgroup" role="group" aria-label="${esc(label)}"><div class="lp-mgroup-t">${esc(label)}</div>${l.map(optHtml).join('')}</div>`:''; }).join('')||'<div class="lp-objmenu-empty">No methods available for this phase.</div>';
   return `<div class="lp-design-methods">
     <div class="td-viewmenu-wrap lp-objwrap" onclick="event.stopPropagation()">
       <button type="button" class="lp-objbtn" aria-haspopup="true" title="Learning methods used in this activity" onclick="lpMethodMenu(this)"><span id="lp-msum-${key}">${summary}</span><span class="lp-objbtn-car">&#9662;</span></button>
       <div class="td-viewmenu lp-mmenu lp-objmenu has-srch" id="lp-mmenu-${key}">
-        ${_lpMenuSearchHtml('Search methods')}
+        ${_lpMenuSearchHtml('Search methods')}${_lpMethodLevelNote(ids)}
         <div class="lp-mmenu-list">${body}<div class="lp-mmenu-empty" style="display:none">No methods match.</div></div>
       </div>
     </div>${_lpMethodClashHtml(ids,key)}</div>`;
@@ -10367,7 +10371,7 @@ function lpPhaseTrainingMethod(phase,i,id,on=true){
   if(!Object.hasOwn(LP_DESIGN_PHASES,phase)) return;
   const p=_lpWorking, plan=_lpPhasePlan(p), item=plan?.[phase]?.[i];
   if(!item||(phase==='pre'&&!plan.preEnabled)||!_lpDesignGuard(p)) return;
-  if(!id) return;
+  if(!id||_lpMethodMixStop(item.methods,id,on)) return;
   const cur=new Set(item.methods||[]);
   if(on) cur.add(id); else cur.delete(id);
   const order=_lpAgendaMethods().map(m=>m.id);
@@ -10414,7 +10418,7 @@ function _lpMenuSearchKey(ev,input){
   const first=[...menu.querySelectorAll('.lp-mopt')].find(o=>o.style.display!=='none');
   if(!first) return;
   const box=first.querySelector('input[type=checkbox]');
-  if(box){ box.checked=!box.checked; box.dispatchEvent(new Event('change',{bubbles:true})); }
+  if(box){ if(box.disabled) return; box.checked=!box.checked; box.dispatchEvent(new Event('change',{bubbles:true})); }
   else first.click();
 }
 function lpMethodMenu(btn){
@@ -10446,6 +10450,7 @@ function lpAgendaMethod(i,id,on,inPlace,single=false){
   const p=_lpCur(); if(!p||!_lpEditMode||!['full','revision','smart'].includes(_lpEditScope)||(!id&&!single)||!p.agenda?.[i]) return;
   const item=p.agenda[i], preset=on&&_lpWizOn(p)&&_lpEditScope==='full'?_lpAgendaBreak(id):null;
   const levelWas=_lpMethodSuggestedLevel(item.methods)||'';
+  if(!single&&_lpMethodMixStop(item.methods,id,on)) return;
   const cur=new Set(item.methods||[]);
   const previousBreak=[...cur].map(_lpAgendaBreak).find(Boolean);
   if(preset||single) cur.clear();
@@ -10464,6 +10469,11 @@ function lpAgendaMethod(i,id,on,inPlace,single=false){
     const title=(item.topic||'').trim();
     if(!title||title===previousBreak?.name) item.topic=preset.name;
     item.duration=preset.minutes;
+  }
+  if(inPlace&&!preset&&(_lpMethodSuggestedLevel(item.methods)||'')!==levelWas){   // v5.105: a new level changes the whole row, so redraw it and keep the menu open
+    _lpCapturePageFields(); renderLearningPrograms();
+    const btn=document.getElementById('lp-mmenu-during-act-'+i)?.closest('.td-viewmenu-wrap')?.querySelector('.lp-objbtn'); if(btn) lpMethodMenu(btn);
+    return;
   }
   if(inPlace&&!preset&&!(previousBreak&&on)){
     // the same agenda row is drawn on Training Design (during) and on Curriculum (cur)
@@ -11349,7 +11359,7 @@ function _lpDetailHtml(p){
       <td>${edRev?tin(i,'topic',a.topic,sltCur?'Enter a title':'Topic or activity','text','maxlength="250"'):`<span class="lp-ttopic">${esc(a.topic||'—')}</span>`}</td>
       ${sltCur||phasedDesign?'':`<td>${_lpMethodCell(a,i,edRev)}</td>`}
       ${phasedDesign?`
-        <td>${sltCur?_lpSltTypeCell(a,i,designEdit):_lpMethodCell(a,i,edRev,'during',designEdit)}</td>
+        <td>${_lpMethodCell(a,i,edRev,'during',designEdit)}</td>
         <td id="lp-design-during-cell-${i}">${_lpAgendaLevelHtml(a,agendaPlanning[i])}</td>
         <td>${designEdit?_lpObjPicker(p,_lpObjIds(a),`lpAgendaObjective(${i},{id},this.checked)`,`ag-${i}`):_lpObjChips(p,_lpObjIds(a))}</td>
         <td>${_lpRequirementCell('during','agenda',i,a,designEdit)}
