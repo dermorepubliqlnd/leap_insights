@@ -2477,7 +2477,9 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
 .td-lp-group{font-size:14px;font-weight:700;color:var(--text);margin:6px 0 -4px;display:flex;align-items:center;gap:8px}
 .td-lp-group span{font-size:12px;font-weight:600;color:var(--text2);background:#e8edf3;border-radius:6px;padding:1px 7px}
 .lp-l3-who{font-size:12px;color:var(--text2);margin-top:2px}
-.lp-l3-cover{display:grid;gap:4px;margin-top:4px}
+.lp-l3-cover{display:grid;gap:4px;margin-top:6px}
+.lp-l3-lbl{font-size:12px;color:var(--text2);margin:0;font-weight:500}
+.lp-l3-min{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);white-space:nowrap}
 #modal-td-type-pick .form-label{display:block}#modal-td-type-pick .modal-foot{justify-content:space-between}#modal-td-type-pick .ov-seg button.on{background:var(--pri);color:#fff}.td-new-hint{font-size:12.5px;line-height:1.5;color:var(--text2);margin-top:6px}.td-new-hint:empty{display:none}.td-new-hint .is-warn{color:#92400e;font-weight:500}
 .td-flag{display:flex;align-items:flex-start;gap:8px;margin:10px 0 0;padding:9px 12px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:12.5px;line-height:1.5}.td-flag svg{flex:none;margin-top:1px}
 #tdr-responses[aria-invalid=true]{border-color:#dc2626!important;background:#fef2f2}
@@ -7705,10 +7707,11 @@ function _lpDesignLevelCellUnused(phase,r,i,editing){
 function _lpDesignEvaluatorCell(phase,r,i,editing){
   const esc=Utils.esc, value=r.item.responsible||'';
   if(r.src!=='l3') return '<span class="lp-muted">&mdash;</span>';
-  const n=Number(r.item.sampleSize)||0, follow=phase==='post';
-  if(!editing) return (value?esc(value):'<span class="lp-muted">Not set</span>')+(follow?`<div class="lp-l3-who">${n?`Sample of ${n}`:'All learners'}</div>`:'');
+  // v5.106 (2026-12-23, per Sandra): labelled, and shown for instructor-led only. It decides when a session's L3 is done; self-led has no sessions, so it did nothing there. A saved value is kept.
+  const n=Number(r.item.sampleSize)||0, follow=phase==='post'&&!_lpIsSlt(_lpCur());
+  if(!editing) return (value?esc(value):'<span class="lp-muted">Not set</span>')+(follow?`<div class="lp-l3-who">${n?`Rates at least ${n} learner${n===1?'':'s'}`:'Rates all learners'}</div>`:'');
   const key=`${phase}-l3-${r.i}`;
-  const cover=follow?`<div class="lp-l3-cover"><select class="form-control" aria-label="Learners to rate, row ${i+1}" onchange="lpDesignRowField('post','l3',${r.i},'sampleSize',this.value?5:'');renderLearningPrograms()"><option value="">All learners</option><option value="s"${n?' selected':''}>A sample</option></select>${n?`<input class="form-control" type="number" min="1" max="500" step="1" title="How many learners to rate" aria-label="Sample size, row ${i+1}" value="${n}" oninput="lpDesignRowField('post','l3',${r.i},'sampleSize',Math.max(1,Math.round(Number(this.value)||1)))">`:''}</div>`:'';
+  const cover=follow?`<div class="lp-l3-cover"><label class="lp-l3-lbl" for="lp-l3-cover-${r.i}" title="The evaluation is done when this many learners per session are rated">Learners to rate</label><select id="lp-l3-cover-${r.i}" class="form-control" onchange="lpDesignRowField('post','l3',${r.i},'sampleSize',this.value?5:'');renderLearningPrograms();document.getElementById((this.value?'lp-l3-min-':'lp-l3-cover-')+${r.i})?.focus()"><option value="">All</option><option value="s"${n?' selected':''}>Some</option></select>${n?`<div class="lp-l3-min"><span>At least</span><input id="lp-l3-min-${r.i}" class="form-control" type="number" min="1" max="500" step="1" title="Learners per session" aria-label="Minimum learners to rate, row ${i+1}" value="${n}" oninput="lpDesignRowField('post','l3',${r.i},'sampleSize',Math.max(1,Math.round(Number(this.value)||1)))"></div>`:''}</div>`:'';
   const opt=v=>`<button type="button" class="lp-mopt${v===value?' is-on':''}" data-v="${esc(v)}" onclick="lpDesignEvaluatorPick(this)"><span class="lp-mopt-t">${esc(v)}</span></button>`;
   return `<div class="lp-design-evaluator td-viewmenu-wrap lp-objwrap" data-evwrap data-phase="${esc(phase)}" data-idx="${r.i}" data-key="${esc(key)}" onclick="event.stopPropagation()">
     <button type="button" class="lp-objbtn" aria-haspopup="true" aria-label="Evaluator, row ${i+1}" title="Who carries out this follow-through" onclick="lpMethodMenu(this)"><span id="lp-evsum-${esc(key)}">${value?esc(value):'<span class="lp-muted">&mdash; Select &mdash;</span>'}</span><span class="lp-objbtn-car">&#9662;</span></button>
@@ -21794,7 +21797,7 @@ function _tdLearnerPage(s){
   const due=o=>done&&!o.x.done&&o.d&&o.d<=today, sec=o=>{
     const {x,d}=o, r=x.r, key=_tdLrnKey(r), l4=r.src==='l4', n=l4?null:_tdLrnStat(s,r), hard=r.src==='l3'||l4;
     const state=x.state==='na'?'na':x.done?'done':due(o)?(hard&&d<today?'over':'due'):'later';
-    const kind=r.src==='act'?'Activity':r.src.toUpperCase(), count=!done||l4||!(n.all+n.off)?'':`${n.have} of ${n.total} ${r.src==='l3'?'rated':'complete'}${n.sample?` (sample from ${n.all})`:''}${n.off?` · ${n.off} inactive`:''}`;
+    const kind=r.src==='act'?'Activity':r.src.toUpperCase(), count=!done||l4||!(n.all+n.off)?'':`${n.have} of ${n.total} ${r.src==='l3'?'rated':'complete'}${n.sample?` (of ${n.all} learners)`:''}${n.off?` · ${n.off} inactive`:''}`;
     const sub=[kind,d?`Due ${esc(Utils.formatDate(d))}`:'No date set',r.src==='l3'&&r.item.responsible?`By ${esc(r.item.responsible)}`:'',count,x.note?esc(x.note):''].filter(Boolean).join(' · ');
     const [icon,tone]={act:['list','green'],l2:['checks','blue'],l3:['target','purple'],l4:['layers','amber']}[r.src];
     return _tdSec(s,l4?(o.first?'td-sec-l4':'td-sec-l4-'+r.i):_tdLpId(key),'',esc(x.title),icon,tone,state,sub,l4?_tdl4ProgramTab(s,r.i):_tdLearnerTable(s,r),state==='due'||state==='over').replace('<details ',`<details data-lp-kind="${r.src}" `);
