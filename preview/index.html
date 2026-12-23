@@ -2476,12 +2476,7 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
 .td-sec-act{flex-wrap:wrap}.td-lp-hint{flex:1;min-width:220px;font-size:12.5px;color:var(--text2)}
 .td-lp-group{font-size:14px;font-weight:700;color:var(--text);margin:6px 0 -4px;display:flex;align-items:center;gap:8px}
 .td-lp-group span{font-size:12px;font-weight:600;color:var(--text2);background:#e8edf3;border-radius:6px;padding:1px 7px}
-.lp-l3-who{font-size:12px;color:var(--text2);margin-top:2px}
-.lp-l3-cover{display:grid;gap:4px;margin-top:6px}
-.lp-l3-lbl{font-size:12px;color:var(--text2);margin:0;font-weight:500}
-.lp-l3-min{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text2);white-space:nowrap}
-.lp-l3-min input.form-control{padding-left:4px!important;padding-right:4px!important;min-width:0;flex:1;text-align:center;-moz-appearance:textfield;appearance:textfield}
-.lp-l3-min input::-webkit-inner-spin-button,.lp-l3-min input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.lp-evsum{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #modal-td-type-pick .form-label{display:block}#modal-td-type-pick .modal-foot{justify-content:space-between}#modal-td-type-pick .ov-seg button.on{background:var(--pri);color:#fff}.td-new-hint{font-size:12.5px;line-height:1.5;color:var(--text2);margin-top:6px}.td-new-hint:empty{display:none}.td-new-hint .is-warn{color:#92400e;font-weight:500}
 .td-flag{display:flex;align-items:flex-start;gap:8px;margin:10px 0 0;padding:9px 12px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:12.5px;line-height:1.5}.td-flag svg{flex:none;margin-top:1px}
 #tdr-responses[aria-invalid=true]{border-color:#dc2626!important;background:#fef2f2}
@@ -6877,9 +6872,9 @@ function _lpDesignOptions(options,selected,prompt='None'){
 }
 /* Shared widths keep fields aligned across phases, including empty slots. */
 const LP_DESIGN_COLS=[
-  ['n','#',3],['title','Activity',23],['method','Method',17],['level','Level',5],
-  ['obj','Objectives',13],['completion','Passing Score',16],['evaluator','Evaluator',10],
-  ['due','Timing',7],['minutes','Mins',4],['actions','Actions',2]
+  ['n','#',3],['title','Activity',21],['method','Method',16],['level','Level',5],
+  ['obj','Objectives',12],['completion','Passing Score',15],['evaluator','Evaluator',14],
+  ['due','Timing',8],['minutes','Mins',4],['actions','Actions',2]
 ];
 function _lpDesignColumnVisible(key,phase,editing,slt){
   if(key==='actions') return editing;
@@ -7381,7 +7376,12 @@ function lpDesignRowObjective(phase,src,i,id,on){
 }
 /* Training Design requirements describe the planned rule. They never write to session results. */
 const LP_COMPLETION={completion:'Completion',score:'Score',rating:'Rating',baseline:'Baseline',ungraded:'No Passing Score'};
-const LP_L3_CHOICES={completion:'Completion',score:'Score',rating:'Rating'};
+/* v5.108 (2026-12-23, per Sandra): L3 has no pass mark. Being rated is always required; what the designer sets is the
+   target rating on one 1-5 scale. Stored as before (rating, minimum, scale 5), so saved targets carry over.
+   A blank target records ratings without Met Target or Below Target. */
+const LP_L3_MAX=5, LP_L3_DEFAULT=4, LP_L3_SCALE_NOTE='1 = Not yet applied, 3 = Applied with support, 5 = Applied consistently on their own';
+function _lpL3Target(item){ const {kind,threshold}=_lpRequirement(item||{}), v=Number(threshold); return kind==='rating'&&String(threshold).trim()!==''&&Number.isFinite(v)?v:null; }
+function _lpSetL3Target(item){ item.completionCriteria='rating'; item.completionThreshold=LP_L3_DEFAULT; item.completionScale=LP_L3_MAX; return item; }
 /* v5.43 (2026-12-18, per Sandra): an L2 row has ONE pass mark, and it is the Score in the
    Requirement column. There used to be two: the visible Requirement score (completionThreshold)
    and a separate "session reporting pass mark" (passingScore) reachable only from the row's
@@ -7413,7 +7413,8 @@ function _lpSetScoreKind(item,kind){
 function _lpLevelMoved(item,from,to){
   if(from===to) return;
   if(to==='l2') _lpSetScoreKind(item,_lpL2IsRating({type:_lpAgendaMethodName((item.methods||[])[0])})?'ungraded':'score');
-  else if(Object.hasOwn(LP_SCORE_CHOICES,item.completionCriteria)) _lpSetScoreKind(item,'');
+  else if(to==='l3') _lpSetL3Target(item);
+  else if(from==='l3'||Object.hasOwn(LP_SCORE_CHOICES,item.completionCriteria)) _lpSetScoreKind(item,'');
 }
 function _lpRequirement(item){
   let kind=Object.hasOwn(LP_COMPLETION,item.completionCriteria)?item.completionCriteria:'';
@@ -7453,17 +7454,10 @@ function _lpRequirementControls(item,action,disabled,src,phase){
     if(!kind) return none;
     if(kind==='completion') return 'Completion required';
     if(threshold===''||(isRating&&scale==='')) return LP_COMPLETION[kind];
-    return LP_COMPLETION[kind]+' &ge; '+esc(threshold)+(isScore?'%':'/'+esc(scale));
+    if(isRating) return 'Target '+esc(threshold)+' out of '+esc(scale);
+    return LP_COMPLETION[kind]+' &ge; '+esc(threshold)+'%';
   }
-  const select='<select class="form-control" aria-label="L3 target" '+(disabled?'disabled title="Requirements do not apply to breaks and meals"':'onchange="'+action+'\'completionCriteria\',this)"')+'>'+
-    _lpDesignOptions(LP_L3_CHOICES,disabled?'':kind,'None')+'</select>';
-  if(disabled||(!isScore&&!isRating)) return select;
-  const limit=isScore?' max="100"':scale!==''?' max="'+esc(scale)+'"':'';
-  const value='<input class="form-control" type="number" min="0"'+limit+' step="any" required aria-label="'+(isScore?'Required score (%)':'Minimum rating')+
-    '" value="'+esc(threshold)+'" oninput="'+action+'\'completionThreshold\',this)">';
-  const unit=isScore?'<span aria-hidden="true">%</span>':'<span aria-hidden="true">/</span><input class="form-control" type="number" min="1" step="1" required aria-label="Rating scale" value="'+
-    esc(scale)+'" oninput="'+action+'\'completionScale\',this)">';
-  return select+'<span class="lp-requirement-values">'+value+unit+'</span>';
+  return '<span class="lp-requirement-values"><span>Target</span><input class="form-control" type="number" min="1" max="'+LP_L3_MAX+'" step="any" aria-label="Target rating, from 1 to '+LP_L3_MAX+'" title="'+LP_L3_SCALE_NOTE+'" value="'+(isRating?esc(threshold):'')+'" oninput="'+action+'\'l3Target\',this)"><span>out of '+LP_L3_MAX+'</span></span>';
 }
 function _lpRequirementCell(phase,src,i,item,editing){
   const action=editing?"lpTrainingRequirement('"+phase+"','"+src+"',"+i+",":'';
@@ -7490,7 +7484,10 @@ function lpTrainingRequirement(phase,src,i,field,input){
   const value=input.value, changeKind=field==='completionCriteria';
   const {kind}=_lpRequirement(item);
   let patch;
-  if(changeKind){
+  if(field==='l3Target'){
+    if(_lpItemLevel(item,src)!=='l3') return;
+    patch=value.trim()===''?{completionCriteria:'',completionThreshold:null,completionScale:null}:{completionCriteria:'rating',completionThreshold:value,completionScale:LP_L3_MAX};
+  }else if(changeKind){
     if(value&&!Object.hasOwn(LP_COMPLETION,value)) return;
     const lvl=_lpItemLevel(item,src);
     if(value===(lvl==='l2'?_lpScoreKind(item):kind)) return;
@@ -7508,9 +7505,6 @@ function lpTrainingRequirement(phase,src,i,field,input){
     const action="lpTrainingRequirement('"+phase+"','"+src+"',"+i+",";
     cell.innerHTML=_lpRequirementControls({...item,...patch},action,false,src,phase);
     cell.querySelector('select')?.focus();
-  }else if(field==='completionScale'){
-    const minimum=input.parentElement.querySelector('[aria-label="Minimum rating"]');
-    if(minimum) minimum.max=value;
   }
 }
 function _lpTrainingRequirementIssue(p){
@@ -7519,6 +7513,7 @@ function _lpTrainingRequirementIssue(p){
     if(_lpRequirementDisabled(item)||(lvl!=='l2'&&lvl!=='l3')) return '';
     const {kind,threshold,scale}=_lpRequirement(item), minimum=Number(threshold), maximum=Number(scale);
     if(kind==='score'&&!_lpIsBaselineL2(item)&&(threshold===''||!Number.isFinite(minimum)||minimum<0||minimum>100)) return 'needs a passing score from 0 to 100%.';
+    if(lvl==='l3'&&kind==='rating'&&!(minimum>=1&&minimum<=LP_L3_MAX&&String(threshold).trim()!=='')) return `needs a target rating from 1 to ${LP_L3_MAX}.`;
     if(kind==='rating'&&(scale===''||!Number.isInteger(maximum)||maximum<1)) return 'needs a positive whole-number rating scale.';
     if(kind==='rating'&&(threshold===''||!Number.isFinite(minimum)||minimum<0||minimum>maximum)) return 'needs a minimum rating between 0 and the rating scale.';
     return '';
@@ -7706,26 +7701,15 @@ function _lpDesignLevelCellUnused(phase,r,i,editing){
    row that rendered in the browser's own style instead of the app's, which UI standard B1 rules out.
    It is the same popover Method and Objectives use now, with search, the standard roles, and a
    pinned "use what I typed" option so a name outside the list is still allowed. */
-/* v5.107 (2026-12-23, per Sandra): learners to rate is a percent, because nobody knows the enrollment while designing.
-   Each session works the number out from who attended, rounded up. A plain count saved before this still works. */
-function _lpL3Pct(x){ const v=Math.round(Number(x?.samplePct)); return Number.isFinite(v)&&v>0?Math.min(100,v):0; }
-function lpL3Cover(i,value,redraw){
-  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
-  const n=Math.round(Number(value)); if(!redraw&&!(n>0)) return;   // an emptied box keeps the last valid percent
-  _lpDesignWrite(p,'l3',i,{samplePct:n>0?Math.min(100,n):'',sampleSize:''});
-  if(redraw){ _lpCapturePageFields(); renderLearningPrograms(); document.getElementById((n>0?'lp-l3-min-':'lp-l3-cover-')+i)?.focus(); }
-}
 function _lpDesignEvaluatorCell(phase,r,i,editing){
   const esc=Utils.esc, value=r.item.responsible||'';
   if(r.src!=='l3') return '<span class="lp-muted">&mdash;</span>';
-  // v5.106 (2026-12-23, per Sandra): labelled, and shown for instructor-led only. It decides when a session's L3 is done; self-led has no sessions, so it did nothing there. A saved value is kept.
-  const n=_lpL3Pct(r.item), old=!n&&Number(r.item.sampleSize)||0, follow=phase==='post'&&!_lpIsSlt(_lpCur());
-  if(!editing) return (value?esc(value):'<span class="lp-muted">Not set</span>')+(follow?`<div class="lp-l3-who">${n?`Rates at least ${n}% of learners`:old?`Rates at least ${old} learner${old===1?'':'s'}`:'Rates all learners'}</div>`:'');
+  // v5.108 (2026-12-23, per Sandra): how many learners to rate is not a design choice; it belongs to the session, where attendance is known.
+  if(!editing) return value?esc(value):'<span class="lp-muted">Not set</span>';
   const key=`${phase}-l3-${r.i}`;
-  const cover=follow?`<div class="lp-l3-cover"><label class="lp-l3-lbl" for="lp-l3-cover-${r.i}" title="The evaluation is done when this share of the learners who attended is rated">Learners to rate</label><select id="lp-l3-cover-${r.i}" class="form-control" onchange="lpL3Cover(${r.i},this.value?50:0,true)"><option value="">All</option><option value="s"${n||old?' selected':''}>Some</option></select>${n||old?`<div class="lp-l3-min"><span>At least</span><input id="lp-l3-min-${r.i}" class="form-control" type="number" min="1" max="100" step="1" title="Percent of the learners who attended each session" aria-label="Minimum percent of learners to rate, row ${i+1}" value="${n||''}" oninput="lpL3Cover(${r.i},this.value)" onchange="this.value=_lpL3Pct(_lpEvalConfig(_lpCur()).l3.items[${r.i}])||''"><span>%</span></div>`:''}</div>`:'';
   const opt=v=>`<button type="button" class="lp-mopt${v===value?' is-on':''}" data-v="${esc(v)}" onclick="lpDesignEvaluatorPick(this)"><span class="lp-mopt-t">${esc(v)}</span></button>`;
   return `<div class="lp-design-evaluator td-viewmenu-wrap lp-objwrap" data-evwrap data-phase="${esc(phase)}" data-idx="${r.i}" data-key="${esc(key)}" onclick="event.stopPropagation()">
-    <button type="button" class="lp-objbtn" aria-haspopup="true" aria-label="Evaluator, row ${i+1}" title="Who carries out this follow-through" onclick="lpMethodMenu(this)"><span id="lp-evsum-${esc(key)}">${value?esc(value):'<span class="lp-muted">&mdash; Select &mdash;</span>'}</span><span class="lp-objbtn-car">&#9662;</span></button>
+    <button type="button" class="lp-objbtn" aria-haspopup="true" aria-label="Evaluator, row ${i+1}" title="${value?esc(value):'Who carries out this follow-through'}" onclick="lpMethodMenu(this)"><span id="lp-evsum-${esc(key)}" class="lp-evsum">${value?esc(value):'<span class="lp-muted">&mdash; Select &mdash;</span>'}</span><span class="lp-objbtn-car">&#9662;</span></button>
     <div class="td-viewmenu lp-mmenu lp-objmenu has-srch">
       ${_lpMenuSearchHtml('Search or type a name')}
       <div class="lp-mmenu-list">
@@ -7734,7 +7718,7 @@ function _lpDesignEvaluatorCell(phase,r,i,editing){
         <div class="lp-mmenu-empty" style="display:none">No matches.</div>
       </div>
       <div class="lp-mmenu-foot"><button type="button" class="lp-mopt" data-free data-v="" style="display:none" onclick="lpDesignEvaluatorPick(this)"><span class="lp-mopt-t">Use &ldquo;<b></b>&rdquo;</span></button></div>
-    </div></div>${cover}`;
+    </div></div>`;
 }
 function lpDesignEvaluatorPick(btn){
   const wrap=btn.closest('[data-evwrap]'); if(!wrap) return;
@@ -7805,7 +7789,7 @@ function _lpDesignPhaseHtml(p,phase,editing){
   const body=rows.map((r,i)=>_lpDesignRowHtml(p,phase,r,i,editing,slt,rows.length)).join('');
   const collapsed=!_lpDesignIsOpen(p,phase);
   const table=`<div class="lp-tbl-scroll"><table class="lp-design-activities lp-design-tbl--${phase}" aria-labelledby="lp-design-heading-${phase}">
-    ${_lpDesignColumns(phase,editing,slt)}
+    ${_lpDesignColumns(phase,editing,slt,phase==='post'?{completion:'Score / Target'}:{})}
     <tbody>${body||`<tr><td colspan="${_lpDesignColCount(phase,editing,slt)}" class="lp-muted" style="text-align:center;padding:16px">Nothing planned for ${esc(title)} yet.</td></tr>`}</tbody></table></div>`;
   return `<section id="lp-design-${phase}" class="card lp-card lp-design-card" data-lp-design-phase="${phase}" aria-labelledby="lp-design-heading-${phase}">
     ${_lpDesignHeader(p,phase,title,icon,`<span class="lp-design-phase-total" id="lp-design-phase-total-${phase}">${_lpDesignPhaseTotal(p,phase,enabled?rows:[])}</span>`,pre?`${editing?`<label class="lp-switch"><input id="lp-design-pre-toggle" type="checkbox" role="switch" aria-label="Enable ${esc(title)}" ${enabled?'checked':''} onchange="lpDesignActivity('pre',0,'enabled',this.checked)"><span class="lp-switch-track"></span></label>`:''}<span class="lp-eval-state">${enabled?'Enabled':'Off'}</span>`:'')}
@@ -7909,12 +7893,13 @@ function _lpDesignTakeRow(p,phase,src,i){
   if(src==='l1') ec.l1=list.length>0; else ec[src].enabled=list.length>0;
   p.evaluationConfig=ec;
   if(src==='l3') p.l3Required=ec.l3.items.length>0;
-  return pack(it.title||it.method||it.measure,it.minutes,it.required,it.methods,it.daysBefore,it.daysAfter,it);
+  return {...pack(it.title||it.method||it.measure,it.minutes,it.required,it.methods,it.daysBefore,it.daysAfter,it),level:src};   // the level it left, so a moved L3 row keeps its own target (v5.108)
 }
 function _lpDesignPutRow(p,level,phase,v){
   v={...v};
   if(level==='l2'){ if(phase==='pre') _lpSetScoreKind(v,''); else if(v.completionCriteria!=='score'&&v.completionCriteria!=='ungraded') _lpLevelMoved(v,'','l2'); }
-  else if(Object.hasOwn(LP_SCORE_CHOICES,v.completionCriteria)) _lpSetScoreKind(v,'');
+  else if(level==='l3'){ if(v.level!=='l3') _lpSetL3Target(v); }
+  else if(v.level==='l3'||Object.hasOwn(LP_SCORE_CHOICES,v.completionCriteria)) _lpSetScoreKind(v,'');
   const keep={objectiveIds:v.objectiveIds||[],..._lpRequirementFields(v),seq:v.seq};
   if(!level){ _lpEnsurePhasePlan(p)[phase].push({id:_lpAgendaRowId(),title:v.title,minutes:v.minutes,evaluation:'',required:v.required,methods:v.methods,daysBefore:v.daysBefore,daysAfter:v.daysAfter,...keep}); return; }
   const ec=_lpEvalConfig(p);
@@ -12868,7 +12853,7 @@ function _lpClassifyEdit(w,before){
   const evalRows=x=>{ const c=_lpEvalConfig(x); return {
     l1:(c.l1Items||[]).map(i=>({t:(i.title||'').trim(),m:(i.methods||[]).slice().sort().join(','),ph:i.phase||'',db:i.daysBefore??null,da:i.daysAfter??null})),
     l2:(x.assessments||[]).map(i=>({t:(i.name||'').trim(),ty:i.type||null,pre:!!i.pre,post:!!i.post,s:i.passingScore==null||i.passingScore===''?null:Number(i.passingScore),r:!!i.retention,rd:i.retention?Number(i.retentionDays):null,ph:i.phase||''})),
-    l3:c.l3.items.map(i=>({t:(i.title||'').trim(),me:i.method||'',ev:i.responsible||null,ss:Number(i.sampleSize)||null,sp:_lpL3Pct(i)||null,da:Number(i.daysAfter)||0,tm:i.timing||'',ph:i.phase||''})),
+    l3:c.l3.items.map(i=>({t:(i.title||'').trim(),me:i.method||'',ev:i.responsible||null,ss:Number(i.sampleSize)||null,da:Number(i.daysAfter)||0,tm:i.timing||'',ph:i.phase||''})),
     l4:c.l4.items.map(i=>({t:(i.title||'').trim(),me:i.measure||'',bl:i.baseline||'',tg:i.target||'',u:i.unit||null,da:i.daysAfter==null||i.daysAfter===''?null:Number(i.daysAfter),ph:i.phase||''}))}; };
   const E0=evalRows(before), E1=evalRows(w);
   const counts=e=>({l1:e.l1.length,l2:e.l2.length,l3:e.l3.length,l4:e.l4.length});
@@ -13186,7 +13171,6 @@ async function lpSaveDraft(afterCreate){
     ...(x.daysBefore!==''&&x.daysBefore!=null?{daysBefore:x.daysBefore}:{}),...(x.methods?.length?{methods:x.methods}:{}),
     ..._lpDesignPlanningFields(x),...(Number.isFinite(x.seq)?{seq:x.seq}:{}),
     ...(x.agendaRowId?{agendaRowId:x.agendaRowId}:{}),   // v5.64
-    ...(_lpL3Pct(x)?{samplePct:_lpL3Pct(x)}:{}),   // v5.107
     ...(Number(x.sampleSize)>0?{sampleSize:Math.round(Number(x.sampleSize))}:{}),   // v5.71: L3 for a sample of learners; absent = all
     ...(x.seriesId?{seriesId:x.seriesId}:{})});   // v5.58: permanent id; dropping it made the database issue a new one on every save
   const assessments=[];
@@ -13305,7 +13289,7 @@ function _lpErrorTargetSelector(message){
     return `#lp-level-detail-${other[1]?.toLowerCase()||'during'}-${Number(other[2])-1}-${field}-other`;
   }
   if(activity){
-    if(/needs a (passing score|positive whole-number rating scale|minimum rating)/.test(m)) return `#lp-design-body-${activity[1].toLowerCase()}`;
+    if(/needs a (passing score|positive whole-number rating scale|minimum rating|target rating)/.test(m)) return `#lp-design-body-${activity[1].toLowerCase()}`;
     const field=/days (before|after) training/.test(m)?'-due':m.includes('needs a duration')?'-minutes':m.includes('completion criterion')?'-criteria':'';
     return `#lp-design-${activity[1].toLowerCase()}-${Number(activity[2])-1}${field}`;
   }
@@ -21694,6 +21678,15 @@ function _tdDropWork(){ delete _tdLp[_tdDetailId]; delete _tdRecDraft[_tdDetailI
 /* v5.69: everything due after training, in one place. */
 let _tdLp={};   // typed, not yet saved: {sessionId:{'key|participantId':{state,score,rating,doneOn,note}}}
 const TD_L3_RATINGS=['Significantly Improved','Improved','No Change','Declined'];
+/* v5.108: L3 rated 1-5 against the program's target, once migration 20261223180000 is applied. Until then the
+   database accepts only the four words above, so this stays false. */
+const TD_L3_FIVE=false;
+function _tdL3Num(v){ const n=Number(v); return String(v??'').trim()!==''&&Number.isFinite(n)&&n>=1&&n<=LP_L3_MAX?Math.round(n*100)/100:null; }
+function _tdL3Verdict(r,v){
+  const n=_tdL3Num(v.rating), t=_lpL3Target(r.item); if(v.state!=='done'||!v.rating) return '';
+  return n==null||t==null?'Recorded':n>=t?'<span class="td-act is-done">Met Target</span>':'<span class="td-act is-need">Below Target</span>';
+}
+function _tdLpVerdict(s,r,v){ return r.src==='l3'?_tdL3Verdict(r,v):r.src==='l2'?_tdLpResult(_tdLrnL2(s,r)||{},v):''; }
 function _tdLpDraft(s){ return _tdLp[s.id]||(_tdLp[s.id]={}); }
 function _tdLpId(key){ return 'td-lp-'+key.replace(/[^A-Za-z0-9]/g,'-'); }
 function _tdGoLearners(key){ const go=()=>_tdShowPart(_tdLpId(key)); if(_tdDetailTab==='follow') go(); else { tdDetailSwitchTab('follow'); go(); } }
@@ -21720,7 +21713,7 @@ function _tdLpSync(s,key,pid,v,o){
   const tr=document.querySelector(`[data-lp-row="${CSS.escape(key+'|'+pid)}"]`); if(!tr) return;
   const set=(f,val)=>{ const el=tr.querySelector(`[data-f="${f}"]`); if(el&&el!==document.activeElement||el&&f==='state') el.value=val??''; if(el&&f!=='state') el.disabled=v.state==='inactive'&&f!=='note'&&f!=='doneOn'||f==='doneOn'&&v.state==='open'||f==='rating'&&_tdL3Early(s,key); };
   ['state','score','rating','doneOn','note'].forEach(f=>set(f,v[f])); tr.dataset.state=v.state;
-  const res=tr.querySelector('[data-result]'); if(res) res.innerHTML=_tdLpResult(_tdLrnL2(s,o.r)||{},v)||'<span class="lp-muted">&mdash;</span>';
+  const res=tr.querySelector('[data-result]'); if(res) res.innerHTML=_tdLpVerdict(s,o.r,v)||'<span class="lp-muted">&mdash;</span>';
   const n=Object.keys(_tdLpDraft(s)).filter(k=>k.startsWith(key+'|')).length;
   const chip=document.querySelector(`#${CSS.escape(_tdLpId(key))} [data-lp-dirty]`); if(chip){ chip.textContent=`${n} unsaved`; chip.classList.toggle('hidden',!n); }
 }
@@ -21735,22 +21728,23 @@ function _tdLearnerTable(s,r){
   if(s.status!=='completed') return '<p class="lp-muted" style="margin:0">The learner list opens once delivery is complete.</p>';
   if(!list.length) return '<p class="lp-muted" style="margin:0">Nobody on the roster attended this training.</p>';
   const rating=a&&_lpL2IsRating(a);
-  const cols=[['p','Learner',24],['st','Status',14],...(r.src==='l2'?[['v',rating?'Rating (1–5)':'Score (%)',11],['res','Result',12]]:r.src==='l3'?[['v','Rating',18]]:[]),['on','Date',15],['n',r.src==='l3'?'Evidence':r.src==='act'?'Note or Link':'Note',r.src==='act'?47:r.src==='l3'?29:24]];
+  const cols=[['p','Learner',24],['st','Status',14],...(r.src==='l2'?[['v',rating?'Rating (1–5)':'Score (%)',11],['res','Result',12]]:r.src==='l3'?TD_L3_FIVE?[['v','Rating (1–5)',11],['res','Result',14]]:[['v','Rating',18]]:[]),['on','Date',15],['n',r.src==='l3'?'Evidence':r.src==='act'?'Note or Link':'Note',r.src==='act'?47:r.src==='l3'?(TD_L3_FIVE?22:29):24]];
   const body=list.map(p=>{
     const v=d[key+'|'+p.id]||_tdLpSaved(s,r,p), who=_tdaPersonInfo(p), off=v.state==='inactive', dis=can?'':'disabled', at=f=>`data-f="${f}" aria-label="${esc({state:'Status',score:'Score',rating:'Rating',doneOn:'Date',note:'Note'}[f]+' for '+who.name)}" onchange="_tdLpSet('${esc(key)}','${esc(p.id)}','${f}',this.value)"`;
     const link=!can&&_lpSafeResourceUrl(v.note);
     const c={p:`<strong>${esc(who.name)}</strong><small>${esc(who.department)}</small>`,
       st:`<select class="form-control td-lp-st" ${at('state')} ${dis}><option value="open"${v.state==='open'?' selected':''}>Pending</option><option value="done"${v.state==='done'?' selected':''}${early?' disabled':''}>Complete</option><option value="inactive"${off?' selected':''}>Inactive</option></select>`,
       v:r.src==='l2'?`<input class="form-control" type="number" ${rating?'min="1" max="5" step="0.5"':'min="0" max="100" step="any"'} value="${esc(String(v.score??''))}" ${at('score')} ${off?'disabled':dis}>`
+        :TD_L3_FIVE?`<input class="form-control" type="number" min="1" max="${LP_L3_MAX}" step="any" value="${esc(String(v.rating||''))}" ${at('rating')} ${off||early?'disabled':dis} title="${early?'Ratings open on the due date':LP_L3_SCALE_NOTE}">`
         :`<select class="form-control" ${at('rating')} ${off||early?'disabled':dis} ${early?'title="Ratings open on the due date"':''}><option value="">Select</option>${TD_L3_RATINGS.map(x=>`<option${v.rating===x?' selected':''}>${x}</option>`).join('')}</select>`,
-      res:`<span data-result>${a?_tdLpResult(a,v)||'<span class="lp-muted">&mdash;</span>':''}</span>`,
+      res:`<span data-result>${_tdLpVerdict(s,r,v)||'<span class="lp-muted">&mdash;</span>'}</span>`,
       on:`<input class="form-control" type="date" max="${_todayStr()}" value="${esc(v.doneOn||'')}" ${at('doneOn')} ${v.state==='open'?'disabled':dis}>`,
       n:link?`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(v.note)}</a>`:`<input class="form-control" type="text" maxlength="1000" value="${esc(v.note||'')}" placeholder="${off?'Reason (optional)':r.src==='act'?'Note or https:// link':r.src==='l3'?'What was observed':''}" ${at('note')} ${dis}>`};
     return `<tr data-lp-row="${esc(key+'|'+p.id)}" data-state="${v.state}">${cols.map(x=>`<td>${c[x[0]]}</td>`).join('')}</tr>`;
   }).join('');
   const n=Object.keys(d).filter(k=>k.startsWith(key+'|')).length;
   return `<div class="td-plan-scroll td-lp"><table><colgroup>${cols.map(x=>`<col style="width:${x[2]}%">`).join('')}</colgroup><thead><tr>${cols.map(x=>`<th scope="col">${x[1]}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>
-    <div class="td-sec-act"><span class="td-lp-hint">${early?'Evidence can be saved now. Ratings open on the due date. ':''}Inactive applies to a learner's remaining activities in this batch.</span>${can?`<span class="td-act is-need${n?'':' hidden'}" data-lp-dirty>${n} unsaved</span>${r.src!=='l3'?`<button type="button" class="btn btn-ghost" onclick="_tdActOpen('post','${esc(key)}')" title="Close it with results missing, mark it not needed, or change its date">More Options</button>`:''}${r.src==='act'?`<button type="button" class="btn btn-secondary" onclick="_tdLpAll('${esc(key)}')">Mark All Complete</button>`:''}<button type="button" class="btn btn-primary" onclick="_tdLpSave('${esc(key)}',this)">Save</button>`:''}</div>`;
+    <div class="td-sec-act"><span class="td-lp-hint">${early?'Evidence can be saved now. Ratings open on the due date. ':''}${TD_L3_FIVE&&r.src==='l3'?`${_lpL3Target(r.item)!=null?`Target: ${_lpL3Target(r.item)} out of ${LP_L3_MAX}. `:''}${LP_L3_SCALE_NOTE}. `:''}Inactive applies to a learner's remaining activities in this batch.</span>${can?`<span class="td-act is-need${n?'':' hidden'}" data-lp-dirty>${n} unsaved</span>${r.src!=='l3'?`<button type="button" class="btn btn-ghost" onclick="_tdActOpen('post','${esc(key)}')" title="Close it with results missing, mark it not needed, or change its date">More Options</button>`:''}${r.src==='act'?`<button type="button" class="btn btn-secondary" onclick="_tdLpAll('${esc(key)}')">Mark All Complete</button>`:''}<button type="button" class="btn btn-primary" onclick="_tdLpSave('${esc(key)}',this)">Save</button>`:''}</div>`;
 }
 async function _tdSapWrite(s,key,pid,row){
   const T='session_activity_progress', have=pid?_tdLrnRec(s,key,pid):_tdActRec(s,key), t=sb.from(T);
@@ -21764,7 +21758,7 @@ async function _tdLpSave(key,btn){
   const a=r.src==='l2'?_tdLrnL2(s,r):null, hi=a&&_lpL2IsRating(a)?5:100, lo=hi===5?1:0, title=_lpDesignRowTitle(r)||'Activity';
   for(const id of ids){
     const v=d[id], name=_tdaPersonInfo(SessionParticipantsDB.byId(id.slice(key.length+1))||{}).name;
-    const bad=v.state==='done'&&a&&(v.score==null||v.score==='')?'enter a score':v.state==='done'&&a&&!(Number(v.score)>=lo&&Number(v.score)<=hi)?`enter a ${hi===5?'rating':'score'} from ${lo} to ${hi}`:v.state==='done'&&r.src==='l3'&&!v.rating?'choose a rating':v.state!=='open'&&!v.doneOn?'enter the date':v.doneOn>_todayStr()?'the date cannot be in the future':'';
+    const bad=v.state==='done'&&a&&(v.score==null||v.score==='')?'enter a score':v.state==='done'&&a&&!(Number(v.score)>=lo&&Number(v.score)<=hi)?`enter a ${hi===5?'rating':'score'} from ${lo} to ${hi}`:v.state==='done'&&r.src==='l3'&&TD_L3_FIVE&&_tdL3Num(v.rating)==null?`enter a rating from 1 to ${LP_L3_MAX}`:v.state==='done'&&r.src==='l3'&&!v.rating?'choose a rating':v.state!=='open'&&!v.doneOn?'enter the date':v.doneOn>_todayStr()?'the date cannot be in the future':'';
     if(bad){ toast(`${name}: ${bad}.`,'error'); document.querySelector(`[data-lp-row="${CSS.escape(id)}"] [data-f="${/date/.test(bad)?'doneOn':a?'score':'rating'}"]`)?.focus(); return; }
   }
   btn.disabled=true; let n=0;
@@ -21775,7 +21769,7 @@ async function _tdLpSave(key,btn){
       else if(off) await _tdSapWrite(s,'learner',pid,{activityTitle:'',state:'open',doneOn:null,note:''});
       if(a){ const now=_tdaGetNamedScore(p,'ret',a.name), next=v.state==='done'?Number(v.score):null; if(now!==next) await SessionParticipantsDB.update(pid,{retentionTestScores:{...(p.retentionTestScores||{}),[a.name]:next}}); }
       const had=_tdLrnRec(s,key,pid);
-      if(v.state!=='inactive'||had?.state==='done') await _tdSapWrite(s,key,pid,{activityTitle:title,state:v.state==='done'?'done':'open',doneOn:v.state==='done'?v.doneOn:null,note:v.state==='inactive'?had.note||'':v.note||'',...(r.src==='l3'?{rating:v.rating||null}:{})});
+      if(v.state!=='inactive'||had?.state==='done') await _tdSapWrite(s,key,pid,{activityTitle:title,state:v.state==='done'?'done':'open',doneOn:v.state==='done'?v.doneOn:null,note:v.state==='inactive'?had.note||'':v.note||'',...(r.src==='l3'?{rating:TD_L3_FIVE&&_tdL3Num(v.rating)!=null?String(_tdL3Num(v.rating)):v.rating||null}:{})});
       delete d[id]; n++;
     }
     await _tdL3Sync(s.id);
@@ -21792,7 +21786,13 @@ async function _tdL3Sync(sid){
     const it=items.find(y=>y.r.i===i); if(!it||!x.seriesId||_lpL3IsBaseline(x)) return x;
     const st=_tdLrnStat(s,it.r), done=st.done&&!_tdFollowupBeforeDue(x.dueDate);
     if(done&&(!x.completedAt||x.byLearner)){
-      const got=_tdLearners(s).map(p=>_tdLrnRec(s,'l3:'+x.seriesId,p.id)).filter(y=>y?.state==='done'), count=TD_L3_RATINGS.map(t=>[t,got.filter(y=>y.rating===t).length]).filter(y=>y[1]);
+      const got=_tdLearners(s).map(p=>_tdLrnRec(s,'l3:'+x.seriesId,p.id)).filter(y=>y?.state==='done');
+      if(TD_L3_FIVE){
+        const nums=got.map(y=>_tdL3Num(y.rating)).filter(y=>y!=null), avg=nums.length?Math.round(nums.reduce((p,q)=>p+q,0)/nums.length*100)/100:null, t=_lpL3Target(it.r.item), met=nums.filter(y=>y>=t).length;
+        const next={...x,byLearner:true,completedAt:x.completedAt||now,rating:avg==null?null:String(avg),evidence:!nums.length?'No active learners':`${t==null?'':`${met} of ${nums.length} learners met the target of ${t}. `}Average rating ${avg} out of ${LP_L3_MAX}.`};
+        if(JSON.stringify(next)!==JSON.stringify(x)) changed=true; return next;
+      }
+      const count=TD_L3_RATINGS.map(t=>[t,got.filter(y=>y.rating===t).length]).filter(y=>y[1]);
       const next={...x,byLearner:true,completedAt:x.completedAt||now,rating:count.slice().sort((p,q)=>q[1]-p[1])[0]?.[0]||null,evidence:count.length?`Learner ratings: ${count.map(y=>`${y[1]} ${y[0]}`).join(', ')}`:'No active learners'};
       if(JSON.stringify(next)!==JSON.stringify(x)) changed=true; return next;
     }
@@ -21809,7 +21809,7 @@ function _tdLearnerPage(s){
   const due=o=>done&&!o.x.done&&o.d&&o.d<=today, sec=o=>{
     const {x,d}=o, r=x.r, key=_tdLrnKey(r), l4=r.src==='l4', n=l4?null:_tdLrnStat(s,r), hard=r.src==='l3'||l4;
     const state=x.state==='na'?'na':x.done?'done':due(o)?(hard&&d<today?'over':'due'):'later';
-    const kind=r.src==='act'?'Activity':r.src.toUpperCase(), count=!done||l4||!(n.all+n.off)?'':`${n.have} of ${n.total} ${r.src==='l3'?'rated':'complete'}${n.sample?` (${n.pct?`${n.pct}% of `:'of '}${n.all} learner${n.all===1?'':'s'})`:''}${n.off?` · ${n.off} inactive`:''}`;
+    const kind=r.src==='act'?'Activity':r.src.toUpperCase(), count=!done||l4||!(n.all+n.off)?'':`${n.have} of ${n.total} ${r.src==='l3'?'rated':'complete'}${n.sample?` (of ${n.all} learner${n.all===1?'':'s'})`:''}${n.off?` · ${n.off} inactive`:''}`;
     const sub=[kind,d?`Due ${esc(Utils.formatDate(d))}`:'No date set',r.src==='l3'&&r.item.responsible?`By ${esc(r.item.responsible)}`:'',count,x.note?esc(x.note):''].filter(Boolean).join(' · ');
     const [icon,tone]={act:['list','green'],l2:['checks','blue'],l3:['target','purple'],l4:['layers','amber']}[r.src];
     return _tdSec(s,l4?(o.first?'td-sec-l4':'td-sec-l4-'+r.i):_tdLpId(key),'',esc(x.title),icon,tone,state,sub,l4?_tdl4ProgramTab(s,r.i):_tdLearnerTable(s,r),state==='due'||state==='over').replace('<details ',`<details data-lp-kind="${r.src}" `);
@@ -24638,9 +24638,9 @@ function _tdLrnL2(s,r){ return _tdaGetAssessments(s).find(x=>r.item.seriesId?x.s
 function _tdLrnDone(s,r,key,p){ return r.src==='l2'?_tdaGetNamedScore(p,'ret',_tdLrnL2(s,r)?.name)!=null:_tdLrnRec(s,key,p.id)?.state==='done'; }
 function _tdLrnStat(s,r){
   const key=_tdLrnKey(r), list=_tdLearners(s), done=list.filter(p=>_tdLrnDone(s,r,key,p)).length;
-  const off=list.filter(p=>!_tdLrnDone(s,r,key,p)&&_tdLrnOff(s,p.id)).length, total=list.length-off, pct=r.src==='l3'?_lpL3Pct(r.item):0, sample=pct?Math.ceil(total*pct/100):r.src==='l3'?Number(r.item.sampleSize)||0:0;
+  const off=list.filter(p=>!_tdLrnDone(s,r,key,p)&&_tdLrnOff(s,p.id)).length, total=list.length-off, sample=r.src==='l3'?Number(r.item.sampleSize)||0:0;
   const need=sample?Math.min(sample,total):total;
-  return {total:need,have:Math.min(done,need),off,all:total,pct,sample:!!sample,done:list.length>0&&s.status==='completed'&&done>=need};
+  return {total:need,have:Math.min(done,need),off,all:total,sample:!!sample,done:list.length>0&&s.status==='completed'&&done>=need};
 }
 function _tdPostWorkOpen(s){ const off=Cache.absent.has('session_activity_progress'); return _tdPostWork(s).filter(x=>!x.done&&!(off&&x.r.src==='act')); }
 function _tdActCell(s,phase,r){
