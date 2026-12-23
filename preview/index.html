@@ -2462,6 +2462,11 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
 .td-sec-act{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:14px}
 .td-sec-note{margin:14px 0 0;padding:9px 12px;border-radius:8px;background:#f5f8fc;color:var(--text2);font-size:12.5px;line-height:1.5}
 .td-flow>.td-sec-note{margin:0}
+.td-l3-count{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;color:var(--text2)}
+.td-l3-count label{margin:0;font-weight:600;color:var(--text)}
+.td-l3-count input[type=number]{width:72px;text-align:center}
+.td-l3-count .td-l3-why{flex:1 1 220px;max-width:360px}
+.td-l3-tip{font-size:12.5px;color:var(--text3)}
 .td-sum{margin-top:14px;border-top:1px solid var(--border-lt);padding-top:10px}
 .td-sum>summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--pri);margin-bottom:10px}
 .td-flow .eval-tbl th,#tdr-s2 .eval-tbl th{text-align:left;padding-left:14px}
@@ -21678,9 +21683,9 @@ function _tdDropWork(){ delete _tdLp[_tdDetailId]; delete _tdRecDraft[_tdDetailI
 /* v5.69: everything due after training, in one place. */
 let _tdLp={};   // typed, not yet saved: {sessionId:{'key|participantId':{state,score,rating,doneOn,note}}}
 const TD_L3_RATINGS=['Significantly Improved','Improved','No Change','Declined'];
-/* v5.108: L3 rated 1-5 against the program's target, once migration 20261223180000 is applied. Until then the
-   database accepts only the four words above, so this stays false. */
-const TD_L3_FIVE=false;
+/* v5.109 (2026-12-23, per Sandra): L3 is rated 1-5 against the program's target. Needs migration 20261223180000;
+   before it the database accepted only the four words above. */
+const TD_L3_FIVE=true;
 function _tdL3Num(v){ const n=Number(v); return String(v??'').trim()!==''&&Number.isFinite(n)&&n>=1&&n<=LP_L3_MAX?Math.round(n*100)/100:null; }
 function _tdL3Verdict(r,v){
   const n=_tdL3Num(v.rating), t=_lpL3Target(r.item); if(v.state!=='done'||!v.rating) return '';
@@ -21723,6 +21728,38 @@ function _tdLpAll(key){
   _tdLearners(s).forEach(p=>{ const o=_tdLpRow(s,key,p.id), v=_tdLpDraft(s)[key+'|'+p.id]||(o&&_tdLpSaved(s,o.r,p)); if(v?.state==='open'){ _tdLpSet(key,p.id,'state','done'); n++; } });
   toast(n?`${n} learner${n===1?'':'s'} set to Complete. Change any exceptions, then save.`:'No pending learners.',n?'success':'info');
 }
+/* v5.109 (2026-12-23, per Sandra): how many learners the evaluator must rate is decided on the session, once it is
+   known who attended. Blank means everyone. Kept on the session's own L3 item: rateCount, rateReason. */
+function _tdL3Row(s,key){ return (s.l3Followups||[]).find(x=>x.seriesId&&'l3:'+x.seriesId===key)||null; }
+function _tdL3CountHtml(s,r,can){
+  const esc=Utils.esc, key=_tdLrnKey(r), n=_tdLrnStat(s,r), x=_tdL3Row(s,key)||{}, id=_tdLpId(key), some=n.total<n.all;
+  if(!n.all) return '';
+  if(!can) return some?`<p class="td-l3-count">Learners to rate: <strong>${n.total}</strong> of ${n.all}${x.rateReason?` &middot; ${esc(x.rateReason)}`:''}</p>`:'';
+  return `<div class="td-l3-count" data-l3-count data-all="${n.all}" data-now="${n.total}" data-why="${esc(x.rateReason||'')}">
+    <label for="${id}-n">Learners to rate</label><input id="${id}-n" class="form-control" type="number" min="1" max="${n.all}" step="1" value="${n.total}" oninput="_tdL3CountSync(this)"><span>of ${n.all}</span>
+    <input id="${id}-why" class="form-control td-l3-why${some?'':' hidden'}" type="text" maxlength="300" value="${esc(x.rateReason||'')}" placeholder="Why not everyone?" aria-label="Reason for rating fewer learners" oninput="_tdL3CountSync(this)">
+    <button type="button" class="btn btn-secondary hidden" onclick="_tdL3CountSave('${esc(key)}',this)">Update</button>
+    <span class="td-l3-tip${some?'':' hidden'}">Pick a mix of learners, not only the strongest.</span></div>`;
+}
+function _tdL3CountSync(el){
+  const box=el.closest('[data-l3-count]'), [n,why]=box.querySelectorAll('input'), some=n.value!==''&&Number(n.value)<Number(box.dataset.all);
+  why.classList.toggle('hidden',!some); box.querySelector('.td-l3-tip').classList.toggle('hidden',!some);
+  box.querySelector('button').classList.toggle('hidden',n.value===box.dataset.now&&(!some||why.value.trim()===box.dataset.why));
+}
+async function _tdL3CountSave(key,btn){
+  const s=TrSessionDB.byId(_tdDetailId), box=btn.closest('[data-l3-count]'), [nEl,whyEl]=box.querySelectorAll('input'), n=Number(nEl.value), why=whyEl.value.trim(), all=Number(box.dataset.all);
+  if(Object.keys(_tdLpDraft(s)).length){ toast('Save the learner ratings first.','error'); return; }
+  if(!Number.isInteger(n)||n<1||n>all){ toast(`Enter a number from 1 to ${all}.`,'error'); nEl.focus(); return; }
+  if(n<all&&!why){ toast('Add a short reason for rating fewer learners.','error'); whyEl.focus(); return; }
+  const row=_tdL3Row(s,key); if(!row) return;
+  btn.disabled=true;
+  try{
+    await TrSessionDB.update(s.id,{l3Followups:s.l3Followups.map(x=>x===row?{...x,rateCount:n<all?n:null,rateReason:n<all?why:''}:x)});
+    await AuditLog.record('update','Training Session',s.id,`${s.code}: learners to rate for "${row.title||row.method||'L3'}" set to ${n<all?`${n} of ${all} (${why})`:'everyone'}`);
+    await _tdL3Sync(s.id); toast('Learners to rate updated.');
+  }catch(e){ /* already shown */ }
+  finally{ btn.disabled=false; renderTrainingDetail(); }
+}
 function _tdLearnerTable(s,r){
   const esc=Utils.esc, key=_tdLrnKey(r), can=_tdCanEditSession(s)&&s.status==='completed', d=_tdLpDraft(s), a=r.src==='l2'?_tdLrnL2(s,r)||{}:null, early=_tdL3Early(s,key), list=_tdLearners(s);
   if(s.status!=='completed') return '<p class="lp-muted" style="margin:0">The learner list opens once delivery is complete.</p>';
@@ -21743,7 +21780,7 @@ function _tdLearnerTable(s,r){
     return `<tr data-lp-row="${esc(key+'|'+p.id)}" data-state="${v.state}">${cols.map(x=>`<td>${c[x[0]]}</td>`).join('')}</tr>`;
   }).join('');
   const n=Object.keys(d).filter(k=>k.startsWith(key+'|')).length;
-  return `<div class="td-plan-scroll td-lp"><table><colgroup>${cols.map(x=>`<col style="width:${x[2]}%">`).join('')}</colgroup><thead><tr>${cols.map(x=>`<th scope="col">${x[1]}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>
+  return `${r.src==='l3'?_tdL3CountHtml(s,r,can):''}<div class="td-plan-scroll td-lp"><table><colgroup>${cols.map(x=>`<col style="width:${x[2]}%">`).join('')}</colgroup><thead><tr>${cols.map(x=>`<th scope="col">${x[1]}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>
     <div class="td-sec-act"><span class="td-lp-hint">${early?'Evidence can be saved now. Ratings open on the due date. ':''}${TD_L3_FIVE&&r.src==='l3'?`${_lpL3Target(r.item)!=null?`Target: ${_lpL3Target(r.item)} out of ${LP_L3_MAX}. `:''}${LP_L3_SCALE_NOTE}. `:''}Inactive applies to a learner's remaining activities in this batch.</span>${can?`<span class="td-act is-need${n?'':' hidden'}" data-lp-dirty>${n} unsaved</span>${r.src!=='l3'?`<button type="button" class="btn btn-ghost" onclick="_tdActOpen('post','${esc(key)}')" title="Close it with results missing, mark it not needed, or change its date">More Options</button>`:''}${r.src==='act'?`<button type="button" class="btn btn-secondary" onclick="_tdLpAll('${esc(key)}')">Mark All Complete</button>`:''}<button type="button" class="btn btn-primary" onclick="_tdLpSave('${esc(key)}',this)">Save</button>`:''}</div>`;
 }
 async function _tdSapWrite(s,key,pid,row){
@@ -24638,7 +24675,7 @@ function _tdLrnL2(s,r){ return _tdaGetAssessments(s).find(x=>r.item.seriesId?x.s
 function _tdLrnDone(s,r,key,p){ return r.src==='l2'?_tdaGetNamedScore(p,'ret',_tdLrnL2(s,r)?.name)!=null:_tdLrnRec(s,key,p.id)?.state==='done'; }
 function _tdLrnStat(s,r){
   const key=_tdLrnKey(r), list=_tdLearners(s), done=list.filter(p=>_tdLrnDone(s,r,key,p)).length;
-  const off=list.filter(p=>!_tdLrnDone(s,r,key,p)&&_tdLrnOff(s,p.id)).length, total=list.length-off, sample=r.src==='l3'?Number(r.item.sampleSize)||0:0;
+  const off=list.filter(p=>!_tdLrnDone(s,r,key,p)&&_tdLrnOff(s,p.id)).length, total=list.length-off, sample=r.src==='l3'?_tdL3Row(s,key)?.rateCount||Number(r.item.sampleSize)||0:0;
   const need=sample?Math.min(sample,total):total;
   return {total:need,have:Math.min(done,need),off,all:total,sample:!!sample,done:list.length>0&&s.status==='completed'&&done>=need};
 }
