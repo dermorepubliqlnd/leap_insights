@@ -38,7 +38,7 @@ These override anything else in this document or any instruction you infer from 
 | Backend | Supabase (PostgreSQL) with row-level security, SQL functions, triggers and RPCs |
 | Auth | Supabase Auth, email and password |
 | Hosting | GitHub Pages, served directly from this repository |
-| Knowledge base | `LEAP_KB.html`, a separate static page |
+| Knowledge base | In the app, from `kb_entries` / `kb_categories`. `LEAP_KB.html` only redirects to it |
 
 There is nothing to install, compile or serve. Open `index.html` in a browser and it runs. Edit the file directly.
 
@@ -70,8 +70,8 @@ Procedure: `docs/DEPLOYMENT.md`.
 ```
 index.html                  Live application
 preview/index.html          Preview application
-LEAP_KB.html                Knowledge base (Live)
-preview/LEAP_KB.html        Knowledge base (Preview)
+LEAP_KB.html                Redirect to the in-app Knowledge Base
+preview/LEAP_KB.html        Redirect (Preview)
 supabase/
   migrations/               Applied migrations, never edited
   rollback/                 Matching rollback script per migration

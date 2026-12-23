@@ -2337,7 +2337,7 @@ button.leap-stepper-step{cursor:pointer}
     .seg-btn-group{background:#eef1f5;border:none!important;border-radius:10px!important;padding:2px;gap:2px}
     .seg-btn-group .btn{border-radius:8px!important;border:none!important}
   </style>
-<style>/* v5.15-v5.16 release (2026-11-10, per Sandra): in-app Knowledge Base (v5.17) stays preview-only; live keeps LEAP_KB.html */ html:not(.is-preview) .nav-item[data-view="knowledge-base"]{display:none} html:not(.is-preview) .nav-item[data-view="qa-calibration"]{display:none} html:not(.is-preview) .nav-item[data-view="compliance"]{display:none} html.is-preview .js-kb-file{display:none}</style>
+<style>/* v5.96 (2026-12-23, per Sandra): the in-app Knowledge Base is on Live; LEAP_KB.html only redirects here. */ html:not(.is-preview) .nav-item[data-view="qa-calibration"]{display:none} html:not(.is-preview) .nav-item[data-view="compliance"]{display:none}</style>
 <style>
 .td-ilt-setup{display:grid;gap:16px;container:ilt-setup / inline-size}
 .td-ilt-setup-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
@@ -2702,7 +2702,6 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
         <div class="nav-item js-admin hidden" data-view="settings"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.5" stroke="currentColor" stroke-width="1.5"/><path d="M12 2.5v2.2M12 19.3v2.2M4.2 5.3l1.6 1.6M18.2 17.1l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.2 18.7l1.6-1.6M18.2 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span> Settings</div>
         <div class="nav-sec" style="margin-top:6px">Resources</div>
         <div class="nav-item" data-view="knowledge-base"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none"><path d="M12 6.3c-1.7-1.2-3.9-1.8-6.2-1.8-.7 0-1.3.1-1.8.2v13.1c.5-.1 1.1-.2 1.8-.2 2.3 0 4.5.6 6.2 1.8 1.7-1.2 3.9-1.8 6.2-1.8.7 0 1.3.1 1.8.2V4.7c-.5-.1-1.1-.2-1.8-.2-2.3 0-4.5.6-6.2 1.8Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 6.3v13.1" stroke="currentColor" stroke-width="1.4"/></svg></span> Knowledge Base</div>
-        <div class="nav-item js-kb-file" onclick="window.open('LEAP_KB.html','_blank','noopener')" title="Opens in a new tab" style="cursor:pointer"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none"><path d="M12 6.3c-1.7-1.2-3.9-1.8-6.2-1.8-.7 0-1.3.1-1.8.2v13.1c.5-.1 1.1-.2 1.8-.2 2.3 0 4.5.6 6.2 1.8 1.7-1.2 3.9-1.8 6.2-1.8.7 0 1.3.1 1.8.2V4.7c-.5-.1-1.1-.2-1.8-.2-2.3 0-4.5.6-6.2 1.8Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 6.3v13.1" stroke="currentColor" stroke-width="1.4"/></svg></span> Knowledge Base <span style="font-size:9px;opacity:.55;margin-left:auto">↗</span></div>
       </nav>
       <div class="sb-footer">
         <div class="sb-user">
@@ -5326,7 +5325,7 @@ const Auth = {
 const Perms = {
   roleLabel(u){ if(!u) return ''; const a=Auth.formAccess(u); if(u.isAdmin&&a.allForms) return 'Admin · Leader'; if(u.isAdmin) return 'Admin'; if(a.allForms) return 'Leader'; const parts=[]; if(a.idqa) parts.push('ID QA'); if(a.cqa) parts.push('CD QA'); if(a.trainerEval) parts.push('Trainer'); if(parts.length) return parts.join(' · '); return 'Employee'; },
   catBadges(u){ if(!u) return ''; const a=Auth.formAccess(u); if(!u.isAdmin&&!a.trainerEval&&!a.idqa&&!a.cqa) return '<span class="badge b-emp">Employee</span>'; if(u.isAdmin||a.allForms) return '<span class="badge b-leader">Leader</span>'; const parts=[]; if(a.idqa) parts.push('<span class="badge" style="background:#dbeafe;color:#1d4ed8">ID QA</span>'); if(a.cqa) parts.push('<span class="badge" style="background:#fef3c7;color:#92400e">CD QA</span>'); if(a.trainerEval) parts.push('<span class="badge b-td">Trainer</span>'); return parts.join(' '); },
-  canView(v){ if(v==='knowledge-base'&&window.LEAP_CHANNEL!=='preview') return false; if(v==='qa-calibration') return window.LEAP_CHANNEL==='preview'&&!!Auth.user; /* v5.18 preview-only */ if(v==='compliance') return window.LEAP_CHANNEL==='preview'&&!!Auth.user; /* v5.19x preview-only */ if(v==='ld-reports') return !!Auth.isAdmin; if(v==='team-performance') return !!(Auth.isAdmin||Perms.isSupervisor(Auth.user));
+  canView(v){ if(v==='qa-calibration') return window.LEAP_CHANNEL==='preview'&&!!Auth.user; /* v5.18 preview-only */ if(v==='compliance') return window.LEAP_CHANNEL==='preview'&&!!Auth.user; /* v5.19x preview-only */ if(v==='ld-reports') return !!Auth.isAdmin; if(v==='team-performance') return !!(Auth.isAdmin||Perms.isSupervisor(Auth.user));
     // v5.15b (2026-10-30, per Sandra): L&D Performance = department view — Department Head (admin) and authorized
     // management only (Reports Viewer or Dashboard Access = Full View). Everyone else lands on My Performance.
     if(v==='dashboard') return !!(Auth.isAdmin||(Auth.user&&(Auth.user.isReportsViewer||Auth.user.dashScope==='full'))); if(v==='reports') return Auth.canViewReports; if(v==='id-qa') return Auth.isAdmin||Auth.formAccess(Auth.user).idqa; if(v==='content-qa') return Auth.isAdmin||Auth.formAccess(Auth.user).cqa; return ['users','settings'].includes(v)?Auth.isAdmin:true; },
@@ -32097,6 +32096,18 @@ function _kbAll(){ return (Cache.data.kb_entries||[]).filter(_kbVisible).sort((a
 const _kbCat=id=>(Cache.data.kb_categories||[]).find(c=>c.id===id||c.slug===id);
 const _kbByNum=n=>(Cache.data.kb_entries||[]).find(e=>String(e.articleNumber)===String(Number(String(n).replace(/\D/g,''))));
 const _kbBySlug=s=>(Cache.data.kb_entries||[]).find(e=>e.slug===s);
+// v5.96: one line icon per topic, in place of the emoji stored with it
+const KB_IC={'getting-started':'<path d="M5 15c-1.500 1.200-2 5-2 5s3.800-.500 5-2M9 12a22 22 0 0 1 2-4c2.500-4 6-5 10-5 0 4-1 7.500-5 10a22 22 0 0 1-4 2zM9 12H4.500S5 9 6.500 8c1.700-1 4.500 0 4.500 0M12 15v4.500s3-.500 4-2c1-1.700 0-4.500 0-4.500"/>',
+  'my-performance':'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  'leading-a-team':'<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c.700-3.500 3.200-5.500 6.500-5.500s5.800 2 6.500 5.500M16 5a3.500 3.500 0 0 1 0 6.500M18 15c2 .800 3.200 2.600 3.500 5"/>',
+  'department-performance':'<path d="M5 21V4h10v17M15 9h4v12M3 21h18M8.500 8h3M8.500 12h3M8.500 16h3"/>',
+  'learning-programs':'<path d="M12 6.500C10 5 7 4.500 3 5v13c4-.500 7 0 9 1.500 2-1.500 5-2 9-1.500V5c-4-.500-7 0-9 1.500ZM12 6.500v13"/>',
+  'training-operations':'<rect x="3.500" y="5" width="17" height="15.500" rx="2"/><path d="M3.500 10h17M8 3v4M16 3v4"/>',
+  'quality-assurance':'<circle cx="12" cy="12" r="9"/><path d="M8 12.300l2.700 2.700L16.200 9.500"/>',
+  'admin-settings':'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  'faq-support':'<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.600 2.200c-.800.400-1.100.900-1.100 1.800M12 16.500h.01"/>',
+  'whats-new':'<path d="M12 3l2 5.500L19.500 10.500 14 12.500 12 18l-2-5.500L4.500 10.500 10 8.500zM19 16v4M17 18h4"/>'};
+function _kbIcon(c,size=18){ return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${KB_IC[c?.slug]||KB_IC['learning-programs']}</svg>`; }
 function _kbMinRead(t){ return Math.max(1,Math.round(String(t||'').split(/\s+/).length/200)); }
 function _kbSummary(t){ const line=String(t||'').split('\n').map(x=>x.trim()).find(x=>x&&!/^(#|\||-|\d+\.|@@|\{\{)/.test(x))||''; return line.replace(/\*\*|\*|\[\[|\]\]|\{(\w+):([^}]+)\}/g,(m,a,b)=>b||'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').slice(0,170); }
 /* ── markdown-lite renderer (escapes everything; no stored HTML) ── */
@@ -32142,12 +32153,10 @@ function _kbHash(){ const r=_kbR; if(r.page==='article'){ const e=_kbByNum(r.id)
 function kbSearchKey(ev,el){ if(ev.key==='Enter'){ const q=el.value.trim(); if(q) kbGo('search',null,q); else kbGo('home'); } }
 function openKnowledgeBase(){
   guardedLeave(()=>{
-    if(window.LEAP_CHANNEL==='preview'&&Perms.canView('knowledge-base')){
-      const slug=KB_HELP[_currentView()];
-      const article=slug?_kbBySlug(slug):null;
-      if(article&&_kbVisible(article)) kbGo('article',article.articleNumber);
-      else kbGo('home');
-    } else window.open('LEAP_KB.html','_blank','noopener');
+    const slug=KB_HELP[_currentView()];
+    const article=slug?_kbBySlug(slug):null;
+    if(article&&_kbVisible(article)) kbGo('article',article.articleNumber);
+    else kbGo('home');
   });
 }
 function kbOpenHelp(view){ const e=_kbBySlug(KB_HELP[view]); if(e&&_kbVisible(e)) kbGo('article',e.articleNumber); else kbGo('search',null,(PAGE_TITLES[view]||view)); }
@@ -32155,29 +32164,29 @@ function _kbHelpBtn(view){ const e=_kbBySlug(KB_HELP[view]); return (e&&_kbVisib
 /* ── page ── */
 function renderKnowledgeBase(){
   const root=document.getElementById('kb-root'); if(!root) return; const esc=Utils.esc, r=_kbR, admin=Auth.isAdmin;
-  const sbox=(big)=>`<input class="${big?'kb-search-big':'kb-search'}" placeholder="🔍 Search the Knowledge Base…" value="${esc(r.page==='search'?_kbQ:'')}" onkeydown="kbSearchKey(event,this)">`;
+  const sbox=(big)=>`<input class="${big?'kb-search-big':'kb-search'}" placeholder="Search the Knowledge Base…" value="${esc(r.page==='search'?_kbQ:'')}" onkeydown="kbSearchKey(event,this)">`;
   const crumbs=(parts)=>`<div class="kb-crumbs"><div><a class="mp-link" onclick="kbGo('home')">📖 Knowledge Base</a>${parts.map(p=>` › ${p}`).join('')}</div>${sbox(false)}</div>`;
   const aud=e=>{ const a=KB_AUD[e.audience]||KB_AUD.everyone; return e.audience&&e.audience!=='everyone'?_mpChip(a[0],a[1]):''; };
   const draft=e=>e.isActive?'':_mpChip('DRAFT','warning');
-  const row=e=>{ const c=_kbCat(e.categoryId); return `<div class="kb-row" onclick="kbGo('article','${e.articleNumber}')"><span class="kb-ic">${esc(c?.icon||'📄')}</span><div style="flex:1;min-width:0"><div class="kb-rt">${esc(e.title)} ${draft(e)} ${aud(e)}</div><div class="mp-sub">${esc(_kbSummary(e.content))}</div></div><span class="mp-sub" style="white-space:nowrap">${_kbNum(e.articleNumber)}</span></div>`; };
+  const row=e=>{ const c=_kbCat(e.categoryId); return `<div class="kb-row" onclick="kbGo('article','${e.articleNumber}')"><span class="kb-ic">${_kbIcon(c)}</span><div style="flex:1;min-width:0"><div class="kb-rt">${esc(e.title)} ${draft(e)} ${aud(e)}</div><div class="mp-sub">${esc(_kbSummary(e.content))}</div></div><span class="mp-sub" style="white-space:nowrap">${_kbNum(e.articleNumber)}</span></div>`; };
   if(_kbEdit){ root.innerHTML=_kbEditorHtml(); _kbPreview(); return; }
   if(r.page==='home'){
     const all=_kbAll(), pinned=all.filter(e=>e.isPinned), recent=all.slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,5);
     root.innerHTML=`<div class="kb-hero"><div class="kb-ht">📖 How can we help?</div><div class="mp-sub" style="margin-bottom:12px">Guides for LEAP Insights: your performance, team and department views, programs, sessions and QA.</div>${sbox(true)}${admin?`<div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="kbNew()">+ New article</button><button class="btn btn-ghost btn-sm" onclick="kbGo('archive')">🗄️ Archive</button>${_kbIsPreview()?'':`<span class="mp-sub">Drafts are visible on the preview site only.</span>`}</div>`:''}</div>
-      <div class="dp-sec">Browse by topic</div><div class="kb-topics">${_kbCats().map(c=>{ const n=all.filter(e=>e.categoryId===c.id).length; return `<div class="kb-topic" style="--kbc:${esc(c.color||'#f1f5f9')}" onclick="kbGo('category','${esc(c.slug)}')"><div class="kb-ti">${esc(c.icon||'📄')}</div><div class="kb-tn">${esc(c.name)}</div><div class="mp-sub">${esc(c.description||'')}</div><div class="kb-tc">${n} article${n!==1?'s':''}</div></div>`; }).join('')}</div>
+      <div class="dp-sec">Browse by topic</div><div class="kb-topics">${_kbCats().map(c=>{ const n=all.filter(e=>e.categoryId===c.id).length; return `<div class="kb-topic" style="--kbc:${esc(c.color||'#f1f5f9')}" onclick="kbGo('category','${esc(c.slug)}')"><div class="kb-ti">${_kbIcon(c,24)}</div><div class="kb-tn">${esc(c.name)}</div><div class="mp-sub">${esc(c.description||'')}</div><div class="kb-tc">${n} article${n!==1?'s':''}</div></div>`; }).join('')}</div>
       <div class="mp-r2" style="grid-template-columns:1fr 1fr;margin-top:14px"><div class="mp-c">${_dpHead('⭐ Frequently used')}${pinned.map(row).join('')||'<div class="mp-sub">No pinned articles yet.</div>'}</div><div class="mp-c">${_dpHead('🕒 Recently updated')}${recent.map(row).join('')||'<div class="mp-sub">No articles yet.</div>'}</div></div>`;
     return;
   }
   if(r.page==='category'){ const c=_kbCat(r.id); if(!c){ kbGo('home'); return; } const list=_kbAll().filter(e=>e.categoryId===c.id);
-    root.innerHTML=`${crumbs([esc(c.icon+' '+c.name)])}<div class="mp-c"><div class="kb-cath"><span class="kb-ti">${esc(c.icon)}</span><div><div class="mp-title" style="font-size:18px">${esc(c.name)}</div><div class="mp-sub">${esc(c.description||'')}</div></div>${admin?`<button class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="kbNew('${c.id}')">+ New article</button>`:''}</div>${list.map(row).join('')||'<div class="mp-sub" style="padding:10px 0">No articles in this topic yet.</div>'}</div>`; return; }
+    root.innerHTML=`${crumbs([esc(c.name)])}<div class="mp-c"><div class="kb-cath"><span class="kb-ti">${_kbIcon(c,24)}</span><div><div class="mp-title" style="font-size:18px">${esc(c.name)}</div><div class="mp-sub">${esc(c.description||'')}</div></div>${admin?`<button class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="kbNew('${c.id}')">+ New article</button>`:''}</div>${list.map(row).join('')||'<div class="mp-sub" style="padding:10px 0">No articles in this topic yet.</div>'}</div>`; return; }
   if(r.page==='search'){ const res=_kbSearch(_kbQ);
-    root.innerHTML=`${crumbs(['Search'])}<div class="mp-c">${_dpHead(`${res.length} result${res.length!==1?'s':''} for “${esc(_kbQ)}”`)}${res.map(e=>{ const c=_kbCat(e.categoryId); return `<div class="kb-row" onclick="kbGo('article','${e.articleNumber}')"><span class="kb-ic">${esc(c?.icon||'📄')}</span><div style="flex:1;min-width:0"><div class="kb-rt">${esc(e.title)} ${draft(e)} ${aud(e)}</div><div class="mp-sub">${esc(c?.name||'')} · ${_kbSnippet(e,_kbQ)}</div></div><span class="mp-sub">${_kbNum(e.articleNumber)}</span></div>`; }).join('')||'<div class="mp-sub" style="padding:10px 0">No articles match. Try a different word, or browse by topic.</div>'}</div>`; return; }
+    root.innerHTML=`${crumbs(['Search'])}<div class="mp-c">${_dpHead(`${res.length} result${res.length!==1?'s':''} for “${esc(_kbQ)}”`)}${res.map(e=>{ const c=_kbCat(e.categoryId); return `<div class="kb-row" onclick="kbGo('article','${e.articleNumber}')"><span class="kb-ic">${_kbIcon(c)}</span><div style="flex:1;min-width:0"><div class="kb-rt">${esc(e.title)} ${draft(e)} ${aud(e)}</div><div class="mp-sub">${esc(c?.name||'')} · ${_kbSnippet(e,_kbQ)}</div></div><span class="mp-sub">${_kbNum(e.articleNumber)}</span></div>`; }).join('')||'<div class="mp-sub" style="padding:10px 0">No articles match. Try a different word, or browse by topic.</div>'}</div>`; return; }
   if(r.page==='archive'&&admin){ const arch=(Cache.data.kb_entries||[]).filter(e=>e.archivedAt);
     root.innerHTML=`${crumbs(['🗄️ Archive'])}<div class="mp-c">${_dpHead('Archived articles','restore to bring back · numbers are never reused')}${arch.map(e=>`<div class="kb-row"><span class="kb-ic">🗄️</span><div style="flex:1"><div class="kb-rt">${esc(e.title)}</div><div class="mp-sub">${_kbNum(e.articleNumber)} · archived ${Utils.formatDate(_mnlDateOf(e.archivedAt))}</div></div><button class="btn btn-ghost btn-sm" onclick="kbArchive('${e.id}',false)">Restore</button></div>`).join('')||'<div class="mp-sub">Archive is empty.</div>'}</div>`; return; }
   if(r.page==='article'){ const e=_kbByNum(r.id); if(!e||!_kbVisible(e)){ root.innerHTML=`${crumbs(['Not found'])}<div class="mp-c">That article isn't available. <a class="mp-link" onclick="kbGo('home')">Back to the Knowledge Base</a></div>`; return; }
     const c=_kbCat(e.categoryId), by=DB.byId(e.updatedBy||e.createdBy), rel=_kbAll().filter(x=>x.categoryId===e.categoryId&&x.id!==e.id).slice(0,6);
     const adminBar=admin?`<div class="kb-admin"><button class="btn btn-secondary btn-xs" onclick="kbEditOpen('${e.id}')">✏️ Edit</button><button class="btn btn-ghost btn-xs" onclick="kbSet('${e.id}','isActive',${!e.isActive})">${e.isActive?'Unpublish':'🚀 Publish'}</button><button class="btn btn-ghost btn-xs" onclick="kbSet('${e.id}','isPinned',${!e.isPinned})">${e.isPinned?'Unpin':'⭐ Pin'}</button><button class="btn btn-ghost btn-xs" onclick="kbHistory('${e.id}')">🕒 History</button><button class="btn btn-ghost btn-xs" onclick="kbArchive('${e.id}',true)">🗄️ Archive</button></div>`:'';
-    root.innerHTML=`${crumbs([`<a class="mp-link" onclick="kbGo('category','${esc(c?.slug||'')}')">${esc((c?.icon||'')+' '+(c?.name||''))}</a>`,esc(e.title)])}
+    root.innerHTML=`${crumbs([`<a class="mp-link" onclick="kbGo('category','${esc(c?.slug||'')}')">${esc(c?.name||'')}</a>`,esc(e.title)])}
       <div class="mp-c kb-article"><div class="mp-sub" style="font-weight:600">${_kbNum(e.articleNumber)} ${draft(e)}</div><h1 class="kb-title">${esc(e.title)}</h1>
       <div class="mp-sub kb-meta">Updated ${Utils.formatDate(_mnlDateOf(e.updatedAt||e.createdAt))}${by?' · by '+esc(by.firstName+' '+by.lastName):''} · ${_kbMinRead(e.content)} min read · For: ${_mpChip((KB_AUD[e.audience]||KB_AUD.everyone)[0],(KB_AUD[e.audience]||KB_AUD.everyone)[1])}</div>${adminBar}
       ${_kbHist===e.id?_kbHistHtml(e):''}<div class="kb-body">${_kbRender(e.content)}</div>
@@ -32190,7 +32199,7 @@ function kbNew(catId){ _kbEdit={id:null,categoryId:catId||_kbCats()[0]?.id,title
 function kbEditOpen(id){ const e=(Cache.data.kb_entries||[]).find(x=>x.id===id); if(!e) return; _kbEdit={...e}; renderKnowledgeBase(); }
 function _kbEditorHtml(){ const x=_kbEdit, esc=Utils.esc;
   return `<div class="mp-c"><div class="mp-ch" style="margin-bottom:8px"><span style="font-size:15px">${x.id?'✏️ Edit '+_kbNum(x.articleNumber):'✨ New article'}</span><span class="mp-sub">Markdown-lite: # ## ### (collapsible) · **bold** · *italic* · - lists · 1. steps · | tables | · [[Article Title]] · [text](https://…) · {success:Label} pills · @@ Title || body || what you do</span></div>
-    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;margin-bottom:8px"><label class="kb-f">Title<input id="kb-title" class="form-control" value="${esc(x.title||'')}" oninput="_kbPreview()"></label><label class="kb-f">Topic<select id="kb-cat" class="form-control">${_kbCats().map(c=>`<option value="${c.id}"${c.id===x.categoryId?' selected':''}>${esc(c.icon+' '+c.name)}</option>`).join('')}</select></label><label class="kb-f">Audience<select id="kb-aud" class="form-control">${Object.entries(KB_AUD).map(([k,v])=>`<option value="${k}"${k===x.audience?' selected':''}>${v[0]}</option>`).join('')}</select></label><label class="kb-f">Order<input id="kb-order" type="number" class="form-control" value="${esc(String(x.sortOrder||0))}"></label>
+    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;margin-bottom:8px"><label class="kb-f">Title<input id="kb-title" class="form-control" value="${esc(x.title||'')}" oninput="_kbPreview()"></label><label class="kb-f">Topic<select id="kb-cat" class="form-control">${_kbCats().map(c=>`<option value="${c.id}"${c.id===x.categoryId?' selected':''}>${esc(c.name)}</option>`).join('')}</select></label><label class="kb-f">Audience<select id="kb-aud" class="form-control">${Object.entries(KB_AUD).map(([k,v])=>`<option value="${k}"${k===x.audience?' selected':''}>${v[0]}</option>`).join('')}</select></label><label class="kb-f">Order<input id="kb-order" type="number" class="form-control" value="${esc(String(x.sortOrder||0))}"></label>
       <label class="kb-f" style="grid-column:span 2">Search keywords / synonyms<input id="kb-kw" class="form-control" value="${esc(x.keywords||'')}" placeholder="e.g. timesheet, hours"></label><label class="kb-f" style="grid-column:span 2">Help-link key (optional)<input id="kb-slug" class="form-control" value="${esc(x.slug||'')}" placeholder="e.g. my-performance"></label></div>
     <div class="kb-ed"><textarea id="kb-content" class="form-control" oninput="_kbPreview()">${esc(x.content||'')}</textarea><div id="kb-prev" class="kb-body kb-prevbox"></div></div>
     <div id="kb-err" class="modal-err hidden" style="margin-top:6px"></div>
