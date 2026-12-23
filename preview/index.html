@@ -6747,34 +6747,30 @@ function _lpSltFlat(p){   // e.g. a multi-part instructor-led draft switched to 
   const plan=_lpPhasePlan(p); if(plan?.modules) delete _lpEnsurePhasePlan(p).modules;
 }
 /* v5.100, v5.102 (2026-12-23, per Sandra): Course Content is one list in the order learners take it - pre-test, content,
-   final check, survey. Type is the Learning Method, picked once, and the choices are the methods Settings offers self-led
-   During the course; nothing is fixed here except Baseline, which is an L2 with nothing to pass. A new row starts with the
-   type of the content row above it. After Completion stays for work done days later. */
+   final check, survey. The Method is picked once, and the choices are the methods Settings offers self-led
+   During the course; nothing is fixed here. Baseline is chosen under Passing Score, as for instructor-led (v5.104). A new row starts with the
+   method of the content row above it. After Completion stays for work done days later. */
 function _lpSltNextType(p){ const a=[...(p?.agenda||[])].reverse().find(x=>(x.methods||[]).length&&!_lpMethodSuggestedLevel(x.methods)); return a?[...a.methods]:[]; }
 function _lpSltModules(p){ return (p.agenda||[]).filter(a=>!_lpMethodSuggestedLevel(a.methods)).length; }
-function _lpSltTypeName(a){ return _lpIsBaselineL2(a)?'Baseline Assessment':(a.methods||[]).map(_lpAgendaMethodName).filter(Boolean).join(', '); }
+function _lpSltTypeName(a){ return (a.methods||[]).map(_lpAgendaMethodName).filter(Boolean).join(', '); }
 function _lpSltTypeCell(a,i,editable){
-  const esc=x=>Utils.esc(x).replace(/"/g,'&quot;'), base=_lpIsBaselineL2(a), id=(a.methods||[])[0]||'';
+  const esc=x=>Utils.esc(x).replace(/"/g,'&quot;'), id=(a.methods||[])[0]||'';
   if(!editable) return esc(_lpSltTypeName(a))||'<span class="lp-muted">&mdash;</span>';
   const all=Sel.all(Store.LEARNING_METHODS).filter(m=>m.id===id||(m.isActive&&!_lpAgendaBreak(m.id)&&_lpMethodInPhase(m,'during',[],true))).sort((x,y)=>(x.name||'').localeCompare(y.name||''));
   // v5.103 (2026-12-23, per Sandra): the same searchable menu and group names as instructor-led, picking one instead of ticking several
   const opt=(v,l,on,lv)=>`<button type="button" class="lp-mopt${on?' is-on':''}" data-v="${esc(v)}" aria-pressed="${on}" onclick="lpSltType(${i},this.dataset.v)"><span class="lp-mopt-t">${esc(l)}${lv?` <span class="lp-mopt-lv">${LP_DESIGN_EVALS_SHORT[lv]||lv}</span>`:''}</span></button>`;
   const group=(g,l)=>l.length?`<div class="lp-mgroup" role="group" aria-label="${esc(LP_METHOD_GROUPS[g])}"><div class="lp-mgroup-t">${esc(LP_METHOD_GROUPS[g])}</div>${l.join('')}</div>`:'';
-  const one=m=>opt(m.id,m.name,!base&&m.id===id,m.suggestedLevel), checks=all.filter(m=>_lpMethodGroup(m)==='evaluation'), name=_lpSltTypeName(a);
-  const evals=[...(checks.some(m=>m.suggestedLevel==='l2')?[['Baseline Assessment',opt('__baseline','Baseline Assessment',base,'l2')]]:[]),...checks.map(m=>[m.name,one(m)])].sort((x,y)=>x[0].localeCompare(y[0])).map(x=>x[1]);
+  const one=m=>opt(m.id,m.name,m.id===id,m.suggestedLevel), checks=all.filter(m=>_lpMethodGroup(m)==='evaluation'), name=_lpSltTypeName(a);
   return `<div class="td-viewmenu-wrap lp-objwrap" onclick="event.stopPropagation()">
-    <button type="button" class="lp-objbtn" id="lp-type-${i}" aria-haspopup="true" aria-label="Type, row ${i+1}: ${name?esc(name):'not set'}" onclick="lpMethodMenu(this)"><span>${name?esc(name):'<span class="lp-muted">&mdash; Select &mdash;</span>'}</span><span class="lp-objbtn-car">&#9662;</span></button>
-    <div class="td-viewmenu lp-mmenu lp-objmenu has-srch">${_lpMenuSearchHtml('Search types')}
-      <div class="lp-mmenu-list">${group('learning',all.filter(m=>_lpMethodGroup(m)!=='evaluation').map(one))}${group('evaluation',evals)}<div class="lp-mmenu-empty" style="display:none">No types match.</div></div></div></div>`;
+    <button type="button" class="lp-objbtn" id="lp-type-${i}" aria-haspopup="true" aria-label="Method, row ${i+1}: ${name?esc(name):'not set'}" onclick="lpMethodMenu(this)"><span>${name?esc(name):'<span class="lp-muted">&mdash; Select &mdash;</span>'}</span><span class="lp-objbtn-car">&#9662;</span></button>
+    <div class="td-viewmenu lp-mmenu lp-objmenu has-srch">${_lpMenuSearchHtml('Search methods')}
+      <div class="lp-mmenu-list">${group('learning',all.filter(m=>_lpMethodGroup(m)!=='evaluation').map(one))}${group('evaluation',checks.map(one))}<div class="lp-mmenu-empty" style="display:none">No methods match.</div></div></div></div>`;
 }
 function lpSltType(i,value){
   const p=_lpCur(), item=p?.agenda?.[i]; if(!item||!value||!_lpDesignGuard(p)) return;
   _lpCapturePageFields();
-  const was=_lpMethodSuggestedLevel(item.methods)||'', wasBase=_lpIsBaselineL2(item);
-  if(value==='__baseline'){
-    const l2=was==='l2'?item.methods:[(Sel.all(Store.LEARNING_METHODS).filter(m=>m.isActive&&m.suggestedLevel==='l2'&&_lpMethodInPhase(m,'during',[],true)).sort((x,y)=>(x.name||'').localeCompare(y.name||''))[0]||{}).id].filter(Boolean);
-    item.methods=[...l2]; _lpSetScoreKind(item,'baseline');
-  }else{ item.methods=[value]; _lpLevelMoved(item,wasBase?'baseline':was,_lpMethodSuggestedLevel(item.methods)||''); }
+  const was=_lpMethodSuggestedLevel(item.methods)||'';
+  item.methods=[value]; _lpLevelMoved(item,was,_lpMethodSuggestedLevel(item.methods)||'');
   item.design={...item.design,evaluation:_lpMethodSuggestedLevel(item.methods)||''};
   renderLearningPrograms(); document.getElementById('lp-type-'+i)?.focus();
 }
@@ -7463,10 +7459,10 @@ function _lpRequirementControls(item,action,disabled,src,phase){
   if(disabled||(lvl!=='l2'&&lvl!=='l3')) return none;
   if(lvl==='l2'){
     if(_lpL2IsRating(item)) return '<span class="lp-muted">Not graded</span>';
-    const now=_lpScoreKind(item), topic='topic' in item;
+    const now=_lpScoreKind(item);
     if(!action) return now==='score'?(threshold===''?'Score':esc(threshold)+'%'):LP_SCORE_CHOICES[now];
-    if(now==='baseline'&&(phase==='pre'||(topic&&_lpIsSlt(_lpCur())))) return '<span class="lp-muted" title="Taken before the training. The score is recorded for comparison.">Baseline</span>';
-    const opts=Object.entries(LP_SCORE_CHOICES).filter(([k])=>k!=='baseline'||(phase==='during'&&!_lpIsSlt(_lpCur())));
+    if(now==='baseline'&&phase==='pre') return '<span class="lp-muted" title="Taken before the training. The score is recorded for comparison.">Baseline</span>';
+    const opts=Object.entries(LP_SCORE_CHOICES).filter(([k])=>k!=='baseline'||phase==='during');
     return '<select class="form-control" aria-label="Passing score" onchange="'+action+'\'completionCriteria\',this)">'+opts.map(([k,l])=>'<option value="'+k+'"'+(k===now?' selected':'')+'>'+l+'</option>').join('')+'</select>'
       +(now==='score'?'<span class="lp-requirement-values"><input class="form-control" type="number" min="0" max="100" step="any" required aria-label="Passing score (%)" value="'+esc(threshold)+'" oninput="'+action+'\'completionThreshold\',this)"><span aria-hidden="true">%</span></span>':'');
   }
@@ -11366,7 +11362,7 @@ function _lpDetailHtml(p){
         (sltCur&&designEdit?`<button type="button" onclick="lpSltToPost(${i})">Move to ${LP_SLT_PHASES.post}</button>`:'')+(edFull?Array.from({length:partCount},(_,n)=>n+1).filter(n=>n!==part).map(n=>`<button type="button" onclick="lpAgendaReorder(${i},null,${n})">Move to part ${n}</button>`).join(''):''))}</td>`:phasedDesign?'<td aria-hidden="true"></td>':''}
     </tr>`).join('');
     const cols=phasedDesign?_lpDesignColCount():(edRev?2:0)+(sltCur?3:4);
-    const thead=phasedDesign?_lpDesignColumns('during',edRev,sltCur,sltCur?{method:'Type'}:{}):`<colgroup>${edRev?'<col style="width:26px">':''}<col style="width:34px"><col style="width:${sltCur?'auto':edRev?'40%':'44%'}">${sltCur?'':'<col>'}<col style="width:${edRev?'110px':'120px'}">${edRev?'<col style="width:44px">':''}</colgroup>
+    const thead=phasedDesign?_lpDesignColumns('during',edRev,sltCur):`<colgroup>${edRev?'<col style="width:26px">':''}<col style="width:34px"><col style="width:${sltCur?'auto':edRev?'40%':'44%'}">${sltCur?'':'<col>'}<col style="width:${edRev?'110px':'120px'}">${edRev?'<col style="width:44px">':''}</colgroup>
       <thead><tr>${edRev?'<th></th>':''}<th>#</th><th>${sltCur?'Activity':'Topic / Learning Activity'}</th>${sltCur?'':'<th>Learning Method</th>'}<th>Duration</th>${edRev?'<th aria-label="Actions"></th>':''}</tr></thead>`;
     const empty=`<tr><td colspan="${cols}" class="lp-muted" style="text-align:center;padding:16px">${sltCur?'Nothing here yet.':oneList?'No topics yet.':'No topics in this part yet.'}</td></tr>`;
     return `<section class="lp-part${collapsed?' collapsed':''}" ${edFull?reorderTarget('agenda',`end-${part}`,'lpAgendaDrop'):''}>
@@ -11726,7 +11722,7 @@ const LP_TEAM_GUIDE=[
   ['done','Accredited Facilitators','For an existing person, choose their accreditation start date. For a new contact, enter their details and choose an accreditation status. Use Edit Accreditation to update status or validity dates.'],
 ];
 const LP_WIZ_GUIDE={
-  currSlt:['Course Content lists everything in the order learners take it: a baseline if you use one, the modules, the final check and the survey. Pick a Type and give each item an estimated time.','After Completion is optional. It is for follow-through days or weeks later, timed as T+ days.','Only assessments have a passing score. It starts at the default in Settings and can be changed on each assessment, or set to No Passing Score. The Kirkpatrick level comes from the Type.'],
+  currSlt:['Course Content lists everything in the order learners take it: a baseline if you use one, the modules, the final check and the survey. Pick a Method and give each item an estimated time.','After Completion is optional. It is for follow-through days or weeks later, timed as T+ days.','Only assessments have a passing score. It starts at the default in Settings and can be changed on each assessment, or set to No Passing Score. Choose Baseline for a pre-test. The Kirkpatrick level comes from the Method.'],
   curr:['Activities align across Pre-Training, In-Training and Post-Training. Timing uses T− before training, T0 on the same day and T+ after training.','The suggested Kirkpatrick level comes from the chosen Method. Only assessments have a passing score. It starts at the default in Settings and can be changed on each one. Choose Baseline for a pre-test, or No Passing Score when nothing has to be passed.','Breaks and meals count toward Session Duration, not Learning Time. Evaluator applies in Post-Training.','Use Move to change an evaluation’s phase. Manage Learning Resources here.'],
   comp:['Answer Required?: Not required, Mandatory or Compliance.','If required, it applies to the Target Audience; set how often, the deadline and the owner. The rule is approved when the program is published.'],
   review:['Check each step before sending the training for approval or publishing. Authors submit for review; a program approver publishes it or returns it with a note.','A draft in review is locked. The author can withdraw it to make changes.']};
