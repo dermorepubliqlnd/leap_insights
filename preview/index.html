@@ -11579,17 +11579,22 @@ function _lpActivationIssues(p){ // v5.19s (2026-11-16, per Sandra): all activat
   if(!_lpComplianceSetupOn()&&_lpReqNeeded(p)) A('comp','Answer "Required?" in the Compliance Requirement section before publishing.');
   if(!_lpTlos(_lpObjectives(p)).some(t=>(t.text||'').trim())||!_lpEloOptions(p).length)   // v5.95, per Sandra: ILT and SLT; drafts only, so published programs are untouched
     A('curr','Add at least one terminal objective (TLO) and one enabling objective (ELO) before publishing.');
-  if(!_lpAgendaMinutes(p.agenda)) A('curr',_lpProgramTypeValue(p.deliveryType)==='SLT'&&p.deliveryType?'Add at least one item with an estimated time before publishing.':'Add a valid agenda before publishing.');
+  if(!(p.agenda||[]).length) A('curr',_lpProgramTypeValue(p.deliveryType)==='SLT'&&p.deliveryType?'Add at least one item with an estimated time before publishing.':'Add a valid agenda before publishing.');
   const deliveryError=_lpDeliveryPlanError(p); if(deliveryError&&!(_lpIsSlt(p)&&!_lpAgendaMinutes(p.agenda))) A('curr',deliveryError);
   /* v5.112 (2026-12-23, per Sandra): every activity needs a method, for both delivery types; what comes after the
      training needs a timing, or it never falls due; L3 needs someone to rate it and a target to rate against.
      L4 baseline and target are left to the session: they differ from one batch to the next. Drafts only. */
-  (p.agenda||[]).forEach((a,i)=>{ if(!(a.methods||[]).length) A('curr',`${_lpIsSlt(p)?'Agenda item':'In-Training activity'} ${i+1} needs a method.`); });
+  (p.agenda||[]).forEach((a,i)=>{
+    const say=need=>A('curr',`${_lpIsSlt(p)?'Agenda item':'In-Training activity'} ${i+1} ${need}`);
+    if(!(a.topic||'').trim()) say('needs a name.');
+    if(!((_lpMinutes(a.duration)||0)>0)) say('needs its minutes.');
+    if(!(a.methods||[]).length) say('needs a method.');
+  });
   for(const ph of ['pre','post']){
     if(ph==='pre'&&!_lpPhasePlan(p)?.preEnabled) continue;
     _lpDesignRows(p,ph).forEach((r,i)=>{
       const say=need=>A('curr',`${LP_DESIGN_PHASE_LABELS[ph]} activity ${i+1} ${need}`), x=r.item, days=Number(_lpDesignDueValue(ph,r)), base=r.src==='l3'&&_lpL3IsBaseline(x);
-      if(!_lpDesignRowTitle(r)&&!(x.methods||[]).length) return;
+      if(!_lpDesignRowTitle(r)) say('needs a name.');
       if(r.src==='act'&&!(x.methods||[]).length) say('needs a method.');
       if(ph==='post'&&r.src!=='l1'&&!base&&!(Number.isInteger(days)&&days>=1&&days<=365)) say('needs a timing.');
       if(ph==='post'&&r.src==='l3'&&!base){ if(!(x.responsible||'').trim()) say('needs an evaluator.'); if(_lpL3Target(x)==null) say('needs a target rating.'); }
@@ -11604,14 +11609,10 @@ function _lpActivationIssues(p){ // v5.19s (2026-11-16, per Sandra): all activat
   const ec=_lpEvalConfig(p), evaluationError=_lpEvalError(p); if(evaluationError) A('evals',evaluationError);
   const sessionPassIssue=_lpSessionPassIssue(p); if(sessionPassIssue) A('curr',sessionPassIssue);
   if(ec.l2.enabled) for(const [i,a] of (p.assessments||[]).entries()){
-    const name=(a.name||'').trim();
-    if(!name||(!a.pre&&!a.post)) A('evals',`L2 item ${i+1} needs a name and Pre, Post, or both.`);
+    if(!a.pre&&!a.post) A('evals',`L2 item ${i+1} needs Pre, Post, or both.`);
   }
   if(ec.l3.enabled) for(const [i,x] of ec.l3.items.entries()){
     if(!_lpL3MethodText(x)) A('evals',`L3 item ${i+1} needs a method, or an activity name to use as one.`);
-  }
-  if(ec.l4.enabled) for(const [i,x] of ec.l4.items.entries()){
-    if(!_lpL4MeasureText(x)) A('evals',`L4 item ${i+1} needs a measure or behavior - give the row a name.`);
   }
   return out;
 }
@@ -13140,10 +13141,13 @@ async function lpSaveDraft(afterCreate){
   const phasePlan=_lpPhasePlan(p);
   _lpEnsurePhaseIds(phasePlan);   // v5.58
   const phaseError=_lpPhasePlanError(phasePlan);
-  if(phaseError) return fail(phaseError);
+  /* v5.113 (2026-12-23, per Sandra): a draft saves however unfinished it is. What is missing is listed on the step and
+     blocks Submit for Approval and Publish, here and in the database. Values that are wrong, not just missing, still stop the save. */
+  const loose=p.status==='draft';
+  if(phaseError&&!(loose&&/needs an activity name|needs a value for Other/.test(phaseError))) return fail(phaseError);
   _lpSyncTopicEvals(p);   // v5.64
-  const requirementIssue=_lpTrainingRequirementIssue(p)||_lpSessionPassIssue(p); if(requirementIssue) return fail(requirementIssue);
-  if(_lpWizOn(p)&&_lpWiz.step==='curr'){
+  const requirementIssue=_lpTrainingRequirementIssue(p)||_lpSessionPassIssue(p); if(requirementIssue&&(!loose||/ mixes /.test(requirementIssue))) return fail(requirementIssue);
+  if(!loose&&_lpWizOn(p)&&_lpWiz.step==='curr'){
     const levelIssue=_lpAgendaLevelIssue(p);
     if(levelIssue) return fail(levelIssue);
   }
@@ -13152,19 +13156,20 @@ async function lpSaveDraft(afterCreate){
   const partCount=Number(p.deliveryParts||1);
   _lpEnsureAgendaIds(p);   // v5.26: stable row ids before the rebuild
   for(const [i,a] of (p.agenda||[]).entries()){
-    const minutes=_lpMinutes(a.duration);
-    if(!(a.topic||'').trim()) return fail(`Agenda item ${i+1} needs a topic.`);
-    if(!Number.isSafeInteger(minutes)||minutes<=0) return fail(`Agenda item ${i+1} needs a positive whole number of minutes.`);
+    const minutes=_lpMinutes(a.duration), named=!!(a.topic||'').trim(), timed=String(a.duration??'').trim()!=='';
+    if(loose&&!named&&!timed&&(_lpIsSlt(p)||!(a.methods||[]).length)) continue;   // an untouched new row
+    if(!named&&!loose) return fail(`Agenda item ${i+1} needs a topic.`);
+    if((timed||!loose)&&(!Number.isSafeInteger(minutes)||minutes<=0)) return fail(`Agenda item ${i+1} needs a positive whole number of minutes.`);
     const part=Number(a.part||1);
     if(!Number.isInteger(part)||part<1||part>partCount) return fail(`Agenda item ${i+1} needs a valid delivery part.`);
-    agenda.push(_lpAgendaRow(a,minutes,part));
+    agenda.push(_lpAgendaRow(a,timed?minutes:null,part));
   }
   const totalMinutes=_lpAgendaMinutes(agenda);
   if(totalMinutes!=null&&(!Number.isSafeInteger(totalMinutes)||totalMinutes>59999999)) return fail('The total agenda duration is too large.');
   if(p.status==='active'&&!totalMinutes) return fail('An Active program needs a complete agenda. Save as Draft until it is ready.');
-  if(agenda.length&&_lpDeliveryPlanError({agenda,deliveryParts:partCount})) return fail(_lpDeliveryPlanError({agenda,deliveryParts:partCount}));
+  if(!loose&&agenda.length&&_lpDeliveryPlanError({agenda,deliveryParts:partCount})) return fail(_lpDeliveryPlanError({agenda,deliveryParts:partCount}));
   const ec=_lpEvalConfig(p), evalError=_lpEvalError(p);
-  if(evalError) return fail(evalError);
+  if(evalError&&!loose) return fail(evalError);
   /* v5.21 (2026-12-05, per Sandra): two changes here, and both matter.
      (1) PLANNING KEYS SURVIVE. These loops rebuild each item field by field, so the keys the
          Training Design workspace adds -- `phase` (which table the row sits in), `title`,
@@ -13192,10 +13197,10 @@ async function lpSaveDraft(afterCreate){
     const type=(a.type||'').trim();
     if(strict&&a._other_type&&!type) return fail(`L2 item ${i+1} needs the Other type specified.`);
     // v5.10 (2026-10-16, per Sandra): retention test = the post-test given again N days after training (same passing %).
-    const rDays=String(a.retentionDays??'').trim();
+    const rDays=String(a.retentionDays??'').trim(), later=a.retention||(a.post&&a.phase==='post'&&!a.agendaRowId);   // v5.113: a follow-up test saved without a timing can still be given one
     if(strict&&a.retention&&!a.post) return fail(`L2 item ${i+1}: a retention test re-uses the post-test. Tick Post as well.`);
     if(a.retention&&rDays&&(!/^\d+$/.test(rDays)||Number(rDays)<1||Number(rDays)>365)) return fail(`L2 item ${i+1} needs retention days after training (1–365).`);
-    assessments.push({name,type:type||null,pre:!!a.pre,post:!!a.post,passingScore:_lpL2PassMark(a),...(a.retention&&a.post&&rDays?{retention:true,retentionDays:Number(rDays)}:{}),...keepPlanning(a)});
+    assessments.push({name,type:type||null,pre:!!a.pre,post:!!a.post,passingScore:_lpL2PassMark(a),...(later&&a.post&&rDays?{retention:true,retentionDays:Number(rDays)}:{}),...keepPlanning(a)});
   }
   if(ec.l3.enabled) for(const [i,x] of ec.l3.items.entries()){
     const days=String(x.daysAfter??'').trim();
@@ -13297,7 +13302,7 @@ function _lpErrorTargetSelector(message){
     return `#lp-level-detail-${other[1]?.toLowerCase()||'during'}-${Number(other[2])-1}-${field}-other`;
   }
   if(activity){
-    if(/needs a (passing score|positive whole-number rating scale|minimum rating|target rating|method|evaluator|timing)/.test(m)) return `#lp-design-body-${activity[1].toLowerCase()}`;
+    if(/needs a (passing score|positive whole-number rating scale|minimum rating|target rating|method|evaluator|timing|name)/.test(m)) return `#lp-design-body-${activity[1].toLowerCase()}`;
     const field=/days (before|after) training/.test(m)?'-due':m.includes('needs a duration')?'-minutes':m.includes('completion criterion')?'-criteria':'';
     return `#lp-design-${activity[1].toLowerCase()}-${Number(activity[2])-1}${field}`;
   }
@@ -21112,9 +21117,11 @@ async function _tdl3ProgramSave(){
   try{await TrSessionDB.update(s.id,{l3Followups:rows,l3DueDate:rows.filter(x=>!x.completedAt&&x.dueDate&&!_lpL3IsBaseline(x)).map(x=>x.dueDate).sort()[0]||null,l3CompletedAt:rows.every(x=>x.completedAt)?now:null,l3CompletedBy:rows.every(x=>x.completedAt)?Auth.user?.id||null:null});renderTrainingDetail();toast('L3 follow-ups saved.','success');}catch(e){}
 }
 function _tdl4ProgramTab(s,only=null){
+  // v5.113 (2026-12-23, per Sandra): LEAP records the result; the analysis is done outside. Baseline and target show only where a program has them.
+  const goals=(s.l4Results||[]).some((x,i)=>(only==null||i===only)&&(x.baseline||x.target));
   return `<div class="card" style="padding:18px 20px"><h3>L4 · Results</h3><p class="lp-muted">You can prepare draft evidence before the due date. Final completion is available on or after the configured measurement date.</p>
-    <div class="eval-tbl-wrap"><table class="eval-tbl"><tr><th>Measure</th><th>Baseline</th><th>Target</th><th>Due</th><th>Actual result</th><th>Evidence / notes</th><th>Done</th></tr>
-    ${(s.l4Results||[]).map((x,i)=>{if(only!=null&&i!==only) return '';const locked=!!x.completedAt,before=_tdFollowupBeforeDue(x.dueDate);return `<tr><td>${Utils.esc(x.measure||'—')}<div class="lp-muted">${Utils.esc(String(x.daysAfter||''))} days after</div></td><td>${Utils.esc(x.baseline||'—')}</td><td>${Utils.esc(x.target||'—')}</td><td>${Utils.esc(x.dueDate?Utils.formatDate(x.dueDate):'—')}${before&&!locked?'<div class="lp-muted">Can be marked done from this date</div>':''}</td><td><input class="form-control" id="tdl4-actual-${i}" value="${Utils.esc(x.actual||'')}" ${locked?'disabled':''}></td><td><textarea class="form-control" id="tdl4-notes-${i}" rows="2" ${locked?'disabled':''}>${Utils.esc(x.notes||'')}</textarea></td><td><input type="checkbox" id="tdl4-done-${i}" ${x.completedAt?'checked':''} ${before&&!locked?'disabled title="Completion opens on the due date"':''}>${locked?'<div class="lp-muted">Uncheck to reopen</div>':''}</td></tr>`}).join('')}</table></div>
+    <div class="eval-tbl-wrap"><table class="eval-tbl"><tr><th>Measure</th>${goals?'<th>Baseline</th><th>Target</th>':''}<th>Due</th><th>Actual result</th><th>Evidence / notes</th><th>Done</th></tr>
+    ${(s.l4Results||[]).map((x,i)=>{if(only!=null&&i!==only) return '';const locked=!!x.completedAt,before=_tdFollowupBeforeDue(x.dueDate);return `<tr><td>${Utils.esc(x.measure||'—')}<div class="lp-muted">${Utils.esc(String(x.daysAfter||''))} days after</div></td>${goals?`<td>${Utils.esc(x.baseline||'—')}</td><td>${Utils.esc(x.target||'—')}</td>`:''}<td>${Utils.esc(x.dueDate?Utils.formatDate(x.dueDate):'—')}${before&&!locked?'<div class="lp-muted">Can be marked done from this date</div>':''}</td><td><input class="form-control" id="tdl4-actual-${i}" value="${Utils.esc(x.actual||'')}" ${locked?'disabled':''}></td><td><textarea class="form-control" id="tdl4-notes-${i}" rows="2" ${locked?'disabled':''}>${Utils.esc(x.notes||'')}</textarea></td><td><input type="checkbox" id="tdl4-done-${i}" ${x.completedAt?'checked':''} ${before&&!locked?'disabled title="Completion opens on the due date"':''}>${locked?'<div class="lp-muted">Uncheck to reopen</div>':''}</td></tr>`}).join('')}</table></div>
     <div style="text-align:right;margin-top:14px"><button class="btn btn-primary" onclick="_tdl4ProgramSave()">Save L4 Results</button></div></div>`;
 }
 async function _tdl4ProgramSave(){
@@ -24428,7 +24435,7 @@ function _tdLinkedWorkflowTiles(s){
   if(hasTab('sme-obs')) workflowTiles.push(tile('star','SME Observation',_smeObsDone(s)?'Complete':_smeObsFor(s)?'In progress':'Not started','Observe the SME with the Basic Facilitation Skills validation form, then send the PDF.','sme-obs','Open SME Observation','#db2777'));
   if(hasTab('follow')) workflowTiles.push(tile('flag','Follow-Through',_tdPostWorkOpen(s).length||!_tdL3Complete(s)||!_tdL4Complete(s)?'Open':'Complete','Record activities, follow-up tests, L3 and L4 when they are due.','follow','Open Follow-Through','#7c3aed'));
   if(hasTab('l3eval')) workflowTiles.push(tile('flag','L3 Evaluation',stText(l3),'Track the configured follow-through items and complete them on or before the due date.','l3eval','Open L3 Evaluation','#dc2626'));
-  if(hasTab('l4eval')) workflowTiles.push(tile('target','L4 Results',stText(l4),'Capture the configured outcome measures, including baseline, target, days after training, and supporting resource links.','l4eval','Open L4 Results','#0891b2'));
+  if(hasTab('l4eval')) workflowTiles.push(tile('target','L4 Results',stText(l4),'Record the actual result of each measure when it is due, with notes or evidence.','l4eval','Open L4 Results','#0891b2'));
   if(hasTab('trainer-eval')) workflowTiles.push(tile('star','Trainer Evaluation',evalStatus,'Optional facilitator evaluation. Record it when applicable; it does not block Delivery Complete or Fully Closed.','trainer-eval','Open Evaluation','#db2777'));
   const workflowCols=Math.min(Math.max(workflowTiles.length,1),6);
   return `<div class="card" style="padding:18px 20px;margin-top:16px">
