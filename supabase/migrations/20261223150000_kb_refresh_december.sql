@@ -1,6 +1,7 @@
 -- 20261223150000_kb_refresh_december
 -- What:  Brings the in-app Knowledge Base up to date with v5.95: 10 articles corrected, 2 added (self-led set-up,
---        what changed in December). These stay as DRAFTS; publishing is a separate step. The Learning Methods
+--        what changed in December). Then publishes every article: the in-app Knowledge
+--        Base replaces LEAP_KB.html on Live. The Learning Methods
 --        Reference Guide below was added on 23 Dec through the app, published; it is here as the record.
 -- Why:   Sandra, 23 Dec 2026: check whether the Knowledge Base is still updated.
 -- Safe:  Knowledge Base text only. The previous wording of every article is kept in kb_entry_versions.
@@ -41,6 +42,8 @@ Some activities may appear similar but serve different purposes.
 | Role-play | Demonstrate proficiency against a rubric | **Skills Assessment** |
 | Workplace assignment | Apply newly acquired skills | **On-the-Job Application** |
 | Workplace observation | Evaluate sustained application | **Workplace Behavior Evaluation** |
+| Instructional video | Shown and explained by a facilitator | **Presentation / Demonstration** |
+| Instructional video | Watched independently | **Independent Study** |
 | Questionnaire | Establish baseline confidence | **Survey** |
 | Questionnaire | Measure satisfaction with training | **Training Feedback** |
 | Questionnaire | Measure knowledge acquisition | **Knowledge Assessment** |
@@ -377,8 +380,62 @@ $kb$, 'everyone', $kb$new, update, release, december$kb$, 0, false from public.k
 on conflict (slug) do nothing;
 
 update public.kb_entries set content=replace(content,'[[Attendance, assessments and the training report]]','[[After the session: report, recording and follow-through]]') where content like '%[[Attendance, assessments and the training report]]%';
+update public.kb_entries set content=replace(content,'Every main page has a **?** next to its title that opens the right article.','The **?** at the top right opens the article for the page you''re on.') where slug='welcome';
+-- the guide was already added through the app; this adds the two instructional video rows
+update public.kb_entries set content=$kb$This guide helps instructional designers select the appropriate learning method based on the **primary purpose of the activity**, rather than its format.
+
+## 1. Learning & Application Methods
+| Method | Description | Sample Activities |
+|---|---|---|
+| **Presentation / Demonstration** | Introduces concepts, information, processes or techniques through explanation or demonstration. | Lecture, product demonstration, instructional video, process walkthrough |
+| **Facilitated Discussion** | Explores concepts and encourages participants to exchange ideas through guided interaction. | Group discussion, guided brainstorming, facilitated debrief |
+| **Case Study** | Develops understanding, analysis and decision-making through realistic situations. | Customer complaint analysis, business scenario, incident review |
+| **Practical Exercise** | Allows learners to practice knowledge or skills in a structured learning environment. | Role-play, simulation, hands-on exercise, guided practice |
+| **Independent Study** | Allows learners to acquire knowledge independently using provided learning materials. | eLearning module, assigned reading, instructional video, research activity |
+| **On-the-Job Application** | Reinforces learning by applying acquired knowledge and skills in the actual workplace. | Performing a work process, applying a coaching technique, completing a workplace assignment |
+| **Coaching** | Provides individualized guidance, developmental feedback and support to improve performance. | One-on-one coaching, guided performance improvement, skills reinforcement |
+| **Reflection / Action Planning** | Encourages learners to reflect on their learning and identify actions for future application. | Learning journal, personal action plan, reflection questions |
+
+## 2. Assessment & Evaluation Methods
+| Method | Description | Sample Activities | Suggested Kirkpatrick Level |
+|---|---|---|---|
+| **Survey** | Collects information, perceptions or baseline data for a specific purpose. | Training needs survey, confidence survey, self-assessment questionnaire | Depends on purpose |
+| **Training Feedback** | Measures learners' reactions to the learning experience, including relevance and perceived value. | Training evaluation form, course satisfaction survey | L1 – Reaction |
+| **Knowledge Assessment** | Measures the learner's acquisition, understanding or retention of knowledge. | Pre-test, post-test, quiz, knowledge check | L2 – Learning |
+| **Skills Assessment** | Measures the learner's ability to demonstrate a specific skill against defined criteria. | Graded role-play, practical examination, coaching certification | L2 – Learning |
+| **Workplace Behavior Evaluation** | Measures whether learners apply acquired knowledge and skills in their actual work environment. | Manager observation, behavioral checklist, post-training performance evaluation | L3 – Behavior |
+| **Business Results Measurement** | Measures business or organizational outcomes associated with a learning intervention. | Productivity, quality scores, error reduction, customer satisfaction | L4 – Results |
+
+## 3. Understanding the differences
+Some activities may appear similar but serve different purposes.
+| Activity | Purpose | Method |
+|---|---|---|
+| Role-play | Practice a skill | **Practical Exercise** |
+| Role-play | Demonstrate proficiency against a rubric | **Skills Assessment** |
+| Workplace assignment | Apply newly acquired skills | **On-the-Job Application** |
+| Workplace observation | Evaluate sustained application | **Workplace Behavior Evaluation** |
+| Instructional video | Shown and explained by a facilitator | **Presentation / Demonstration** |
+| Instructional video | Watched independently | **Independent Study** |
+| Questionnaire | Establish baseline confidence | **Survey** |
+| Questionnaire | Measure satisfaction with training | **Training Feedback** |
+| Questionnaire | Measure knowledge acquisition | **Knowledge Assessment** |
+
+**Guiding principle:** The activity name describes what the learner does; the method identifies why the activity is included in the learning design.
+
+The suggested Kirkpatrick levels are defaults, not fixed classifications. The actual level should reflect what the activity is intended to measure.
+
+## Using this in LEAP
+- Choose the method in **Training Design**. The list shows only the methods available for that delivery type and phase.
+- LEAP fills in the level from the method. If the level doesn't match what you want to measure, choose the method that does.
+
+*What you do:* Ask "Why is this activity here?" before you pick the method.
+$kb$ where slug='learning-methods';
+update public.kb_entries set is_active=true where archived_at is null and not is_active;
 do $$
 begin
+  if exists (select 1 from public.kb_entries where archived_at is null and not is_active) or (select content not like '%top right%' from public.kb_entries where slug='welcome') then
+    raise exception 'STOPPED, nothing changed: an article did not update.';
+  end if;
   if (select count(*) from public.kb_entries where slug in ('sign-in','navigating','pdp','verify-pdp','learning-programs','self-led-programs','training-calendar','training-reports','training-dashboard','user-management','settings-targets','whats-new-december-2026')) <> 12 then
     raise exception 'STOPPED, nothing changed: an expected article is missing.';
   end if;
