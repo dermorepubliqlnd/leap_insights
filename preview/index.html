@@ -13897,7 +13897,7 @@ let _settingsSortAsc={};  // per-key sort direction: true=asc, false=desc
 let _settingsShowInactive={};  // per-key: true=show inactive, false=hide
 
 function renderSettings(){
-  const sections=[{id:'lists',label:'Lists'},{id:'checklisttpl',label:'Checklist Templates'},{id:'attendance',label:'Attendance'},{id:'workload',label:'Trainer Delivery'},{id:'kpitargets',label:'Dashboard KPI Targets'},{id:'lpsettings',label:'Learning Library'},{id:'backup',label:'Data & Backup'}];
+  const sections=[{id:'lists',label:'Lists'},{id:'checklisttpl',label:'Checklist Templates'},{id:'attendance',label:'Attendance'},{id:'workload',label:'Trainer Delivery'},{id:'kpitargets',label:'KPIs & Targets'},{id:'lpsettings',label:'Learning Library'},{id:'backup',label:'Data & Backup'}];
   document.getElementById('stabs').innerHTML=sections.map(t=>`<div class="stab${t.id===activeSettingsSection?' active':''}" data-stab="${t.id}">${t.label}</div>`).join('');
   document.querySelectorAll('#stabs .stab').forEach(el=>el.addEventListener('click',()=>{activeSettingsSection=el.dataset.stab;renderSettings();}));
   document.getElementById('stab-panes').innerHTML=
@@ -13980,46 +13980,30 @@ const KT_SOURCES=[
   ['report','Training reports · on-time submission','pct'],
   ['idContent','Training reports · content rating (ID work contributors)','r5'],['cdMaterial','Training reports · materials rating (Development contributors)','r5'] // v5.14 (2026-10-29, per Sandra)
 ];
-let _ktDraft=null;
 function _ktSource(key){ return KT_SOURCES.find(x=>x[0]===key); }
 function _ktActive(role,asOf){
   const d=asOf||_todayStr();
   const rows=(Cache.data[Store.KPI_TARGETS]||[]).filter(r=>r.role===role&&r.effectiveFrom<=d&&(!r.effectiveTo||r.effectiveTo>=d));
   return rows.sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom)).filter((r,i,all)=>all.findIndex(x=>x.kpiKey===r.kpiKey)===i);
 }
-function _ktFmtTarget(v,kind){ return kind==='pct'?Number(v)+'%':Number(v).toFixed(1)+' / 5'; }
 function _ktKind(r){ return _ktSource(r.dataSource)?.[2]||OV_KPI_CATALOG.find(k=>k.key===r.kpiKey)?.kind||'pct'; }
-function _ktSourceOptions(v){ return `<option value="pending"${v==='pending'?' selected':''}>Not connected yet</option>`+KT_SOURCES.map(([key,label])=>`<option value="${key}"${v===key?' selected':''}>${Utils.esc(label)}</option>`).join(''); }
-function _ktFields(r,id,custom){
-  const esc=Utils.esc, key=esc(id), source=r.dataSource||'pending';
-  return `<td>${custom?`<input class="form-control" id="kt-name-${key}" aria-label="KPI Name" value="${esc(r.kpiName||'')}" placeholder="KPI name">`:`<b>${esc(r.kpiName||OV_KPI_CATALOG.find(k=>k.key===r.kpiKey)?.label||r.kpiKey)}</b>`}</td>
-    <td><select class="form-control" id="kt-source-${key}" aria-label="Data Source" onchange="ktRecalc('${key}')">${_ktSourceOptions(source)}</select></td>
-    <td><input type="number" class="form-control" id="kt-target-${key}" aria-label="Target" min="0" step="0.1" value="${esc(String(r.target??''))}" style="min-width:85px;width:100%"></td>
-    <td><input type="date" class="form-control" id="kt-from-${key}" aria-label="Effectivity Start" value="${esc(r.effectiveFrom||_todayStr())}"></td>
-    <td><input type="date" class="form-control" id="kt-to-${key}" aria-label="Effectivity End" value="${esc(r.effectiveTo||'')}"></td>
-    <td><input type="number" class="form-control" id="kt-weight-${key}" aria-label="Weight percent" min="0" max="100" step="0.01" value="${esc(String(r.weight??''))}" oninput="ktRecalc('${key}')" style="min-width:76px;width:100%"></td>
-    <td style="white-space:nowrap"><button class="btn btn-primary btn-xs" onclick="ktSave('${key}','${esc(r.role)}','${esc(r.kpiKey||'')}')">Save</button>${id!=='draft'?`<button class="btn btn-ghost btn-xs" onclick="ktDelete('${key}')" title="Delete target window">×</button>`:`<button class="btn btn-ghost btn-xs" onclick="ktCancel()">Cancel</button>`}</td>`;
+/* v5.97 (2026-12-23, per Sandra: "Follow My Performance"): the role tables here were left from the old dashboard and
+   changed no score. Settings now shows the scorecards My Performance uses (SC_ROLES), read-only: one source, no drift. */
+function _ktRoleCardsHtml(){
+  const esc=Utils.esc;
+  return ['id','cd','trainer','supervisor','director'].map(role=>{
+    const d=SC_ROLES[role], total=d.kpis.reduce((n,k)=>n+k.w,0);
+    return `<div class="card" style="padding:16px 18px;margin-bottom:16px;overflow-x:auto"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:10px"><strong>${esc(d.label)}</strong><span class="lp-muted" style="font-size:12px">Total weight: ${total}%</span></div>
+      <table class="dash-tbl kt-role-tbl" style="width:100%;min-width:640px;table-layout:fixed"><colgroup><col><col style="width:190px"><col style="width:120px"><col style="width:110px"></colgroup><thead><tr><th>KPI</th><th>Target (rating of 3)</th><th>Rated</th><th style="text-align:right">Weight</th></tr></thead><tbody>
+      ${d.kpis.map(k=>`<tr><td><b>${esc(k.name)}</b></td><td>${esc(k.target)}</td><td>${k.quarterly?'Quarterly':'Monthly'}</td><td style="text-align:right;font-variant-numeric:tabular-nums">${k.w}%</td></tr>`).join('')}
+      </tbody></table></div>`;
+  }).join('');
 }
 function renderKpiTargetsPane(){
   const pane=document.getElementById('spane-kpitargets'); if(!pane) return;
-  const esc=Utils.esc;
-  pane.innerHTML=`<div class="sec-hdr"><div><strong style="font-size:14px">KPIs &amp; Targets</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">Each role has a fixed KPI table. Choose a connected data source, set the target and effectivity dates, and assign a weight. The role's weights should total 100%. Add a custom KPI template using any measured source below. Historical target windows remain available for the dashboard's period end date.</div></div></div>
-    ${OV_ROLES.map(([role,label])=>{
-      const rows=(Cache.data[Store.KPI_TARGETS]||[]).filter(r=>r.role===role).sort((a,b)=>(a.kpiName||a.kpiKey).localeCompare(b.kpiName||b.kpiKey)||(b.effectiveFrom||'').localeCompare(a.effectiveFrom||''));
-      const active=_ktActive(role),total=active.reduce((n,r)=>n+Number(r.weight||0),0);
-      const absent=OV_KPI_CATALOG.filter(k=>k.role===role&&!rows.some(r=>r.kpiKey===k.key));
-      const draft=_ktDraft&&_ktDraft.role===role?_ktDraft:null;
-      return `<div class="card" style="padding:16px 18px;margin-bottom:16px;overflow-x:auto"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:10px"><strong>${esc(label)}</strong><span id="kt-total-${role}" style="font-size:12px;color:${Math.abs(total-100)<.05?'var(--green)':'var(--red)'}">Current weight: ${total.toFixed(2)}% / 100%</span></div>
-        <table class="dash-tbl kt-tbl" style="width:100%;min-width:950px"><thead><tr><th>KPI Name</th><th>Data Source</th><th>Target</th><th>Effectivity Start</th><th>Effectivity End</th><th>Weight (%)</th><th></th></tr></thead><tbody>
-          ${rows.map(r=>`<tr>${_ktFields(r,r.id,!OV_KPI_CATALOG.some(k=>k.key===r.kpiKey))}</tr>`).join('')}
-          ${absent.map(k=>`<tr><td>${esc(k.label)}</td><td colspan="6"><button class="btn btn-ghost btn-xs" onclick="ktAdd('${role}','${k.key}')">+ Set target</button> <span class="lp-muted">Default ${_ktFmtTarget(OV_TARGETS[k.key],k.kind)} until configured</span></td></tr>`).join('')}
-          ${draft?`<tr style="background:#f8fafc">${_ktFields(draft,'draft',draft.custom)}</tr>`:''}
-        </tbody></table>
-        <div id="kt-error-${role}" class="modal-err hidden" role="alert" style="margin-top:8px"></div>
-        <div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-secondary btn-sm" onclick="ktAdd('${role}',null)">+ Custom KPI Template</button>${rows.length?`<select class="form-control" id="kt-period-${role}" aria-label="KPI for new target period" style="max-width:190px">${Array.from(new Map(rows.map(x=>[x.kpiKey,x])).values()).map(x=>`<option value="${esc(x.kpiKey)}">${esc(x.kpiName||x.kpiKey)}</option>`).join('')}</select><button class="btn btn-ghost btn-sm" onclick="ktAddPeriod('${role}')">+ New target period</button>`:''}</div>
-        <p class="lp-muted" style="font-size:11.5px;margin:8px 0 0">Weighted attainment uses actual ÷ target, capped at 100% for each KPI. Missing source data is shown separately and receives no measured score.</p>
-      </div>`;
-    }).join('')}${_ktDeptCardHtml()}`;
+  pane.innerHTML=`${_ktDeptCardHtml()}
+    <div class="sec-hdr" style="margin-top:24px"><div><strong style="font-size:14px">Role scorecards</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">Used in My Performance and Team Performance. View only.</div></div></div>
+    ${_ktRoleCardsHtml()}`;
 }
 /* v5.16 (2026-10-30, per Sandra): Department KPIs (role 'department') in the same registry. Editing a row changes it
    for its whole window; "New period" ends it the day before and starts a copy, so past quarters keep their rules. */
@@ -14065,65 +14049,6 @@ async function ktDeptNewPeriod(id){
     const s=await _ktDeptWrite(sb.from(Store.KPI_TARGETS).insert(patchToSnake(Store.KPI_TARGETS,base)),x=>`Department KPI ${x.kpiName}: new period from ${today}, target ${x.target}, weight ${x.weight}%`);
     if(s){ _dpCache=null; renderKpiTargetsPane(); toast('New period created.','success'); } });
 }
-function ktAdd(role,key){
-  const def=OV_KPI_CATALOG.find(k=>k.key===key);
-  const existing=_ktActive(role).reduce((n,r)=>n+Number(r.weight||0),0);
-  _ktDraft={role,kpiKey:key||'',kpiName:def?.label||'',dataSource:def?.pending?'pending':key||'pending',target:def?OV_TARGETS[key]:'',effectiveFrom:_todayStr(),effectiveTo:'',weight:Math.max(0,Math.round((100-existing)*100)/100),custom:!def};
-  renderKpiTargetsPane();
-}
-function ktAddPeriod(role){
-  const key=document.getElementById('kt-period-'+role)?.value;
-  const r=(Cache.data[Store.KPI_TARGETS]||[]).find(x=>x.role===role&&x.kpiKey===key);
-  if(!r)return;
-  _ktDraft={...r,id:null,effectiveFrom:_todayStr(),effectiveTo:'',custom:!OV_KPI_CATALOG.some(k=>k.key===key)};
-  renderKpiTargetsPane();
-}
-function ktCancel(){ _ktDraft=null; renderKpiTargetsPane(); }
-function ktRecalc(){
-  for(const [role] of OV_ROLES){
-    const rows=_ktActive(role),draft=_ktDraft?.role===role?_ktDraft:null;
-    let total=rows.reduce((n,r)=>n+Number(document.getElementById(`kt-weight-${r.id}`)?.value??r.weight??0),0);
-    if(draft) total+=Number(document.getElementById('kt-weight-draft')?.value||0);
-    const out=document.getElementById(`kt-total-${role}`); if(out){out.textContent=`Current weight (including edits): ${total.toFixed(2)}% / 100%`;out.style.color=Math.abs(total-100)<.05?'var(--green)':'var(--red)';}
-  }
-}
-async function ktSave(id,role,key){
-  const errEl=document.getElementById('kt-error-'+role),fail=m=>{errEl.textContent=m;errEl.classList.remove('hidden');};
-  const editing=id==='draft'?null:(Cache.data[Store.KPI_TARGETS]||[]).find(x=>x.id===id);
-  if(id==='draft'&&!_ktDraft) return;
-  const row=editing||_ktDraft, kpiKey=id==='draft'?(_ktDraft.kpiKey||'custom_'+Utils.uid()):key;
-  const custom=!OV_KPI_CATALOG.some(x=>x.key===kpiKey);
-  const name=custom?document.getElementById('kt-name-'+id)?.value.trim()||row.kpiName:OV_KPI_CATALOG.find(x=>x.key===kpiKey).label;
-  const source=document.getElementById('kt-source-'+id).value;
-  const target=Number(document.getElementById('kt-target-'+id).value),weight=Number(document.getElementById('kt-weight-'+id).value);
-  const from=document.getElementById('kt-from-'+id).value,to=document.getElementById('kt-to-'+id).value||null;
-  if(!name||name.length>120) return fail('Enter a KPI name (up to 120 characters).');
-  if(!source||(!_ktSource(source)&&source!=='pending')) return fail('Choose a valid data source.');
-  if(!document.getElementById('kt-target-'+id).value||!Number.isFinite(target)||target<0||target>(_ktSource(source)?.[2]==='r5'?5:100)) return fail('Enter a target within the selected source’s scale.');
-  if(!from||to&&to<from) return fail('Check the effectivity dates.');
-  if(!document.getElementById('kt-weight-'+id).value||!Number.isFinite(weight)||weight<0||weight>100) return fail('Weight must be between 0 and 100%.');
-  const clash=(Cache.data[Store.KPI_TARGETS]||[]).find(r=>r.role===role&&r.kpiKey===kpiKey&&r.id!==editing?.id&&r.effectiveFrom<=(to||'9999-12-31')&&(r.effectiveTo||'9999-12-31')>=from);
-  if(clash) return fail('This KPI already has a target in the selected date range. End the earlier window first.');
-  const patch={role,kpiKey,kpiName:name,dataSource:source,target,weight,effectiveFrom:from,effectiveTo:to,updatedAt:new Date().toISOString()};
-  const q=editing?sb.from(Store.KPI_TARGETS).update(patchToSnake(Store.KPI_TARGETS,patch)).eq('id',id):sb.from(Store.KPI_TARGETS).insert(patchToSnake(Store.KPI_TARGETS,patch));
-  const {data,error}=await q.select().single();
-  if(error){_surfaceDbError(error,'Save KPI');return;}
-  const saved=rowToCamel(Store.KPI_TARGETS,data),arr=Cache.data[Store.KPI_TARGETS],i=arr.findIndex(x=>x.id===saved.id);
-  if(i>=0)arr[i]=saved;else arr.push(saved);
-  await AuditLog.record('admin_change','Settings',saved.id,`${editing?'Updated':'Added'} KPI ${name}: target ${target}, weight ${weight}%, source ${source}, ${from} to ${to||'open-ended'}`);
-  _ktDraft=null;renderKpiTargetsPane();toast('KPI template and target saved.','success');
-}
-function ktDelete(id){
-  const r=(Cache.data[Store.KPI_TARGETS]||[]).find(x=>x.id===id);if(!r)return;
-  confirm$('Delete KPI target',`Delete the target window for <b>${Utils.esc(r.kpiName||r.kpiKey)}</b>? Historical periods covered by it will fall back to a default or have no custom KPI.`,'Delete',async()=>{
-    const {error}=await sb.from(Store.KPI_TARGETS).delete().eq('id',id);
-    if(error){_surfaceDbError(error,'Delete KPI');return;}
-    const arr=Cache.data[Store.KPI_TARGETS],i=arr.findIndex(x=>x.id===id);if(i>=0)arr.splice(i,1);
-    await AuditLog.record('admin_change','Settings',id,`Deleted KPI target ${r.kpiName||r.kpiKey}`);
-    renderKpiTargetsPane();toast('KPI target deleted.','success');
-  });
-}
-
 /* ── SUPERVISOR KPI COMPUTE (Phase 2, 2026-09-22, per Sandra) ────────────────────────────────
    Pure read functions -- no UI beyond the small Monthly Lock card in the KPI Settings pane below.
    Business rules confirmed with Sandra:
