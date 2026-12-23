@@ -2023,10 +2023,6 @@ button.leap-stepper-step{cursor:pointer}
     .lp-part.collapsed .lp-part-toggle{transform:rotate(-90deg)}
     .lp-part-title{flex:1;min-width:0;cursor:pointer;display:flex;align-items:baseline;gap:8px}
     .lp-part-title b{font-size:13.5px;color:var(--text)}
-    .lp-module-title{align-items:center}
-    .lp-module-title b,.lp-module-title small{white-space:nowrap;flex:none}
-    .lp-module-title>span{font-size:13.5px;font-weight:600;color:var(--text)}
-    .lp-module-title input{flex:1;min-width:160px;max-width:520px;font-weight:600}
     .lp-part-title small{font-size:11.5px;color:var(--text3)}
     .lp-tbl-scroll{overflow-x:auto}
     .lp-topic-tbl{width:100%;min-width:520px;border-collapse:collapse;table-layout:fixed;font-size:12.5px}
@@ -6741,22 +6737,14 @@ function _lpDurationText(minutes){
   if(!m) return `${h} hr${h===1?'':'s'}`;
   return `${h} hr${h===1?'':'s'} ${m} min`;
 }
-/* v5.90 (2026-12-23, per Sandra): self-led programs use the same Learning Program framework.
-   A module IS a delivery part: rows keep `part`, the count stays in deliveryParts, and order, moving and
-   removing work as they already do. The only new value is the module's name, kept beside the phase plan in
-   `components` as modules:[name, ...], in part order. No new column and no new rule in the database. */
+/* v5.99 (2026-12-23, per Sandra): in a self-led training each agenda row IS a module. There is no module level above
+   the rows, so a self-led training always has one part. This replaces the v5.90 module headers, which nothing published used. */
 function _lpIsSlt(p){ return !!p?.deliveryType&&_lpProgramTypeValue(p.deliveryType)==='SLT'; }
-function _lpModuleNames(p){
-  const names=_lpPhasePlan(p)?.modules||[];
-  return Array.from({length:Number(p?.deliveryParts)||1},(_,i)=>String(names[i]??''));
-}
-function _lpSetModuleNames(p,names){
-  if(!_lpIsSlt(p)&&!_lpPhasePlan(p)?.modules) return;
-  _lpEnsurePhasePlan(p).modules=names.map(x=>String(x||''));
-}
-function lpModuleName(part,value){
-  const p=_lpCur(); if(!p||!_lpEditMode||!_lpIsSlt(p)) return;
-  const names=_lpModuleNames(p); names[part-1]=value; _lpSetModuleNames(p,names);
+function _lpSltFlat(p){   // e.g. a multi-part instructor-led draft switched to self-led: keep the rows, in part order
+  if(!_lpIsSlt(p)) return;
+  if(Number(p.deliveryParts||1)>1||(p.agenda||[]).some(a=>Number(a.part||1)!==1)){
+    p.agenda=(p.agenda||[]).map((a,i)=>({a,i})).sort((x,y)=>Number(x.a.part||1)-Number(y.a.part||1)||x.i-y.i).map(x=>({...x.a,part:1})); p.deliveryParts=1; }
+  const plan=_lpPhasePlan(p); if(plan?.modules) delete _lpEnsurePhasePlan(p).modules;
 }
 const LP_SLT_PHASES={pre:'Before the Course',during:'Learning Modules',post:'After Completion'};
 function _lpPhaseLabel(p,phase){ return (_lpIsSlt(p)?LP_SLT_PHASES:LP_DESIGN_PHASE_LABELS)[phase]; }
@@ -6764,11 +6752,9 @@ function _lpPhaseLabel(p,phase){ return (_lpIsSlt(p)?LP_SLT_PHASES:LP_DESIGN_PHA
 function _lpWords(p,text){
   if(!_lpIsSlt(p)||!text) return text;
   return String(text)
-    .replace(/^Agenda item (\d+)/,(m,n)=>{ const a=p.agenda||[], row=a[n-1]; if(!row) return 'Activity '+n;
-      const part=Number(row.part||1); return `Module ${part}, activity ${a.slice(0,n).filter(x=>Number(x.part||1)===part).length}`; })
+    .replace(/^Agenda item (\d+)/,'Module $1')
     .replace('needs a topic.','needs a name.')
-    .replace(/^Part (\d+) needs at least one agenda topic with a valid duration\./,'Module $1 needs at least one activity with an estimated time.')
-    .replace(/delivery part(s?)/g,'module$1').replace('total agenda duration','total course duration').replace('needs a complete agenda','needs complete modules')
+    .replace(/^Part \d+ needs at least one agenda topic with a valid duration\./,'Add at least one module with an estimated time.').replace('total agenda duration','total course duration').replace('needs a complete agenda','needs complete modules')
     .replace('Pre-Training','Before the Course').replace('In-Training','Learning Modules').replace('Post-Training','After Completion')
     .replace(/days after training/g,'days after completion').replace('Contributors & Facilitators','Contributors');
 }
@@ -6860,10 +6846,10 @@ function _lpDesignColumnVisible(key,phase,editing,slt){
   if(key==='due') return phase!=='during'&&!(slt&&phase==='pre');   // v5.90: a self-led course has no training date to count back from
   return true;
 }
-function _lpDesignColumns(phase,editing,slt){
+function _lpDesignColumns(phase,editing,slt,titleLabel=''){
   return `<colgroup>${LP_DESIGN_COLS.map(([,,width])=>`<col style="width:${width}%">`).join('')}</colgroup>
     <thead><tr>${LP_DESIGN_COLS.map(([key,label])=>_lpDesignColumnVisible(key,phase,editing,slt)
-      ?`<th scope="col"${key==='actions'?' aria-label="Actions"':key==='minutes'?' class="lp-design-minutes"':''}>${key==='actions'?'':label}</th>`
+      ?`<th scope="col"${key==='actions'?' aria-label="Actions"':key==='minutes'?' class="lp-design-minutes"':''}>${key==='actions'?'':key==='title'&&titleLabel||label}</th>`
       :'<th class="lp-design-gap" aria-hidden="true"></th>').join('')}</tr></thead>`;
 }
 function _lpDesignColCount(){ return LP_DESIGN_COLS.length; }
@@ -7725,8 +7711,8 @@ function _lpDesignDuringEvalsHtml(p,editing,slt){
 function _lpDesignPhaseTotal(p,phase,rows){
   const items=phase==='during'?(p.agenda||[]):rows||(_lpPhasePlan(p)?.preEnabled||phase==='post'?_lpDesignRows(p,phase):[]);
   const minutes=items.reduce((total,item)=>total+(_lpMinutes(phase==='during'?item.duration:item.item.minutes)||0),0);
-  const mods=phase==='during'&&_lpIsSlt(p)?Number(p.deliveryParts)||1:0;
-  return `${mods?`${mods} module${mods===1?'':'s'} · `:''}${items.length} activit${items.length===1?'y':'ies'} · ${minutes} min`;
+  if(phase==='during'&&_lpIsSlt(p)) return `${items.length} module${items.length===1?'':'s'} · ${minutes} min`;
+  return `${items.length} activit${items.length===1?'y':'ies'} · ${minutes} min`;
 }
 function _lpDesignPhaseHtml(p,phase,editing){
   const {icon}=LP_DESIGN_PHASES[phase], plan=_lpPhasePlan(p);
@@ -10820,7 +10806,7 @@ function _lpPublishedMetrics(p){
   const time=_lpDesignTime(p);
   if(_lpIsSlt(p)) return _lpPublishedMetricStrip([
     ['Course Duration',_lpDurationText(time.during),LP_IC.cal,'blue'],['Total Learning Time',_lpDurationText(time.net),LP_IC.clock,'green'],
-    ['Modules',Number(p.deliveryParts)||1,LP_IC.layers,'purple'],['Activities',(p.agenda||[]).length,LP_IC.list,'amber']
+    ['Modules',(p.agenda||[]).length,LP_IC.layers,'purple']
   ]);
   const count=_lpProgramVersions(p).reduce((total,v)=>total+_lpMappedSessions(v.id).length,0);
   const accredited=LpPeopleDB.forFamily(_lpFamilyId(p),'facilitator').filter(r=>_lpAccredState(r)==='accredited').length;
@@ -11225,15 +11211,15 @@ function _lpDetailHtml(p){
   /* v5.03 (2026-10-14, per Sandra): Curriculum & Agenda tab. Collapsible delivery parts, topic table
      (v5.04: Learning Objective and Materials columns removed per Sandra), drag-to-reorder (within a part on a minor revision;
      across parts and part order on full edits). Planned curriculum only; actual delivery stays on the session. */
+  if(p===_lpWorking&&_lpIsSlt(p)&&edFull&&(!wiz||_lpWiz.step==='curr')) _lpSltFlat(p);
   const ag=p.agenda||[];
-  const partCount=Number(p.deliveryParts)||1;
-  // v5.90 (2026-12-23, per Sandra): self-led programs are modules (the delivery parts) holding activities, with the same methods, objectives and requirements.
+  const partCount=_lpIsSlt(p)?1:Number(p.deliveryParts)||1;
   /* v5.29 (2026-12-15, per Sandra, UI review point 7): a single-part training shows no Part
      container. The grouping was already suppressed for self-led single-module programs; it now
      applies whenever there is one part, so "Part 1" only appears once a second part exists and the
      label is actually doing work. "Add another part" sits outside the containers and is unaffected,
      so a one-part program can still become a two-part one. */
-  const sltCur=_lpIsSlt(p), oneList=partCount===1&&!sltCur, partWord=sltCur?'Module':'Part', moduleNames=sltCur?_lpModuleNames(p):[];
+  const sltCur=_lpIsSlt(p), oneList=partCount===1, rowWord=sltCur?'module':'activity';
   const totalAgendaMinutes=ag.reduce((sum,a)=>sum+(_lpMinutes(a.duration)||0),0);
   const totalTopicCount=ag.length;
   const partTotals=Array.from({length:partCount},(_,i)=>ag.filter(a=>Number(a.part||1)===i+1).reduce((sum,a)=>sum+(_lpMinutes(a.duration)||0),0));
@@ -11243,11 +11229,11 @@ function _lpDetailHtml(p){
   const tin=(i,field,val,ph,type='text',extra='')=>`<input class="form-control lp-tin" type="${type}" value="${esc(val??'')}" placeholder="${ph}" ${extra} oninput="lpEditAgendaItem(${i},'${field}',this.value)">`;
   const agendaParts=Array.from({length:partCount},(_,pi)=>{
     const part=pi+1, collapsed=_lpCollapsedParts.has(part);
-    const indexed=ag.map((a,i)=>({a,i})).filter(x=>Number(x.a.part||1)===part);
+    const indexed=ag.map((a,i)=>({a,i})).filter(x=>sltCur||Number(x.a.part||1)===part);
     const rows=indexed.map(({a,i},k)=>`<tr class="lp-trow" ${edRev?reorderTarget('agenda',i,'lpAgendaDrop'):''}>
       ${edRev&&!phasedDesign?`<td>${reorderGrip('agenda',i)}</td>`:''}
       <td class="lp-tnum">${edRev&&phasedDesign&&(indexed.length>1||(edFull&&partCount>1))?reorderGrip('agenda',i):''}${k+1}</td>
-      <td>${edRev?tin(i,'topic',a.topic,sltCur?'Enter an activity name':'Topic or activity','text','maxlength="250"'):`<span class="lp-ttopic">${esc(a.topic||'—')}</span>`}</td>
+      <td>${edRev?tin(i,'topic',a.topic,sltCur?'Enter a module name':'Topic or activity','text','maxlength="250"'):`<span class="lp-ttopic">${esc(a.topic||'—')}</span>`}</td>
       ${sltCur||phasedDesign?'':`<td>${_lpMethodCell(a,i,edRev)}</td>`}
       ${phasedDesign?`
         <td>${_lpMethodCell(a,i,edRev,'during',designEdit&&!sltCur)}</td>
@@ -11259,29 +11245,28 @@ function _lpDetailHtml(p){
         `:''}
       ${phasedDesign?`<td class="lp-design-minutes">${edRev?tin(i,'duration',_lpMinutes(a.duration)??'','','number',`min="1" step="1" aria-label="Duration in minutes, row ${k+1}"`):_lpMinutes(a.duration)||'&mdash;'}</td>`
         :`<td>${edRev?`<div class="lp-min-wrap">${tin(i,'duration',_lpMinutes(a.duration)??'','0','number','min="1" step="1"')}<span>min</span></div>`:esc(_lpDurationText(_lpMinutes(a.duration)))}</td>`}
-      ${edRev?`<td class="lp-tact">${leapRowActions(`activity ${k+1}`,reorderActions(k>0?`lpAgendaMove(${i},-1)`:'',k+1<indexed.length?`lpAgendaMove(${i},1)`:'',edFull?`lpAgendaRemove(${i})`:'')+
-        (edFull?Array.from({length:partCount},(_,n)=>n+1).filter(n=>n!==part).map(n=>`<button type="button" onclick="lpAgendaReorder(${i},null,${n})">Move to ${partWord.toLowerCase()} ${n}</button>`).join(''):''))}</td>`:phasedDesign?'<td aria-hidden="true"></td>':''}
+      ${edRev?`<td class="lp-tact">${leapRowActions(`${rowWord} ${k+1}`,reorderActions(k>0?`lpAgendaMove(${i},-1)`:'',k+1<indexed.length?`lpAgendaMove(${i},1)`:'',edFull?`lpAgendaRemove(${i})`:'')+
+        (edFull?Array.from({length:partCount},(_,n)=>n+1).filter(n=>n!==part).map(n=>`<button type="button" onclick="lpAgendaReorder(${i},null,${n})">Move to part ${n}</button>`).join(''):''))}</td>`:phasedDesign?'<td aria-hidden="true"></td>':''}
     </tr>`).join('');
     const cols=phasedDesign?_lpDesignColCount():(edRev?2:0)+(sltCur?3:4);
-    const thead=phasedDesign?_lpDesignColumns('during',edRev,sltCur):`<colgroup>${edRev?'<col style="width:26px">':''}<col style="width:34px"><col style="width:${sltCur?'auto':edRev?'40%':'44%'}">${sltCur?'':'<col>'}<col style="width:${edRev?'110px':'120px'}">${edRev?'<col style="width:44px">':''}</colgroup>
+    const thead=phasedDesign?_lpDesignColumns('during',edRev,sltCur,sltCur?'Module':''):`<colgroup>${edRev?'<col style="width:26px">':''}<col style="width:34px"><col style="width:${sltCur?'auto':edRev?'40%':'44%'}">${sltCur?'':'<col>'}<col style="width:${edRev?'110px':'120px'}">${edRev?'<col style="width:44px">':''}</colgroup>
       <thead><tr>${edRev?'<th></th>':''}<th>#</th><th>${sltCur?'Module':'Topic / Learning Activity'}</th>${sltCur?'':'<th>Learning Method</th>'}<th>Duration</th>${edRev?'<th aria-label="Actions"></th>':''}</tr></thead>`;
-    const empty=`<tr><td colspan="${cols}" class="lp-muted" style="text-align:center;padding:16px">${sltCur?'No activities in this module yet.':oneList?'No topics yet.':'No topics in this part yet.'}</td></tr>`;
+    const empty=`<tr><td colspan="${cols}" class="lp-muted" style="text-align:center;padding:16px">${sltCur?'No modules yet.':oneList?'No topics yet.':'No topics in this part yet.'}</td></tr>`;
     return `<section class="lp-part${collapsed?' collapsed':''}" ${edFull?reorderTarget('agenda',`end-${part}`,'lpAgendaDrop'):''}>
       ${oneList?'':`<div class="lp-part-hd" ${edFull?reorderTarget('parts',part,'lpAgendaPartDrop'):''}>
         ${edFull&&partCount>1?reorderGrip('parts',part):''}
-        <button type="button" class="lp-part-toggle" onclick="lpTogglePart(${part})" aria-expanded="${!collapsed}" aria-label="${collapsed?'Expand':'Collapse'} ${partWord} ${part}">▾</button>
-        ${sltCur?`<div class="lp-part-title lp-module-title"${edRev?'':` onclick="lpTogglePart(${part})"`}><b>Module ${part}</b>${edRev?`<input id="lp-module-${part}" class="form-control lp-tin" type="text" maxlength="150" value="${esc(moduleNames[pi])}" placeholder="Enter a module name" aria-label="Module ${part} name" oninput="lpModuleName(${part},this.value)">`:`<span>${esc(moduleNames[pi])}</span>`}<small>${indexed.length} activit${indexed.length===1?'y':'ies'}</small></div>`
-        :`<div class="lp-part-title" onclick="lpTogglePart(${part})"><b>Part ${part}</b><small>${indexed.length} topic${indexed.length===1?'':'s'}</small></div>`}
+        <button type="button" class="lp-part-toggle" onclick="lpTogglePart(${part})" aria-expanded="${!collapsed}" aria-label="${collapsed?'Expand':'Collapse'} Part ${part}">▾</button>
+        <div class="lp-part-title" onclick="lpTogglePart(${part})"><b>Part ${part}</b><small>${indexed.length} topic${indexed.length===1?'':'s'}</small></div>
         <span id="lp-part-duration-${part}" class="lp-agenda-part-duration">${esc(_lpDurationText(partTotals[pi])==='—'?'0 min':_lpDurationText(partTotals[pi]))}</span>
-        ${edFull&&partCount>1?leapRowActions(`${partWord.toLowerCase()} ${part}`,reorderActions(part>1?`lpAgendaPartMove(${part},-1)`:'',part<partCount?`lpAgendaPartMove(${part},1)`:'',`lpAgendaPartRemove(${part})`)):''}
+        ${edFull&&partCount>1?leapRowActions(`part ${part}`,reorderActions(part>1?`lpAgendaPartMove(${part},-1)`:'',part<partCount?`lpAgendaPartMove(${part},1)`:'',`lpAgendaPartRemove(${part})`)):''}
       </div>`}
-      ${collapsed&&!oneList?'':`<div class="lp-part-body"><div class="lp-tbl-scroll"><table class="${phasedDesign?'lp-design-activities lp-design-tbl--during':'lp-topic-tbl'+(edRev?' lp-topic-tbl-edit':'')}">${thead}<tbody>${rows||empty}</tbody></table></div>${edFull?`<div class="lp-part-foot"><button type="button" class="lp-add-topic" onclick="lpAgendaAdd(${part})">+ Add activity</button></div>`:''}</div>`}
+      ${collapsed&&!oneList?'':`<div class="lp-part-body"><div class="lp-tbl-scroll"><table class="${phasedDesign?'lp-design-activities lp-design-tbl--during':'lp-topic-tbl'+(edRev?' lp-topic-tbl-edit':'')}">${thead}<tbody>${rows||empty}</tbody></table></div>${edFull?`<div class="lp-part-foot"><button type="button" class="lp-add-topic" onclick="lpAgendaAdd(${part})">+ Add ${rowWord}</button></div>`:''}</div>`}
     </section>`;
   }).join('');
   const agendaTitle=sltCur?(phasedDesign?LP_SLT_PHASES.during:'Modules'):(phasedDesign?'In-Training Agenda':'Curriculum &amp; Agenda');
   const agendaDetail=sltCur?'List the course modules in order with an estimated time for each. The total is used for training hours.':phasedDesign?'Add topics and breaks in delivery order. Their combined time is used for scheduling.':'Organize topics in facilitation order. Session dates and timing are assigned later in Training Calendar; actual delivery changes are recorded on the session.';
   const agendaCollapsed=phasedDesign&&!_lpDesignIsOpen(p,'during');
-  const agendaTools=`${partCount>1?`<button type="button" class="btn btn-ghost btn-sm" onclick="lpExpandAllParts(true)">Expand all ${partWord.toLowerCase()}s</button><button type="button" class="btn btn-ghost btn-sm" onclick="lpExpandAllParts(false)">Collapse all ${partWord.toLowerCase()}s</button>`:''}${edFull?`<button class="btn btn-secondary btn-sm" type="button" onclick="lpAgendaCsvOpen()">⇧&nbsp; Import CSV</button>`:''}`;
+  const agendaTools=`${partCount>1?`<button type="button" class="btn btn-ghost btn-sm" onclick="lpExpandAllParts(true)">Expand all parts</button><button type="button" class="btn btn-ghost btn-sm" onclick="lpExpandAllParts(false)">Collapse all parts</button>`:''}${edFull?`<button class="btn btn-secondary btn-sm" type="button" onclick="lpAgendaCsvOpen()">⇧&nbsp; Import CSV</button>`:''}`;
   const agenda=`<div class="card lp-card lp-agenda-card lp-cur-card${phasedDesign?' lp-design-card':''}"${phasedDesign?' data-lp-design-phase="during"':''}>
     ${phasedDesign?_lpDesignHeader(p,'during',agendaTitle,LP_IC.screen,`<span class="lp-design-phase-total" id="lp-design-phase-total-during">${_lpDesignPhaseTotal(p,'during')}</span>`):`<div class="lp-card-hd"><div><h3 class="lp-card-t">${agendaTitle}</h3><p class="lp-muted lp-design-caption">${agendaDetail}</p></div>${agendaTools?`<div class="lp-hd-actions">${agendaTools}</div>`:''}</div>`}
     ${phasedDesign?`<div id="lp-design-body-during" class="lp-design-body"${agendaCollapsed?' hidden':''}>${agendaTools?`<div class="lp-hd-actions lp-design-agenda-tools">${agendaTools}</div>`:''}`:''}
@@ -11291,7 +11276,7 @@ function _lpDetailHtml(p){
       <div class="lp-kpi"><span class="lp-kpi-ic" style="background:#eef2ff;color:#4f46e5">${_lpIc(LP_IC.total)}</span><div><div class="lp-kpi-l">${sltCur?'Modules':'Total Topics'}</div><div class="lp-kpi-v" id="lp-agenda-topic-count">${totalTopicCount}</div></div></div>
     </div>`}
     <div class="lp-parts">${agendaParts}</div>
-    ${edFull&&partCount<30?`<button class="lp-agenda-add-part" type="button" onclick="lpAgendaPartAdd()"><span style="font-size:18px;font-weight:400;line-height:1">+</span> Add another ${partWord.toLowerCase()}</button>`:''}
+    ${edFull&&!sltCur&&partCount<30?`<button class="lp-agenda-add-part" type="button" onclick="lpAgendaPartAdd()"><span style="font-size:18px;font-weight:400;line-height:1">+</span> Add another part</button>`:''}
     ${phasedDesign?_lpDesignDuringEvalsHtml(p,designEdit,sltCur):''}
     ${phasedDesign?'</div>':''}
   </div>`;
@@ -11466,9 +11451,8 @@ function _lpActivationIssues(p){ // v5.19s (2026-11-16, per Sandra): all activat
   if(!_lpComplianceSetupOn()&&_lpReqNeeded(p)) A('comp','Answer "Required?" in the Compliance Requirement section before publishing.');
   if(!_lpTlos(_lpObjectives(p)).some(t=>(t.text||'').trim())||!_lpEloOptions(p).length)   // v5.95, per Sandra: ILT and SLT; drafts only, so published programs are untouched
     A('curr','Add at least one terminal objective (TLO) and one enabling objective (ELO) before publishing.');
-  if(!_lpAgendaMinutes(p.agenda)) A('curr',_lpProgramTypeValue(p.deliveryType)==='SLT'&&p.deliveryType?'Add at least one activity with an estimated time before publishing.':'Add a valid agenda before publishing.');
-  const deliveryError=_lpDeliveryPlanError(p); if(deliveryError) A('curr',deliveryError);
-  if(_lpIsSlt(p)) _lpModuleNames(p).forEach((name,i)=>{ if(!name.trim()) A('curr',`Module ${i+1} needs a name before publishing.`); });   // v5.90
+  if(!_lpAgendaMinutes(p.agenda)) A('curr',_lpProgramTypeValue(p.deliveryType)==='SLT'&&p.deliveryType?'Add at least one module with an estimated time before publishing.':'Add a valid agenda before publishing.');
+  const deliveryError=_lpDeliveryPlanError(p); if(deliveryError&&!(_lpIsSlt(p)&&!_lpAgendaMinutes(p.agenda))) A('curr',deliveryError);
   if(_lpIsSlt(p)){   // v5.91: the method sets the level and marks the assessments, so self-led cannot publish without it
     (p.agenda||[]).forEach((a,i)=>{ if(!(a.methods||[]).length) A('curr',`Agenda item ${i+1} needs a method.`); });
     for(const ph of ['pre','post']) if(ph==='post'||_lpPhasePlan(p)?.preEnabled) (_lpPhasePlan(p)?.[ph]||[]).forEach((x,i)=>{ if((x.title||'').trim()&&!(x.methods||[]).length) A('curr',`${LP_DESIGN_PHASE_LABELS[ph]} activity ${i+1} needs a method.`); });
@@ -11624,7 +11608,7 @@ const LP_TEAM_GUIDE=[
   ['done','Accredited Facilitators','For an existing person, choose their accreditation start date. For a new contact, enter their details and choose an accreditation status. Use Edit Accreditation to update status or validity dates.'],
 ];
 const LP_WIZ_GUIDE={
-  currSlt:['Build the course as modules in the order learners take them. Each module holds activities, and each activity has a method, objectives, a requirement and an estimated time.','Before the Course is optional. After Completion holds follow-through, timed as T+ days after the learner finishes.','The Kirkpatrick level comes from the chosen Method. Requirement is the planned completion rule: None, Completion, Score or Rating.','Use Move to put an activity in another module.'],
+  currSlt:['List the modules in the order learners take them. Each module has a method, objectives, a requirement and an estimated time.','Before the Course is optional. After Completion holds follow-through, timed as T+ days after the learner finishes.','The Kirkpatrick level comes from the chosen Method. Requirement is the planned completion rule: None, Completion, Score or Rating.'],
   curr:['Activities align across Pre-Training, In-Training and Post-Training. Timing uses T− before training, T0 on the same day and T+ after training.','The suggested Kirkpatrick level comes from the chosen Method. Requirement records the planned completion rule for that activity: None, Completion, Score or Rating.','Breaks and meals count toward scheduled time and have no Requirement. Evaluator applies in Post-Training.','Use Move to change an evaluation’s phase. Manage Learning Resources here.'],
   comp:['Answer Required?: Not required, Mandatory or Compliance.','If required, it applies to the Target Audience; set how often, the deadline and the owner. The rule is approved when the program is published.'],
   review:['Check each step before sending the training for approval or publishing. Authors submit for review; a program approver publishes it or returns it with a note.','A draft in review is locked. The author can withdraw it to make changes.']};
@@ -11801,7 +11785,7 @@ function _lpWizReviewHtml(p){
   const summary=row('Delivery Type',p.deliveryType?esc(_lpProgramTypeLabel(p.deliveryType)):'')+
     row('Category',(esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||'')||'')+_lpCategoryBadge(p))+row('Target Audience',esc(_lpAudText(p)))+
     row('Training Owner',owner?.profileId?esc(_lpName(owner.profileId)):'')+
-    (_lpIsSlt(p)?row('Modules',`${Number(p.deliveryParts)||1} · ${(p.agenda||[]).length} activit${(p.agenda||[]).length===1?'y':'ies'}`):row('Accredited Facilitators',String(LpPeopleDB.forFamily(_lpFamilyId(p),'facilitator').filter(r=>_lpAccredState(r)==='accredited').length)))+
+    (_lpIsSlt(p)?row('Modules',String((p.agenda||[]).length)):row('Accredited Facilitators',String(LpPeopleDB.forFamily(_lpFamilyId(p),'facilitator').filter(r=>_lpAccredState(r)==='accredited').length)))+
     row(_lpIsSlt(p)?'Course Duration':'Scheduled Session',esc(_lpDurationText(time.during)))+row('Total Learning Time',esc(_lpDurationText(time.net)))+
     row('Learning Objectives',`${objectives.length} TLOs · ${coverage.length} ELOs`)+row('Learning Resources',String((p.learningResources||[]).filter(r=>(r.title||'').trim()).length))+
     row('Project Folder',link(p.resourceUrl,'Open folder'))+(_lpComplianceSetupOn()?row('LMS Course Link',link(p.lmsCourseUrl,'Open course')):'');
@@ -11921,8 +11905,7 @@ function lpAgendaAdd(part){
 }
 function lpAgendaPartAdd(){
   const p=_lpCur(); if(!p||!_lpEditMode||Number(p.deliveryParts||1)>=30) return;
-  const names=_lpModuleNames(p); p.deliveryParts=Number(p.deliveryParts||1)+1; _lpSetModuleNames(p,[...names,'']); renderLearningPrograms();
-  if(_lpIsSlt(p)) document.getElementById('lp-module-'+p.deliveryParts)?.focus();
+  p.deliveryParts=Number(p.deliveryParts||1)+1; renderLearningPrograms();
 }
 /* v5.01 (2026-10-13, per Sandra): any part can be removed while editing (not only the last one).
    Its topics are removed with it (after confirmation); later parts shift up (Part 4 -> Part 3).
@@ -11932,9 +11915,8 @@ function lpAgendaPartRemove(part){
   const count=Number(p.deliveryParts||1); if(count<=1) return;
   const target=Math.min(Math.max(Number(part)||count,1),count);
   _lpCapturePageFields();
-  const word=_lpIsSlt(p)?'Module':'Part', thing=_lpIsSlt(p)?['activity','activities']:['topic','topics'];
+  const word='Part', thing=['topic','topics'];
   const doRemove=()=>{
-    _lpSetModuleNames(p,_lpModuleNames(p).filter((_,i)=>i!==target-1));
     p.agenda=(p.agenda||[]).filter(a=>Number(a.part||1)!==target).map(a=>{ const n=Number(a.part||1); return n>target?{...a,part:n-1}:a; });
     p.deliveryParts=count-1; _lpDraftError=''; renderLearningPrograms();
     toast(`${word} ${target} removed. Click ${p.status==='draft'?'Save Draft':'Save Changes'} to keep the change.`,'info');
@@ -11997,14 +11979,14 @@ function lpAgendaCsvOpen(){
   const btn=document.getElementById('lp-agenda-csv-import'); if(btn) btn.disabled=true;
   const slt=_lpIsSlt(_lpCur()), put=(id,t)=>{ const el=document.getElementById(id); if(el){ el.dataset.ilt??=el.textContent; el.textContent=slt?t:el.dataset.ilt; } };   // v5.90
   put('lp-agenda-csv-title','Bulk Upload Modules');
-  put('lp-agenda-csv-sub','Four columns: module, module_name, activity and duration_minutes. Nothing is saved until you click Save.');
+  put('lp-agenda-csv-sub','Two columns: module and duration_minutes. Nothing is saved until you click Save.');
   put('lp-agenda-csv-import','Import Modules');
-  document.querySelectorAll('#lp-agenda-csv-mode option').forEach(o=>{ o.dataset.ilt??=o.textContent; o.textContent=slt?(o.value==='replace'?'Replace current modules':'Add rows into the indicated modules'):o.dataset.ilt; });
+  document.querySelectorAll('#lp-agenda-csv-mode option').forEach(o=>{ o.dataset.ilt??=o.textContent; o.textContent=slt?(o.value==='replace'?'Replace current modules':'Add to current modules'):o.dataset.ilt; });
   openModal('lp-agenda-csv');
 }
 function lpAgendaCsvTemplate(){
   const slt=_lpIsSlt(_lpCur());
-  const blob=new Blob([slt?'\ufeffmodule,module_name,activity,duration_minutes\r\n1,Introduction,Welcome video,5\r\n1,Introduction,Knowledge check,10\r\n2,Product Fundamentals,Interactive lesson,20\r\n':'\ufeffpart,topic_title,duration_minutes\r\n1,Introduction,30\r\n1,Product Fundamentals,45\r\n2,Application Activity,60\r\n'],{type:'text/csv;charset=utf-8'});
+  const blob=new Blob([slt?'\ufeffmodule,duration_minutes\r\nIntroduction,5\r\nProduct Fundamentals,20\r\nFinal Assessment,10\r\n':'\ufeffpart,topic_title,duration_minutes\r\n1,Introduction,30\r\n1,Product Fundamentals,45\r\n2,Application Activity,60\r\n'],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url; a.download=slt?'learning_program_modules_template.csv':'learning_program_agenda_template.csv'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -12032,30 +12014,26 @@ function _lpParseAgendaCsv(text){
   return {rows,errors};
 }
 function _lpValidateAgendaCsv(text,slt=false){
-  const C=slt?{part:'module',topic:'activity',cols:['module','module_name','activity','duration_minutes'],n:'four',P:'Module'}:{part:'part',topic:'topic_title',cols:['part','topic_title','duration_minutes'],n:'three',P:'Part'};
+  const C=slt?{part:'',topic:'module',cols:['module','duration_minutes'],n:'two',P:''}:{part:'part',topic:'topic_title',cols:['part','topic_title','duration_minutes'],n:'three',P:'Part'};
   const parsed=_lpParseAgendaCsv(text), errors=[...parsed.errors], rows=parsed.rows;
   if(!rows.length) return {items:[],errors:['The CSV is empty. Add the header and at least one agenda row.']};
   const headers=rows[0].cells.map(v=>v.toLowerCase());
-  if(headers.length!==C.cols.length||C.cols.some(c=>!headers.includes(c))) errors.push(`Header must contain exactly ${C.cols.slice(0,-1).join(', ')} and ${C.cols.at(-1)}.`);
-  const partCol=headers.indexOf(C.part), topicCol=headers.indexOf(C.topic), minutesCol=headers.indexOf('duration_minutes'), nameCol=slt?headers.indexOf('module_name'):-1, names={};
+  if(headers.length!==C.cols.length||C.cols.some(c=>!headers.includes(c))) errors.push(`Header must contain exactly ${C.cols.slice(0,-1).join(', ')} and ${C.cols.at(-1)}.${slt&&headers.includes('activity')?' List one module per row; download the new template.':''}`);
+  const partCol=headers.indexOf(C.part), topicCol=headers.indexOf(C.topic), minutesCol=headers.indexOf('duration_minutes');
   const items=[];
   if(rows.length===1) errors.push('Add at least one agenda row below the header.');
   if(rows.length-1>500) errors.push('A CSV can contain at most 500 agenda rows.');
   for(const row of rows.slice(1,501)){
     if(row.cells.length!==C.cols.length){errors.push(`Line ${row.line}: expected exactly ${C.n} columns.`);continue;}
-    if(partCol<0||topicCol<0||minutesCol<0) continue;
-    const rawPart=row.cells[partCol], topic=row.cells[topicCol], raw=row.cells[minutesCol];
+    if(!slt&&partCol<0||topicCol<0||minutesCol<0) continue;
+    const rawPart=slt?'1':row.cells[partCol], topic=row.cells[topicCol], raw=row.cells[minutesCol];
     const part=Number(rawPart), duration=Number(raw);
     const validPart=/^\d+$/.test(rawPart)&&Number.isSafeInteger(part)&&part>=1&&part<=30;
     const validTopic=!!topic&&topic.length<=250&&!/[\r\n]/.test(topic);
     const validDuration=/^\d+$/.test(raw)&&Number.isSafeInteger(duration)&&duration>=1;
     if(!validPart) errors.push(`Line ${row.line}: ${C.part} must be a whole number from 1 to 30.`);
-    if(!validTopic) errors.push(`Line ${row.line}: ${slt?'activity':'topic title'} must be one line, 1–250 characters.`);
+    if(!validTopic) errors.push(`Line ${row.line}: ${slt?'module':'topic title'} must be one line, 1–250 characters.`);
     if(!validDuration) errors.push(`Line ${row.line}: duration must be a positive whole number of minutes.`);
-    if(validPart&&nameCol>=0){ const name=row.cells[nameCol];
-      if(name.length>150) errors.push(`Line ${row.line}: module name can have at most 150 characters.`);
-      else if(name&&names[part]&&names[part]!==name) errors.push(`Line ${row.line}: module ${part} already has the name "${names[part]}".`);
-      else if(name) names[part]=name; }
     if(validPart&&validTopic&&validDuration) items.push({part,topic,duration});
   }
   const total=items.reduce((sum,x)=>sum+x.duration,0);
@@ -12065,7 +12043,7 @@ function _lpValidateAgendaCsv(text,slt=false){
     const maxPart=parts[parts.length-1];
     for(let i=1;i<=maxPart;i++) if(!parts.includes(i)) errors.push(`${C.P} ${i} is missing. ${C.P} numbers must be continuous from 1 to ${maxPart}.`);
   }
-  return {items,errors,total,names,partCount:parts.length?parts[parts.length-1]:1};
+  return {items,errors,total,partCount:parts.length?parts[parts.length-1]:1};
 }
 async function lpAgendaCsvRead(file){
   _lpAgendaCsvPreview=null;
@@ -12076,8 +12054,8 @@ async function lpAgendaCsvRead(file){
   try{
     const result=_lpValidateAgendaCsv(await file.text(),_lpIsSlt(_lpCur()));
     if(box) box.innerHTML=result.errors.length?`<div class="lp-form-error" role="alert">${result.errors.map(Utils.esc).join('<br>')}</div>`:
-      `<div style="font-size:12.5px;margin-bottom:8px"><b>${result.items.length} valid rows</b> · ${result.partCount} ${_lpIsSlt(_lpCur())?'module':'delivery part'}${result.partCount===1?'':'s'} · Total ${Utils.esc(_lpHoursDisplay(result.total))} hours (HH.MM)</div><div style="max-height:260px;overflow:auto"><table class="dash-tbl"><thead><tr><th>Part</th><th>Topic title</th><th>Minutes</th></tr></thead><tbody>${result.items.map(x=>`<tr><td>Part ${x.part}</td><td>${Utils.esc(x.topic)}</td><td>${x.duration}</td></tr>`).join('')}</tbody></table></div>`;
-    if(!result.errors.length){_lpAgendaCsvPreview={items:result.items,partCount:result.partCount,names:result.names};if(btn) btn.disabled=false;}
+      `<div style="font-size:12.5px;margin-bottom:8px"><b>${result.items.length} valid rows</b> ${_lpIsSlt(_lpCur())?'':` · ${result.partCount} delivery part${result.partCount===1?'':'s'}`} · Total ${Utils.esc(_lpHoursDisplay(result.total))} hours (HH.MM)</div><div style="max-height:260px;overflow:auto"><table class="dash-tbl"><thead><tr>${_lpIsSlt(_lpCur())?'<th>#</th><th>Module</th>':'<th>Part</th><th>Topic title</th>'}<th>Minutes</th></tr></thead><tbody>${result.items.map((x,n)=>`<tr><td>${_lpIsSlt(_lpCur())?n+1:'Part '+x.part}</td><td>${Utils.esc(x.topic)}</td><td>${x.duration}</td></tr>`).join('')}</tbody></table></div>`;
+    if(!result.errors.length){_lpAgendaCsvPreview={items:result.items,partCount:result.partCount};if(btn) btn.disabled=false;}
   }catch(e){if(box) box.innerHTML='<div class="lp-form-error">Could not read the CSV file. Please try again.</div>';}
 }
 function lpAgendaCsvApply(){
@@ -12087,13 +12065,10 @@ function lpAgendaCsvApply(){
   const next=append?[...(p.agenda||[]),...imported]:imported.slice();
   const total=_lpAgendaMinutes(next);
   if(total===null||!Number.isSafeInteger(total)||total>59999999){toast('Check the existing agenda durations or choose Replace current agenda and parts.','error');return;}
-  const names0=_lpModuleNames(p);
   const importedMax=Math.max(1,...imported.map(x=>Number(x.part)||1));
   p.deliveryParts=append?Math.max(Number(p.deliveryParts)||1,importedMax):importedMax;
-  if(_lpIsSlt(p)){ const had=append?names0:[], got=_lpAgendaCsvPreview.names||{};
-    _lpSetModuleNames(p,Array.from({length:p.deliveryParts},(_,i)=>got[i+1]||had[i]||'')); }
   p.agenda=next; _lpAgendaCsvPreview=null; closeModal('lp-agenda-csv'); renderLearningPrograms();
-  toast(`${imported.length} ${_lpIsSlt(p)?'activities':'agenda item(s)'} imported across ${importedMax} ${_lpIsSlt(p)?'module':'delivery part'}${importedMax===1?'':'s'}. Total ${_lpHoursDisplay(total)} hours; click Save to keep the changes.`,'success');
+  toast(`${_lpIsSlt(p)?`${imported.length} module${imported.length===1?'':'s'} imported`:`${imported.length} agenda item(s) imported across ${importedMax} delivery part${importedMax===1?'':'s'}`}. Total ${_lpHoursDisplay(total)} hours; click Save to keep the changes.`,'success');
 }
 /* v5.03 (2026-10-14, per Sandra): option list + "Other (specify)" for L2 Type and L3 Method.
    The chosen label (or the typed text) is stored; a transient _other_<field> flag keeps the text box open. */
@@ -12137,8 +12112,7 @@ function lpAgendaPartDrop(from,to){
   const parts=Array.from({length:Number(p.deliveryParts||1)},(_,i)=>i+1);
   if(!moveListItem(parts,Number(from)-1,Number(to)-1)) return;
   _lpCapturePageFields();
-  const position=old=>parts.indexOf(old)+1, names=_lpModuleNames(p);
-  _lpSetModuleNames(p,parts.map(old=>names[old-1]));
+  const position=old=>parts.indexOf(old)+1;
   p.agenda=(p.agenda||[]).map(a=>({...a,part:position(Number(a.part||1))}));
   _lpCollapsedParts=new Set([..._lpCollapsedParts].map(position).filter(Boolean));
   renderLearningPrograms();
@@ -12320,7 +12294,7 @@ function lpAgendaMove(i,d){
 function lpAgendaRemove(i){
   const p=_lpCur(), item=p?.agenda?.[i];
   if(!item||!_lpEditMode||!['full','smart'].includes(_lpEditScope)) return;
-  confirm$(_lpIsSlt(p)?'Remove activity':'Remove agenda item','Remove <b>'+Utils.esc(item.topic)+'</b> from the '+(_lpIsSlt(p)?'module':'agenda')+'?','Remove',()=>{
+  confirm$(_lpIsSlt(p)?'Remove module':'Remove agenda item','Remove <b>'+Utils.esc(item.topic)+'</b> from the '+(_lpIsSlt(p)?'course':'agenda')+'?','Remove',()=>{
     if(_lpCur()!==p||p.agenda[i]!==item) return;
     _lpCapturePageFields();
     p.agenda=p.agenda.filter((_,index)=>index!==i);
@@ -12805,7 +12779,6 @@ function _lpClassifyEdit(w,before){
   const phaseOrder=p=>LP_DESIGN_PHASE_ORDER.map(phase=>_lpDesignRows(p,phase).map(r=>[r.src,r.i]));
   if(J(phaseOrder(w))!==J(phaseOrder(before))) put('activity_reorder_x','major','activities moved between phases');
 
-  if(_lpIsSlt(w)&&_lpModuleNames(w).length===_lpModuleNames(before).length&&J(_lpModuleNames(w))!==J(_lpModuleNames(before))) put('activity_rename','minor','modules renamed');
   if((w.title||'').trim()!==(before.title||'').trim()) put('title_rename','minor','training renamed');
 
   // ── contributors ─────────────────────────────────────────────────────────────────────────────
@@ -13043,6 +13016,7 @@ async function lpSaveDraft(afterCreate){
     const levelIssue=_lpAgendaLevelIssue(p);
     if(levelIssue) return fail(levelIssue);
   }
+  _lpSltFlat(p);
   const agenda=[];
   const partCount=Number(p.deliveryParts||1);
   _lpEnsureAgendaIds(p);   // v5.26: stable row ids before the rebuild
@@ -13196,7 +13170,6 @@ function _lpErrorTargetSelector(message){
     return `#lp-design-${activity[1].toLowerCase()}-${Number(activity[2])-1}${field}`;
   }
   if(m.startsWith('Add at least one terminal objective')) return '#lp-design-body-obj';
-  const mod=m.match(/^Module (\d+) needs a name/); if(mod) return `#lp-module-${mod[1]}`;
   if(m.startsWith('Select a valid Checklist')) return '#lp-d-checklist';
   const agendaLevel=m.match(/^Agenda item (\d+) needs a Kirkpatrick level/);
   if(agendaLevel) return `#lp-design-during-level-${Number(agendaLevel[1])-1}`;
