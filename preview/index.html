@@ -6747,24 +6747,21 @@ function _lpSltFlat(p){   // e.g. a multi-part instructor-led draft switched to 
     p.agenda=(p.agenda||[]).map((a,i)=>({a,i})).sort((x,y)=>Number(x.a.part||1)-Number(y.a.part||1)||x.i-y.i).map(x=>({...x.a,part:1})); p.deliveryParts=1; }
   const plan=_lpPhasePlan(p); if(plan?.modules) delete _lpEnsurePhasePlan(p).modules;
 }
-/* v5.100 (2026-12-23, per Sandra): Course Content is one list in the order learners take it - pre-test, modules, final
-   check, survey - and Type is the Learning Method, picked once. Module is the method with this id (Independent Study),
-   so renaming it in Settings changes nothing here. After Completion stays for work done days later. */
-const LP_SLT_MODULE_ID='99300d30-6c57-48db-a891-dcbc7932755b';
-function _lpSltModuleId(){
-  const all=Sel.all(Store.LEARNING_METHODS)||[];
-  return (all.find(m=>m.id===LP_SLT_MODULE_ID)||all.find(m=>/^independent study$/i.test((m.name||'').trim()))||all.find(m=>m.isActive!==false&&!m.suggestedLevel&&_lpMethodInPhase(m,'during',[],true)))?.id||'';
-}
+/* v5.100, v5.102 (2026-12-23, per Sandra): Course Content is one list in the order learners take it - pre-test, content,
+   final check, survey. Type is the Learning Method, picked once, and the choices are the methods Settings offers self-led
+   During the course; nothing is fixed here except Baseline, which is an L2 with nothing to pass. A new row starts with the
+   type of the content row above it. After Completion stays for work done days later. */
+function _lpSltNextType(p){ const a=[...(p?.agenda||[])].reverse().find(x=>(x.methods||[]).length&&!_lpMethodSuggestedLevel(x.methods)); return a?[...a.methods]:[]; }
 function _lpSltModules(p){ return (p.agenda||[]).filter(a=>!_lpMethodSuggestedLevel(a.methods)).length; }
-function _lpSltTypeName(a){ const id=(a.methods||[])[0]; return _lpIsBaselineL2(a)?'Baseline Assessment':id&&id===_lpSltModuleId()?'Module':(a.methods||[]).map(_lpAgendaMethodName).filter(Boolean).join(', '); }
+function _lpSltTypeName(a){ return _lpIsBaselineL2(a)?'Baseline Assessment':(a.methods||[]).map(_lpAgendaMethodName).filter(Boolean).join(', '); }
 function _lpSltTypeCell(a,i,editable){
-  const esc=x=>Utils.esc(x).replace(/"/g,'&quot;'), mod=_lpSltModuleId(), base=_lpIsBaselineL2(a), id=(a.methods||[])[0]||'';
+  const esc=x=>Utils.esc(x).replace(/"/g,'&quot;'), base=_lpIsBaselineL2(a), id=(a.methods||[])[0]||'';
   if(!editable) return esc(_lpSltTypeName(a))||'<span class="lp-muted">&mdash;</span>';
-  const all=Sel.all(Store.LEARNING_METHODS).filter(m=>m.id!==mod&&(m.id===id||(m.isActive&&!_lpAgendaBreak(m.id)&&_lpMethodInPhase(m,'during',[],true)))).sort((x,y)=>(x.name||'').localeCompare(y.name||''));
+  const all=Sel.all(Store.LEARNING_METHODS).filter(m=>m.id===id||(m.isActive&&!_lpAgendaBreak(m.id)&&_lpMethodInPhase(m,'during',[],true))).sort((x,y)=>(x.name||'').localeCompare(y.name||''));
   const opt=(v,l,on)=>`<option value="${esc(v)}"${on?' selected':''}>${esc(l)}</option>`, one=m=>opt(m.id,m.name,!base&&m.id===id);
   const checks=all.filter(m=>_lpMethodGroup(m)==='evaluation'), hasL2=checks.some(m=>m.suggestedLevel==='l2');
   return `<select class="form-control" id="lp-type-${i}" aria-label="Type, row ${i+1}" onchange="lpSltType(${i},this.value)">${id?'':'<option value="">Select</option>'}
-    <optgroup label="Content">${mod?opt(mod,'Module',id===mod):''}${all.filter(m=>_lpMethodGroup(m)!=='evaluation').map(one).join('')}</optgroup>
+    <optgroup label="Content">${all.filter(m=>_lpMethodGroup(m)!=='evaluation').map(one).join('')}</optgroup>
     <optgroup label="Assessments and feedback">${hasL2?opt('__baseline','Baseline Assessment',base):''}${checks.map(one).join('')}</optgroup></select>`;
 }
 function lpSltType(i,value){
@@ -6779,7 +6776,7 @@ function lpSltType(i,value){
   renderLearningPrograms(); document.getElementById('lp-type-'+i)?.focus();
 }
 function _lpSltItem(v,before){   // a row taken from another section, as a Course Content row
-  const methods=v.methods?.length?[...v.methods]:[_lpSltModuleId()].filter(Boolean), level=_lpMethodSuggestedLevel(methods)||'';
+  const methods=[...(v.methods||[])], level=_lpMethodSuggestedLevel(methods)||'';
   const row={id:_lpAgendaRowId(),topic:v.title||'',duration:v.minutes??'',part:1,methods,objectiveIds:v.objectiveIds||[],design:{evaluation:level}};
   if(level!=='l2') return row;
   if(before) return _lpSetScoreKind(row,'baseline');
@@ -6803,7 +6800,7 @@ function _lpSltCourse(p){
   const plan=_lpEnsurePhasePlan(p), pull=(phase,test)=>{ const out=[]; for(let n=0;n<200;n++){ const r=_lpDesignRows(p,phase).find(x=>x.src!=='l3'&&x.src!=='l4'&&test(x)); if(!r) break; const v=_lpDesignTakeRow(p,phase,r.src,r.i); if(!v) break; out.push(_lpSltItem(v,phase==='pre')); } return out; };
   const first=plan.preEnabled?pull('pre',()=>true):[], mid=pull('during',()=>true);
   const last=pull('post',r=>r.src==='l1'||(r.src==='l2'&&!/retention/i.test(_lpDesignRowTitle(r)||'')));
-  const mod=_lpSltModuleId(); p.agenda=[...first,...(p.agenda||[]).map(a=>(a.methods||[]).length||!mod?a:{...a,methods:[mod]}),...mid,...last];
+  p.agenda=[...first,...(p.agenda||[]),...mid,...last];
   const now=_lpEnsurePhasePlan(p); now.courseList=true;
   if(!_lpDesignRows(p,'pre').length) now.preEnabled=false;
   _lpSyncTopicEvals(p);
@@ -11367,7 +11364,7 @@ function _lpDetailHtml(p){
     </tr>`).join('');
     const cols=phasedDesign?_lpDesignColCount():(edRev?2:0)+(sltCur?3:4);
     const thead=phasedDesign?_lpDesignColumns('during',edRev,sltCur,sltCur?{method:'Type'}:{}):`<colgroup>${edRev?'<col style="width:26px">':''}<col style="width:34px"><col style="width:${sltCur?'auto':edRev?'40%':'44%'}">${sltCur?'':'<col>'}<col style="width:${edRev?'110px':'120px'}">${edRev?'<col style="width:44px">':''}</colgroup>
-      <thead><tr>${edRev?'<th></th>':''}<th>#</th><th>${sltCur?'Module':'Topic / Learning Activity'}</th>${sltCur?'':'<th>Learning Method</th>'}<th>Duration</th>${edRev?'<th aria-label="Actions"></th>':''}</tr></thead>`;
+      <thead><tr>${edRev?'<th></th>':''}<th>#</th><th>${sltCur?'Activity':'Topic / Learning Activity'}</th>${sltCur?'':'<th>Learning Method</th>'}<th>Duration</th>${edRev?'<th aria-label="Actions"></th>':''}</tr></thead>`;
     const empty=`<tr><td colspan="${cols}" class="lp-muted" style="text-align:center;padding:16px">${sltCur?'Nothing here yet.':oneList?'No topics yet.':'No topics in this part yet.'}</td></tr>`;
     return `<section class="lp-part${collapsed?' collapsed':''}" ${edFull?reorderTarget('agenda',`end-${part}`,'lpAgendaDrop'):''}>
       ${oneList?'':`<div class="lp-part-hd" ${edFull?reorderTarget('parts',part,'lpAgendaPartDrop'):''}>
@@ -12018,7 +12015,7 @@ function lpAgendaAdd(part){
   const p=_lpCur(); if(!p||!_lpEditMode) return;
   const target=Math.min(Math.max(Number(part)||Number(p.deliveryParts)||1,1),Number(p.deliveryParts)||1);
   _lpCollapsedParts.delete(target);
-  p.agenda=[...(p.agenda||[]),{id:_lpAgendaRowId(),topic:'',duration:'',part:target,design:{},...(_lpIsSlt(p)&&_lpSltModuleId()?{methods:[_lpSltModuleId()]}:{})}]; const idx=p.agenda.length-1; renderLearningPrograms();
+  p.agenda=[...(p.agenda||[]),{id:_lpAgendaRowId(),topic:'',duration:'',part:target,design:{},...(_lpIsSlt(p)?{methods:_lpSltNextType(p)}:{})}]; const idx=p.agenda.length-1; renderLearningPrograms();
   requestAnimationFrame(()=>{ const inp=document.querySelector(`.lp-trow input[oninput*="lpEditAgendaItem(${idx},'topic'"]`); inp?.focus(); });
 }
 function lpAgendaPartAdd(){
@@ -12179,7 +12176,7 @@ async function lpAgendaCsvRead(file){
 function lpAgendaCsvApply(){
   const p=_lpCur(); if(!p||!_lpEditMode||!_lpAgendaCsvPreview?.items?.length) return;
   const append=document.getElementById('lp-agenda-csv-mode')?.value==='append';
-  const imported=_lpAgendaCsvPreview.items.map(x=>({id:_lpAgendaRowId(),part:Number(x.part)||1,topic:x.topic,duration:x.duration,design:{},...(_lpIsSlt(p)&&_lpSltModuleId()?{methods:[_lpSltModuleId()]}:{})}));
+  const imported=_lpAgendaCsvPreview.items.map(x=>({id:_lpAgendaRowId(),part:Number(x.part)||1,topic:x.topic,duration:x.duration,design:{},...(_lpIsSlt(p)?{methods:_lpSltNextType(p)}:{})}));
   const next=append?[...(p.agenda||[]),...imported]:imported.slice();
   const total=_lpAgendaMinutes(next);
   if(total===null||!Number.isSafeInteger(total)||total>59999999){toast('Check the existing agenda durations or choose Replace current agenda and parts.','error');return;}
