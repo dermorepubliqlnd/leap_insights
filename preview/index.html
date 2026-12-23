@@ -6793,7 +6793,7 @@ function _lpPhaseLabel(p,phase){ return (_lpIsSlt(p)?LP_SLT_PHASES:LP_DESIGN_PHA
 function _lpWords(p,text){
   if(!_lpIsSlt(p)||!text) return text;
   return String(text)
-    .replace(/^Agenda item (\d+) needs a method/,'Item $1 needs a type').replace(/^Agenda item (\d+)/,'Item $1')
+    .replace(/^Agenda item (\d+)/,'Item $1')
     .replace('needs a topic.','needs a name.')
     .replace(/^Part \d+ needs at least one agenda topic with a valid duration\./,'Add at least one item with an estimated time.').replace('total agenda duration','total course duration').replace('needs a complete agenda','needs complete course content')
     .replace('Pre-Training','Before the Course').replace('In-Training','Course Content').replace('Post-Training','After Completion')
@@ -11581,9 +11581,19 @@ function _lpActivationIssues(p){ // v5.19s (2026-11-16, per Sandra): all activat
     A('curr','Add at least one terminal objective (TLO) and one enabling objective (ELO) before publishing.');
   if(!_lpAgendaMinutes(p.agenda)) A('curr',_lpProgramTypeValue(p.deliveryType)==='SLT'&&p.deliveryType?'Add at least one item with an estimated time before publishing.':'Add a valid agenda before publishing.');
   const deliveryError=_lpDeliveryPlanError(p); if(deliveryError&&!(_lpIsSlt(p)&&!_lpAgendaMinutes(p.agenda))) A('curr',deliveryError);
-  if(_lpIsSlt(p)){   // v5.91: the method sets the level and marks the assessments, so self-led cannot publish without it
-    (p.agenda||[]).forEach((a,i)=>{ if(!(a.methods||[]).length) A('curr',`Agenda item ${i+1} needs a method.`); });
-    for(const ph of ['pre','post']) if(ph==='post'||_lpPhasePlan(p)?.preEnabled) (_lpPhasePlan(p)?.[ph]||[]).forEach((x,i)=>{ if((x.title||'').trim()&&!(x.methods||[]).length) A('curr',`${LP_DESIGN_PHASE_LABELS[ph]} activity ${i+1} needs a method.`); });
+  /* v5.112 (2026-12-23, per Sandra): every activity needs a method, for both delivery types; what comes after the
+     training needs a timing, or it never falls due; L3 needs someone to rate it and a target to rate against.
+     L4 baseline and target are left to the session: they differ from one batch to the next. Drafts only. */
+  (p.agenda||[]).forEach((a,i)=>{ if(!(a.methods||[]).length) A('curr',`${_lpIsSlt(p)?'Agenda item':'In-Training activity'} ${i+1} needs a method.`); });
+  for(const ph of ['pre','post']){
+    if(ph==='pre'&&!_lpPhasePlan(p)?.preEnabled) continue;
+    _lpDesignRows(p,ph).forEach((r,i)=>{
+      const say=need=>A('curr',`${LP_DESIGN_PHASE_LABELS[ph]} activity ${i+1} ${need}`), x=r.item, days=Number(_lpDesignDueValue(ph,r)), base=r.src==='l3'&&_lpL3IsBaseline(x);
+      if(!_lpDesignRowTitle(r)&&!(x.methods||[]).length) return;
+      if(r.src==='act'&&!(x.methods||[]).length) say('needs a method.');
+      if(ph==='post'&&r.src!=='l1'&&!base&&!(Number.isInteger(days)&&days>=1&&days<=365)) say('needs a timing.');
+      if(ph==='post'&&r.src==='l3'&&!base){ if(!(x.responsible||'').trim()) say('needs an evaluator.'); if(_lpL3Target(x)==null) say('needs a target rating.'); }
+    });
   }
   const requirementIssue=_lpTrainingRequirementIssue(p); if(requirementIssue) A('curr',requirementIssue);
   if(_lpWizOn(p)){
@@ -11596,19 +11606,12 @@ function _lpActivationIssues(p){ // v5.19s (2026-11-16, per Sandra): all activat
   if(ec.l2.enabled) for(const [i,a] of (p.assessments||[]).entries()){
     const name=(a.name||'').trim();
     if(!name||(!a.pre&&!a.post)) A('evals',`L2 item ${i+1} needs a name and Pre, Post, or both.`);
-    if(a.retention){ const rd=Number(a.retentionDays); if(!a.post) A('evals',`L2 item ${i+1}: a retention test re-uses the post-test. Tick Post as well.`); if(!Number.isInteger(rd)||rd<1||rd>365) return `L2 item ${i+1} needs retention days after training (1–365).`; } // v5.10
   }
   if(ec.l3.enabled) for(const [i,x] of ec.l3.items.entries()){
-    const days=Number(x.daysAfter);
     if(!_lpL3MethodText(x)) A('evals',`L3 item ${i+1} needs a method, or an activity name to use as one.`);
-    if(!_lpL3IsBaseline(x)&&(!Number.isInteger(days)||days<1||days>365)) A('evals',`L3 item ${i+1} needs days after training (1–365), or set it as a Baseline.`); // v5.11
   }
   if(ec.l4.enabled) for(const [i,x] of ec.l4.items.entries()){
-    const days=Number(x.daysAfter);
     if(!_lpL4MeasureText(x)) A('evals',`L4 item ${i+1} needs a measure or behavior - give the row a name.`);
-    if(!(x.baseline||'').trim()) A('evals',`L4 item ${i+1} needs a baseline.`);
-    if(!(x.target||'').trim()) A('evals',`L4 item ${i+1} needs a target.`);
-    if(!Number.isInteger(days)||days<1||days>365) A('evals',`L4 item ${i+1} needs days after training (1–365).`);
   }
   return out;
 }
@@ -13294,7 +13297,7 @@ function _lpErrorTargetSelector(message){
     return `#lp-level-detail-${other[1]?.toLowerCase()||'during'}-${Number(other[2])-1}-${field}-other`;
   }
   if(activity){
-    if(/needs a (passing score|positive whole-number rating scale|minimum rating|target rating)/.test(m)) return `#lp-design-body-${activity[1].toLowerCase()}`;
+    if(/needs a (passing score|positive whole-number rating scale|minimum rating|target rating|method|evaluator|timing)/.test(m)) return `#lp-design-body-${activity[1].toLowerCase()}`;
     const field=/days (before|after) training/.test(m)?'-due':m.includes('needs a duration')?'-minutes':m.includes('completion criterion')?'-criteria':'';
     return `#lp-design-${activity[1].toLowerCase()}-${Number(activity[2])-1}${field}`;
   }
