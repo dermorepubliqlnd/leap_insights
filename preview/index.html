@@ -2597,7 +2597,8 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
 .td-ilt-status-badge[data-status=completed]{background:#dcfce7;color:#17653a;border-color:#5db584}
 .td-ilt-status-badge[data-status=cancelled]{background:#fee2e2;color:#991b1b;border-color:#e98a8a}
 /* v5.117 participant list, sized like the Training Design rows */
-.td-att-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;min-height:32px;font-size:13.5px;color:var(--text2)}.td-att-top>div{flex:1;min-width:200px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.td-att-top .form-control{width:auto;height:30px;padding:3px 24px 3px 8px;font-size:12.5px}.td-att-top .btn{display:inline-flex;align-items:center;gap:6px}
+.td-sec-acts,.td-session .td-tint-acts{cursor:default}.td-sec>summary .td-sec-acts{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.td-sec-acts .btn,.td-tint-acts .btn{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:3px 10px;font-size:12.5px;background:#fff}.td-sec-acts .btn-ghost,.td-tint-acts .btn-ghost{background:none}
+.td-sec-acts .form-control,.td-tint-acts .form-control{width:auto;height:28px;padding:2px 24px 2px 8px;font-size:12.5px}.td-sec p .td-sec-acts b{font-weight:600;color:var(--text)}
 .td-session table.td-att{table-layout:fixed}.td-session table.td-att th{padding:6px;vertical-align:middle;white-space:normal;line-height:1.3}.td-session table.td-att th small{display:block;font-size:11px;font-weight:400}.td-session table.td-att td{padding:4px 6px;font-size:12.5px;overflow-wrap:anywhere}
 .td-session table.td-att .is-mid{text-align:center}.td-session .td-att .form-control{width:100%;min-width:0}
 .td-session .eval-tbl .form-control{height:26px!important;padding:2px 8px!important;font-size:12.5px!important;line-height:1.3}.td-session .eval-tbl select.form-control{padding-right:22px!important}.td-session table.eval-tbl td{padding-block:4px}
@@ -20782,9 +20783,9 @@ function _tdaRenderAttendanceTab(s){
   const _tdaReopenBlockReason=_tdaReopenBlockedReason(s);
   const _tdaCanReopen=locked && !_tdaReopenBlockReason;
   const upIc=_lpIc('<path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',15), addIc=_lpIc(LP_IC.plus,15);
-  // The two buttons stay in the same place whether the list is empty or not. Choices for ticked rows appear on the left.
-  const toolbar=`<div class="td-att-top"><div>${locked?'<span class="td-act is-lock">Locked, delivery is complete</span>':selCount?`<b>${selCount} selected</b>${isExternal?'':`<select id="tda-bulk-status" class="form-control" aria-label="Attendance for the selected participants">${Object.keys(_TDA_STATUS_STYLE).map(k=>`<option value="${k}">${_TDA_STATUS_STYLE[k].label}</option>`).join('')}</select><button type="button" class="btn btn-sm btn-secondary" onclick="_tdaBulkMarkAttendance()">Set Attendance</button>`}<button type="button" class="btn btn-sm btn-ghost" style="color:#b91c1c" onclick="_tdaBulkRemove()">Remove</button>`:rows.length?'':'<span>No participants added.</span>'}</div>
-    ${locked||!can?'':`<button type="button" class="btn btn-sm btn-secondary" aria-haspopup="dialog" onclick="_tdaBulkOpen('roster')">${upIc} Bulk Upload</button><button type="button" class="btn btn-sm btn-secondary" onclick="_tdaAddRow()">${addIc} Add Participant</button>`}</div>`;
+  // Bulk Upload and Add Participant sit in the section header and never move. Choices for ticked rows take the place of the counts beside the title.
+  const acts=locked||!can?'':`<button type="button" class="btn btn-sm btn-secondary" aria-haspopup="dialog" onclick="_tdaBulkOpen('roster')">${upIc} Bulk Upload</button><button type="button" class="btn btn-sm btn-secondary" onclick="_tdaAddRow()">${addIc} Add Participant</button>`;
+  const picked=locked||!selCount?'':`<b>${selCount} selected</b>${isExternal?'':`<select id="tda-bulk-status" class="form-control" aria-label="Attendance for the selected participants">${Object.keys(_TDA_STATUS_STYLE).map(k=>`<option value="${k}">${_TDA_STATUS_STYLE[k].label}</option>`).join('')}</select><button type="button" class="btn btn-sm btn-secondary" onclick="_tdaBulkMarkAttendance()">Set Attendance</button>`}<button type="button" class="btn btn-sm btn-ghost" style="color:#b91c1c" onclick="_tdaBulkRemove()">Remove</button>`;
 
   // Phase38 item 4: Employee ID is now the very first column; Immediate Supervisor removed
   // entirely (historical external_supervisor data/column untouched, just not shown/edited here).
@@ -20796,7 +20797,7 @@ function _tdaRenderAttendanceTab(s){
   const cols=[...(locked?[]:[[`<input type="checkbox" aria-label="Select all" onclick="_tdaToggleSelectAll(this.checked)" ${rows.length&&rows.every(r=>_tdPartSelected.has(r.id))?'checked':''}>`,36,1]]),['#',36,1],['Employee ID',108],['Participant',190],['Department',190],
     ...(isExternal?[['Training Bond Signed',96,1],['Proof of Completion',96,1],['Post Training Survey',96,1],['Proof of Knowledge Transfer',110,1]]:isMultiDay?[...dayList.map((d,k)=>[`Day ${k+1}<small>${Utils.esc(Utils.formatDate(d).replace(/, \d{4}$/,''))}</small>`,128]),['<span title="Points across all days ÷ total days. Late and Left Early earn part of a point, set in Settings.">Attendance Score</span>',92,1]]:[['Attendance',130]]),['Remarks',0],...(locked?[]:[['<span class="lp-sr">Remove</span>',44,1]])];
   const wide=cols.reduce((n,c)=>n+(c[1]||200),0);
-  const table=rows.length?`<div class="eval-tbl-wrap"><table class="eval-tbl td-att" style="min-width:${wide}px"><colgroup>${cols.map(c=>`<col${c[1]?` style="width:${c[1]}px"`:''}>`).join('')}</colgroup><thead><tr>${cols.map(c=>`<th${c[2]?' class="is-mid"':''}>${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>_tdaRowHtml(r,i,locked,dayList,isExternal)).join('')}</tbody></table></div>${locked||!can?'':'<button type="button" class="lp-add-topic td-att-add" onclick="_tdaAddRow()">+ Add participant</button>'}`:'';
+  const table=rows.length?`<div class="eval-tbl-wrap"><table class="eval-tbl td-att" style="min-width:${wide}px"><colgroup>${cols.map(c=>`<col${c[1]?` style="width:${c[1]}px"`:''}>`).join('')}</colgroup><thead><tr>${cols.map(c=>`<th${c[2]?' class="is-mid"':''}>${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>_tdaRowHtml(r,i,locked,dayList,isExternal)).join('')}</tbody></table></div>`:'<p class="td-page-sub" style="margin:0">No participants added.</p>';
 
   // Reopen Attendance button moved to the bottom of the list (2026-08-06, per Sandra) --
   // previously sat in the top toolbar next to the "Locked" indicator.
@@ -20805,9 +20806,9 @@ function _tdaRenderAttendanceTab(s){
       <button class="btn btn-secondary" onclick="_tdaSaveDraft()">Save Changes</button><button class="btn btn-primary" onclick="_tdaMarkCompleted()" ${readiness.ready?'':'disabled'} title="${readiness.ready?'':'Complete the items listed first'}">Mark Delivery Complete</button></div>`;
 
   if(_tdMergedFlow(s)) return _tdDeliveryPage(s,{rows:all,locked,readiness,kpi:kpiColumns,canReopen:_tdaCanReopen,blockReason:_tdaReopenBlockReason,
-    roster:toolbar+table});
+    roster:table,acts,picked});
   return `<div class="td-page">${_tdHead(isExternal?'Checklist':'Attendance')}${_tdManualOverrideBanner(s)}${all.length&&!isExternal?kpiColumns:''}
-    <div class="card" style="padding:18px 20px">${_tdTint('Participants','users','green',all.length?`${all.length} on the list`:'')}${toolbar}${table}</div>${actionBar}</div>`;
+    <div class="card" style="padding:18px 20px">${_tdTint('Participants','users','green',(picked||`<span>${all.length?`${all.length} on the list`:''}</span>`)+acts)}${table}</div>${actionBar}</div>`;
 }
 
 // Assessments tab (2026-09-14, per Sandra, renamed from "Performance"): score-entry only for
@@ -20898,7 +20899,7 @@ function _tdaRenderAssessmentsTab(s,part=''){   // v5.69: part 'day' or 'later' 
       <button class="btn btn-secondary" onclick="_tdaSaveDraft()">Save Draft</button>
     </div>`;
 
-  if(part) return `${part==='day'?toolbar:''}<div class="eval-tbl-wrap"><table class="eval-tbl" style="min-width:700px">${thead}<tbody>${tbody}</tbody></table></div>${part==='day'?legend:''}`;
+  if(part) return `<div class="eval-tbl-wrap"><table class="eval-tbl" style="min-width:700px">${thead}<tbody>${tbody}</tbody></table></div>${part==='day'?legend:''}`;
   return `
     ${_tdManualOverrideBanner(s)}
     ${kpiColumns}
@@ -21140,7 +21141,7 @@ function _tdaPatch(){
   const s=TrSessionDB.byId(_tdDetailId), live=document.querySelector('.td-session-body'); if(!s||_tdDetailTab!=='attendance'||!live) return;
   const t=document.createElement('template'); t.innerHTML=_tdaRenderAttendanceTab(s);
   const swap=q=>{ const a=live.querySelector(q), b=t.content.querySelector(q); if(a&&b&&a.outerHTML!==b.outerHTML) a.replaceWith(b); };
-  (_tdaPatch.all?['#td-sec-topics','#td-sec-scores']:[]).concat('#td-sec-att>summary','.td-att-top .td-att-n','.td-finish').forEach(swap); _tdaPatch.all=false;
+  (_tdaPatch.all?['#td-sec-topics','#td-sec-scores']:[]).concat('#td-sec-att>summary','.td-page .td-tint','.td-finish').forEach(swap); _tdaPatch.all=false;
 }
 
 function _tdaRedraw(){ const el=document.activeElement, f=el?.dataset?.f, id=el?.closest?.('tr[data-row-id]')?.dataset.rowId; renderTrainingDetail(); if(f&&id) _tdaFocus(id,f); }
@@ -21477,9 +21478,11 @@ async function _tdaSaveDraft(){
 
 function _tdRecordingExempt(s){ return TrainingReportsDB.all().find(x=>x.sessionId===s?.id)?.content?.recordingExemption?.status==='approved'; }
 let _tdSecOpen={}, _tdRecDraft={};
-function _tdSec(s,id,n,title,icon,tone,state,sub,body,open=true){
+// v5.118: a section's buttons sit in its header (acts), so they never need a row of their own. They do not open or close it.
+function _tdSecActs(h){ return h?`<span class="td-sec-acts" onclick="event.preventDefault();event.stopPropagation()">${h}</span>`:''; }
+function _tdSec(s,id,n,title,icon,tone,state,sub,body,open=true,acts=''){
   const key=s.id+id, on=_tdSecOpen[key]??open, chip={done:['is-done','Completed'],na:['is-na','Not Needed'],need:['is-need','Pending'],later:['is-open','Later'],due:['is-need','Due Now'],over:['is-over','Overdue']}[state];
-  return `<details class="card td-sec lp-wiz-tone-${tone}" id="${id}"${on?' open':''} ontoggle="_tdSecOpen['${key}']=this.open"><summary>${_tdHeadIcon(icon,tone)}<div><h3>${title}</h3><p>${sub}</p></div>${chip?`<span class="td-act ${chip[0]}">${chip[1]}</span>`:''}<span class="td-plan-chev" aria-hidden="true">${_lpIc(LP_IC.next,16)}</span></summary><div class="td-sec-body">${body}</div></details>`;
+  return `<details class="card td-sec lp-wiz-tone-${tone}" id="${id}"${on?' open':''} ontoggle="_tdSecOpen['${key}']=this.open"><summary>${_tdHeadIcon(icon,tone)}<div><h3>${title}</h3><p>${sub}</p></div>${_tdSecActs(acts)}${chip?`<span class="td-act ${chip[0]}">${chip[1]}</span>`:''}<span class="td-plan-chev" aria-hidden="true">${_lpIc(LP_IC.next,16)}</span></summary><div class="td-sec-body">${body}</div></details>`;
 }
 /* v5.76 (2026-12-22, per Sandra): the Learning Library's tinted section headers, and Expand All / Collapse All */
 function _tdPageHead(title){ return `<div class="lp-wiz-heading td-page-head"><h2 class="lp-wz-t">${title}</h2><div><button type="button" class="btn btn-secondary btn-sm" onclick="_tdSecAll(this,true)">Expand All</button><button type="button" class="btn btn-secondary btn-sm" onclick="_tdSecAll(this,false)">Collapse All</button></div></div>`; }
@@ -21491,14 +21494,14 @@ function _tdDeliveryPage(s,o){
   const {rows,locked,readiness:rd}=o, can=_tdCanEditSession(s), days=_tdaDayList(s), multi=days.length>1, esc=Utils.esc;
   const present=rows.filter(x=>!_tdaIsFullyAbsent(x,days,multi)).length, items=_tdaDayItems(s);
   const attDone=rows.length>0&&!rd.pendingCount&&!rd.missingDept;
-  const attSub=!rows.length?'Add the participants first.':[`${rows.length} participant${rows.length===1?'':'s'}`,rd.pendingCount?`${rd.pendingCount} pending`:`${present} attended`,rd.missingDept?`${rd.missingDept} without a department`:''].filter(Boolean).join(' · ');
+  const attSub=!rows.length?'':[`${rows.length} participant${rows.length===1?'':'s'}`,rd.pendingCount?`${rd.pendingCount} pending`:`${present} attended`,rd.missingDept?`${rd.missingDept} without a department`:''].filter(Boolean).join(' · ');
   const scoreDone=rows.length>0&&!rd.missingScores;
   let n=1;
-  let html=_tdSec(s,'td-sec-att',n++,'Attendance','users','green',attDone?'done':'need',attSub,`${o.roster}${rows.length?`<details class="td-sum"${_tdSecOpen[s.id+'sum']?' open':''} ontoggle="_tdSecOpen['${s.id}sum']=this.open"><summary>Attendance summary</summary>${o.kpi}</details>`:''}`,!locked);
+  let html=_tdSec(s,'td-sec-att',n++,'Attendance','users','green',attDone?'done':'need',o.picked?`<span class="td-sec-acts" onclick="event.preventDefault();event.stopPropagation()">${o.picked}</span>`:attSub,`${o.roster}${rows.length?`<details class="td-sum"${_tdSecOpen[s.id+'sum']?' open':''} ontoggle="_tdSecOpen['${s.id}sum']=this.open"><summary>Attendance summary</summary>${o.kpi}</details>`:''}`,!locked,o.acts);
   const noRoster=!rows.length&&!locked;
   if(_tdTopicsHere(s)) html+=noRoster&&!_tdTopicsLocked(s)?_tdSecWait('td-sec-topics','Topics Covered','Add participants first'):_tdDeliveryTopics(s,n++);
   if(items.length) html+=noRoster?_tdSecWait('td-sec-scores','Session-Day Scores','Add participants first'):_tdSec(s,'td-sec-scores',n++,'Session-Day Scores','checks','purple',scoreDone?'done':'need',rd.missingScores?`${rd.missingScores} of ${present} participant${present===1?'':'s'} still missing a score`:`${present} of ${present} scored`,
-    rows.length?`${_tdaRenderAssessmentsTab(s,'day')}<details class="td-sum"${_tdSecOpen[s.id+'sum2']?' open':''} ontoggle="_tdSecOpen['${s.id}sum2']=this.open"><summary>Score summary</summary>${_tdaAssessmentKpiHtml(s)}</details>`:'',!locked);
+    rows.length?`${_tdaRenderAssessmentsTab(s,'day')}<details class="td-sum"${_tdSecOpen[s.id+'sum2']?' open':''} ontoggle="_tdSecOpen['${s.id}sum2']=this.open"><summary>Score summary</summary>${_tdaAssessmentKpiHtml(s)}</details>`:'',!locked,locked||!can?'':`<button type="button" class="btn btn-sm btn-secondary" aria-haspopup="dialog" onclick="_tdaBulkOpen('scores')">${_lpIc('<path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',15)} Bulk Upload</button>`);
   if(rd.recordingRequired){
     _tdrEnsureLoaded(s.id);
     const ex=_tdrRecordingExemptionInfo(s,_tdrReport.content), exempt=_tdRecordingExempt(s), pend=_tdrReport.content.recordingExemption?.status==='pending', link=s.recordingLink||'';
