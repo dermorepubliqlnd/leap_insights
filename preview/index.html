@@ -2479,7 +2479,9 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
 .lp-l3-who{font-size:12px;color:var(--text2);margin-top:2px}
 .lp-l3-cover{display:grid;gap:4px;margin-top:6px}
 .lp-l3-lbl{font-size:12px;color:var(--text2);margin:0;font-weight:500}
-.lp-l3-min{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);white-space:nowrap}
+.lp-l3-min{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text2);white-space:nowrap}
+.lp-l3-min input.form-control{padding-left:4px!important;padding-right:4px!important;min-width:0;flex:1;text-align:center;-moz-appearance:textfield;appearance:textfield}
+.lp-l3-min input::-webkit-inner-spin-button,.lp-l3-min input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 #modal-td-type-pick .form-label{display:block}#modal-td-type-pick .modal-foot{justify-content:space-between}#modal-td-type-pick .ov-seg button.on{background:var(--pri);color:#fff}.td-new-hint{font-size:12.5px;line-height:1.5;color:var(--text2);margin-top:6px}.td-new-hint:empty{display:none}.td-new-hint .is-warn{color:#92400e;font-weight:500}
 .td-flag{display:flex;align-items:flex-start;gap:8px;margin:10px 0 0;padding:9px 12px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:12.5px;line-height:1.5}.td-flag svg{flex:none;margin-top:1px}
 #tdr-responses[aria-invalid=true]{border-color:#dc2626!important;background:#fef2f2}
@@ -7704,14 +7706,23 @@ function _lpDesignLevelCellUnused(phase,r,i,editing){
    row that rendered in the browser's own style instead of the app's, which UI standard B1 rules out.
    It is the same popover Method and Objectives use now, with search, the standard roles, and a
    pinned "use what I typed" option so a name outside the list is still allowed. */
+/* v5.107 (2026-12-23, per Sandra): learners to rate is a percent, because nobody knows the enrollment while designing.
+   Each session works the number out from who attended, rounded up. A plain count saved before this still works. */
+function _lpL3Pct(x){ const v=Math.round(Number(x?.samplePct)); return Number.isFinite(v)&&v>0?Math.min(100,v):0; }
+function lpL3Cover(i,value,redraw){
+  const p=_lpWorking; if(!_lpDesignGuard(p)) return;
+  const n=Math.round(Number(value)); if(!redraw&&!(n>0)) return;   // an emptied box keeps the last valid percent
+  _lpDesignWrite(p,'l3',i,{samplePct:n>0?Math.min(100,n):'',sampleSize:''});
+  if(redraw){ _lpCapturePageFields(); renderLearningPrograms(); document.getElementById((n>0?'lp-l3-min-':'lp-l3-cover-')+i)?.focus(); }
+}
 function _lpDesignEvaluatorCell(phase,r,i,editing){
   const esc=Utils.esc, value=r.item.responsible||'';
   if(r.src!=='l3') return '<span class="lp-muted">&mdash;</span>';
   // v5.106 (2026-12-23, per Sandra): labelled, and shown for instructor-led only. It decides when a session's L3 is done; self-led has no sessions, so it did nothing there. A saved value is kept.
-  const n=Number(r.item.sampleSize)||0, follow=phase==='post'&&!_lpIsSlt(_lpCur());
-  if(!editing) return (value?esc(value):'<span class="lp-muted">Not set</span>')+(follow?`<div class="lp-l3-who">${n?`Rates at least ${n} learner${n===1?'':'s'}`:'Rates all learners'}</div>`:'');
+  const n=_lpL3Pct(r.item), old=!n&&Number(r.item.sampleSize)||0, follow=phase==='post'&&!_lpIsSlt(_lpCur());
+  if(!editing) return (value?esc(value):'<span class="lp-muted">Not set</span>')+(follow?`<div class="lp-l3-who">${n?`Rates at least ${n}% of learners`:old?`Rates at least ${old} learner${old===1?'':'s'}`:'Rates all learners'}</div>`:'');
   const key=`${phase}-l3-${r.i}`;
-  const cover=follow?`<div class="lp-l3-cover"><label class="lp-l3-lbl" for="lp-l3-cover-${r.i}" title="The evaluation is done when this many learners per session are rated">Learners to rate</label><select id="lp-l3-cover-${r.i}" class="form-control" onchange="lpDesignRowField('post','l3',${r.i},'sampleSize',this.value?5:'');renderLearningPrograms();document.getElementById((this.value?'lp-l3-min-':'lp-l3-cover-')+${r.i})?.focus()"><option value="">All</option><option value="s"${n?' selected':''}>Some</option></select>${n?`<div class="lp-l3-min"><span>At least</span><input id="lp-l3-min-${r.i}" class="form-control" type="number" min="1" max="500" step="1" title="Learners per session" aria-label="Minimum learners to rate, row ${i+1}" value="${n}" oninput="lpDesignRowField('post','l3',${r.i},'sampleSize',Math.max(1,Math.round(Number(this.value)||1)))"></div>`:''}</div>`:'';
+  const cover=follow?`<div class="lp-l3-cover"><label class="lp-l3-lbl" for="lp-l3-cover-${r.i}" title="The evaluation is done when this share of the learners who attended is rated">Learners to rate</label><select id="lp-l3-cover-${r.i}" class="form-control" onchange="lpL3Cover(${r.i},this.value?50:0,true)"><option value="">All</option><option value="s"${n||old?' selected':''}>Some</option></select>${n||old?`<div class="lp-l3-min"><span>At least</span><input id="lp-l3-min-${r.i}" class="form-control" type="number" min="1" max="100" step="1" title="Percent of the learners who attended each session" aria-label="Minimum percent of learners to rate, row ${i+1}" value="${n||''}" oninput="lpL3Cover(${r.i},this.value)" onchange="this.value=_lpL3Pct(_lpEvalConfig(_lpCur()).l3.items[${r.i}])||''"><span>%</span></div>`:''}</div>`:'';
   const opt=v=>`<button type="button" class="lp-mopt${v===value?' is-on':''}" data-v="${esc(v)}" onclick="lpDesignEvaluatorPick(this)"><span class="lp-mopt-t">${esc(v)}</span></button>`;
   return `<div class="lp-design-evaluator td-viewmenu-wrap lp-objwrap" data-evwrap data-phase="${esc(phase)}" data-idx="${r.i}" data-key="${esc(key)}" onclick="event.stopPropagation()">
     <button type="button" class="lp-objbtn" aria-haspopup="true" aria-label="Evaluator, row ${i+1}" title="Who carries out this follow-through" onclick="lpMethodMenu(this)"><span id="lp-evsum-${esc(key)}">${value?esc(value):'<span class="lp-muted">&mdash; Select &mdash;</span>'}</span><span class="lp-objbtn-car">&#9662;</span></button>
@@ -12857,7 +12868,7 @@ function _lpClassifyEdit(w,before){
   const evalRows=x=>{ const c=_lpEvalConfig(x); return {
     l1:(c.l1Items||[]).map(i=>({t:(i.title||'').trim(),m:(i.methods||[]).slice().sort().join(','),ph:i.phase||'',db:i.daysBefore??null,da:i.daysAfter??null})),
     l2:(x.assessments||[]).map(i=>({t:(i.name||'').trim(),ty:i.type||null,pre:!!i.pre,post:!!i.post,s:i.passingScore==null||i.passingScore===''?null:Number(i.passingScore),r:!!i.retention,rd:i.retention?Number(i.retentionDays):null,ph:i.phase||''})),
-    l3:c.l3.items.map(i=>({t:(i.title||'').trim(),me:i.method||'',ev:i.responsible||null,ss:Number(i.sampleSize)||null,da:Number(i.daysAfter)||0,tm:i.timing||'',ph:i.phase||''})),
+    l3:c.l3.items.map(i=>({t:(i.title||'').trim(),me:i.method||'',ev:i.responsible||null,ss:Number(i.sampleSize)||null,sp:_lpL3Pct(i)||null,da:Number(i.daysAfter)||0,tm:i.timing||'',ph:i.phase||''})),
     l4:c.l4.items.map(i=>({t:(i.title||'').trim(),me:i.measure||'',bl:i.baseline||'',tg:i.target||'',u:i.unit||null,da:i.daysAfter==null||i.daysAfter===''?null:Number(i.daysAfter),ph:i.phase||''}))}; };
   const E0=evalRows(before), E1=evalRows(w);
   const counts=e=>({l1:e.l1.length,l2:e.l2.length,l3:e.l3.length,l4:e.l4.length});
@@ -13175,6 +13186,7 @@ async function lpSaveDraft(afterCreate){
     ...(x.daysBefore!==''&&x.daysBefore!=null?{daysBefore:x.daysBefore}:{}),...(x.methods?.length?{methods:x.methods}:{}),
     ..._lpDesignPlanningFields(x),...(Number.isFinite(x.seq)?{seq:x.seq}:{}),
     ...(x.agendaRowId?{agendaRowId:x.agendaRowId}:{}),   // v5.64
+    ...(_lpL3Pct(x)?{samplePct:_lpL3Pct(x)}:{}),   // v5.107
     ...(Number(x.sampleSize)>0?{sampleSize:Math.round(Number(x.sampleSize))}:{}),   // v5.71: L3 for a sample of learners; absent = all
     ...(x.seriesId?{seriesId:x.seriesId}:{})});   // v5.58: permanent id; dropping it made the database issue a new one on every save
   const assessments=[];
@@ -21797,7 +21809,7 @@ function _tdLearnerPage(s){
   const due=o=>done&&!o.x.done&&o.d&&o.d<=today, sec=o=>{
     const {x,d}=o, r=x.r, key=_tdLrnKey(r), l4=r.src==='l4', n=l4?null:_tdLrnStat(s,r), hard=r.src==='l3'||l4;
     const state=x.state==='na'?'na':x.done?'done':due(o)?(hard&&d<today?'over':'due'):'later';
-    const kind=r.src==='act'?'Activity':r.src.toUpperCase(), count=!done||l4||!(n.all+n.off)?'':`${n.have} of ${n.total} ${r.src==='l3'?'rated':'complete'}${n.sample?` (of ${n.all} learners)`:''}${n.off?` · ${n.off} inactive`:''}`;
+    const kind=r.src==='act'?'Activity':r.src.toUpperCase(), count=!done||l4||!(n.all+n.off)?'':`${n.have} of ${n.total} ${r.src==='l3'?'rated':'complete'}${n.sample?` (${n.pct?`${n.pct}% of `:'of '}${n.all} learner${n.all===1?'':'s'})`:''}${n.off?` · ${n.off} inactive`:''}`;
     const sub=[kind,d?`Due ${esc(Utils.formatDate(d))}`:'No date set',r.src==='l3'&&r.item.responsible?`By ${esc(r.item.responsible)}`:'',count,x.note?esc(x.note):''].filter(Boolean).join(' · ');
     const [icon,tone]={act:['list','green'],l2:['checks','blue'],l3:['target','purple'],l4:['layers','amber']}[r.src];
     return _tdSec(s,l4?(o.first?'td-sec-l4':'td-sec-l4-'+r.i):_tdLpId(key),'',esc(x.title),icon,tone,state,sub,l4?_tdl4ProgramTab(s,r.i):_tdLearnerTable(s,r),state==='due'||state==='over').replace('<details ',`<details data-lp-kind="${r.src}" `);
@@ -24626,9 +24638,9 @@ function _tdLrnL2(s,r){ return _tdaGetAssessments(s).find(x=>r.item.seriesId?x.s
 function _tdLrnDone(s,r,key,p){ return r.src==='l2'?_tdaGetNamedScore(p,'ret',_tdLrnL2(s,r)?.name)!=null:_tdLrnRec(s,key,p.id)?.state==='done'; }
 function _tdLrnStat(s,r){
   const key=_tdLrnKey(r), list=_tdLearners(s), done=list.filter(p=>_tdLrnDone(s,r,key,p)).length;
-  const off=list.filter(p=>!_tdLrnDone(s,r,key,p)&&_tdLrnOff(s,p.id)).length, total=list.length-off, sample=r.src==='l3'?Number(r.item.sampleSize)||0:0;
+  const off=list.filter(p=>!_tdLrnDone(s,r,key,p)&&_tdLrnOff(s,p.id)).length, total=list.length-off, pct=r.src==='l3'?_lpL3Pct(r.item):0, sample=pct?Math.ceil(total*pct/100):r.src==='l3'?Number(r.item.sampleSize)||0:0;
   const need=sample?Math.min(sample,total):total;
-  return {total:need,have:Math.min(done,need),off,all:total,sample:!!sample,done:list.length>0&&s.status==='completed'&&done>=need};
+  return {total:need,have:Math.min(done,need),off,all:total,pct,sample:!!sample,done:list.length>0&&s.status==='completed'&&done>=need};
 }
 function _tdPostWorkOpen(s){ const off=Cache.absent.has('session_activity_progress'); return _tdPostWork(s).filter(x=>!x.done&&!(off&&x.r.src==='act')); }
 function _tdActCell(s,phase,r){
