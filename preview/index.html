@@ -2667,7 +2667,11 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
 .td-empty-row{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;font-size:13.5px;color:var(--text2)}.td-empty-row span{flex:1;min-width:180px}
 .td-finish.is-bar{position:sticky;bottom:0;z-index:20;padding:10px 16px;box-shadow:0 -4px 16px rgba(15,23,42,.10);border:1px solid var(--border)}
 .td-fig{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px 16px}.td-fig small{display:block;font-size:12.5px;color:var(--text2)}.td-fig b{font-size:18px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}.td-fig span{font-size:12.5px;color:var(--text2)}
-.td-sumbox{border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin-bottom:10px;background:#fff}
+.td-sumbox{border:1px solid var(--border);border-radius:10px;margin-bottom:10px;background:#fff;overflow:hidden}.td-sumbox:last-child{margin-bottom:0}.td-sumbox:focus-within{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}
+[style*="1fr 1fr"]>.td-sumbox{margin:0}.td-sumbox-hd{display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:13.5px;font-weight:600;color:var(--topbar-bg)}
+.td-sumbox .tdr-rt-edit,.td-sumbox .tdr-rt-view{padding:9px 12px;min-height:40px;box-sizing:border-box;font-size:13.5px;line-height:1.5;color:var(--text);outline:none}.td-sumbox .tdr-rt-edit:focus{box-shadow:none}.td-sumbox .is-none{color:var(--text3)}
+.td-fmt{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--text2)}.td-fmt>span{margin-right:4px}.td-fmt button{width:30px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--text);cursor:pointer;font-size:13px}.td-fmt button:hover{border-color:var(--pri);color:var(--pri)}
+#tdr-s1>.td-tint:has(.td-fmt),#tdr-s3>.td-tint:has(.td-fmt){position:sticky;top:var(--topbar-height);z-index:6}
 </style>
 </head>
 <body>
@@ -18836,8 +18840,13 @@ function _tdrToggleEditMode(on){
 }
 function _tdrCommitRich(key,el){
   const clean=_tdrSanitizeRich(el.innerHTML);
-  _tdrReport.content[key]=clean;
-  renderTrainingDetail();
+  _tdrReport.content[key]=clean; if(el.innerHTML!==clean) el.innerHTML=clean;
+  _tdrRefreshMissing();   // v5.119: the page is not redrawn, so clicking straight into the next box keeps the cursor there
+}
+let _tdrLastBox='';
+function _tdrFormat(cmd,btn){
+  const card=btn.closest('.card'), on=document.activeElement, box=on?.classList.contains('tdr-rt-edit')&&card.contains(on)?on:card.querySelector(`.tdr-rt-edit[data-key="${_tdrLastBox}"]`)||card.querySelector('.tdr-rt-edit');
+  if(!box) return; if(box!==on) box.focus(); document.execCommand(cmd);
 }
 
 // Attendance & Performance split into two tabs (2026-09-14, per Sandra): Attendance keeps roster
@@ -22125,9 +22134,7 @@ function _tdrAgendaCard(s,c,readOnly){
   }).join('');
   const agendaCard=`
     <div class="card" id="tdr-s2" style="padding:18px 20px;margin-bottom:16px;scroll-margin-top:70px">
-      ${_tdTint('Agenda Delivery','list','purple')}<div style="display:flex;justify-content:flex-end;margin-bottom:12px">
-        ${readOnly?'':`<div style="display:flex;gap:8px;flex-wrap:wrap">${c.agendaDelivery.some(a=>a.programTopicIndex!=null&&(!a.status||a.status==='planned'))?'<button class="btn btn-sm btn-secondary" onclick="_tdrDeliveredAsPlanned()" title="Sets every open topic to Covered in its planned part">Delivered as Planned</button>':''}<button class="btn btn-sm btn-secondary" onclick="document.getElementById('tdr-agenda-csv-input').click()">Import CSV</button><input type="file" id="tdr-agenda-csv-input" accept=".csv" style="display:none" onchange="_tdrAgendaHandleCSVFile(this.files[0])"><button class="btn btn-sm btn-ghost" onclick="_tdrAgendaDownloadCSVTemplate()">Download Template</button><button class="btn btn-sm btn-secondary" onclick="_tdrAddAgendaRow()">+ Add Agenda Item</button></div>`}
-      </div>
+      ${_tdTint('Agenda Delivery','list','purple',readOnly?'':`${c.agendaDelivery.some(a=>a.programTopicIndex!=null&&(!a.status||a.status==='planned'))?'<button class="btn btn-sm btn-secondary" onclick="_tdrDeliveredAsPlanned()" title="Sets every open topic to Covered in its planned part">Delivered as Planned</button>':''}<button class="btn btn-sm btn-secondary" onclick="document.getElementById('tdr-agenda-csv-input').click()">Import CSV</button><input type="file" id="tdr-agenda-csv-input" accept=".csv" style="display:none" onchange="_tdrAgendaHandleCSVFile(this.files[0])"><button class="btn btn-sm btn-ghost" onclick="_tdrAgendaDownloadCSVTemplate()">Download Template</button><button class="btn btn-sm btn-secondary" onclick="_tdrAddAgendaRow()">+ Add Agenda Item</button>`)}
       ${c.agendaDelivery.length?`<div class="eval-tbl-wrap"><table class="eval-tbl" style="table-layout:fixed">
         <tr><th>Topics</th>${s.programId?'<th>Planned</th><th>Delivered In</th>':''}<th>Facilitator</th><th>Delivery Status</th><th>Remarks</th><th></th></tr>${agendaRows}</table></div>`:'<div style="font-size:12.5px;color:var(--text3)">No agenda items yet. Click "+ Add Agenda Item" to list what was covered.</div>'}
     </div>`;
@@ -22300,33 +22307,25 @@ function _tdrRenderTab(s){
       ${_tdaKpiCard('trend','#7c3aed','NPS',l1Editing?`<input type="number" class="form-control" style="width:56px;padding:4px 6px;font-size:15px;text-align:center;display:inline-block" min="-100" max="100" placeholder="—" value="${c.nps??''}" ${dis} onblur="_tdrSetField('nps',this.value)">`:(c.nps??'—'),npsLbl)}
     </div><div id="tdr-resp-flag" style="margin:-4px 0 14px">${_tdrTooManyHtml(s,c)}</div>`;
 
-  const _rtToolbarBtn=(cmd,inner,title)=>`<button type="button" title="${title}" onmousedown="event.preventDefault()" onclick="document.execCommand('${cmd}')" style="border:none;background:rgba(255,255,255,.55);border-radius:5px;width:26px;height:22px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:inherit">${inner}</button>`;
-  const summaryField=(key,label,iconName,bg,fg,placeholder)=>{
-    const editing=!readOnly && _tdrEditMode;
+  /* v5.119 (2026-12-23, per Sandra): each box has its color on the title strip, and one pair of format buttons in the
+     section header works on the box being typed in. */
+  const writing=!readOnly&&_tdrEditMode;
+  const fmtBtns=writing?`<span class="td-fmt" role="group" aria-label="Text format"><span>Format</span><button type="button" title="Bold (Ctrl+B)" aria-label="Bold" onmousedown="event.preventDefault()" onclick="_tdrFormat('bold',this)"><b>B</b></button><button type="button" title="Bullet list" aria-label="Bullet list" onmousedown="event.preventDefault()" onclick="_tdrFormat('insertUnorderedList',this)">${_tdIconSvg('list','currentColor',15)}</button></span>`:'';
+  const summaryField=(key,label,iconName,bg,fg)=>{
     const raw=c[key]||'';
-    const headerRow=`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-      <div style="display:flex;align-items:center;gap:7px;font-weight:600;font-size:13.5px;color:var(--text)">${_tdIconSvg(iconName,fg,16)}${label}</div>
-    </div>`;
-    let body;
-    if(editing){
-      body=`<div style="display:flex;gap:4px;margin-bottom:6px">${_rtToolbarBtn('bold',`<span style="font-weight:800;font-size:12px">B</span>`,'Bold')}${_rtToolbarBtn('insertUnorderedList',_tdIconSvg('list',fg,14),'Bullet list')}</div>
-        <div contenteditable="true" class="tdr-rt-edit" style="min-height:44px;font-size:13px;line-height:1.45;outline:none;padding:8px 10px;border:1px solid var(--border);border-radius:8px" onblur="_tdrCommitRich('${key}',this)">${raw||''}</div>`;
-    } else if(raw){
-      body=`<div class="tdr-rt-view" style="font-size:13px;line-height:1.45">${raw}</div>`;
-    } else {
-      body=`<div style="font-size:13px;color:var(--text3)">Nothing entered yet.</div>`;
-    }
-    return `<div class="td-sumbox">${headerRow}${body}</div>`;
+    return `<div class="td-sumbox"><div class="td-sumbox-hd" id="tdr-l-${key}" style="background:${bg}">${_tdIconSvg(iconName,fg,16)}${label}</div>${writing
+      ?`<div contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="tdr-l-${key}" class="tdr-rt-edit" onfocus="_tdrLastBox='${key}'" data-key="${key}" onblur="_tdrCommitRich('${key}',this)">${raw}</div>`
+      :raw?`<div class="tdr-rt-view">${raw}</div>`:'<div class="tdr-rt-view is-none">Nothing entered yet.</div>'}</div>`;
   };
   const feedbackBoxes=`
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
-      ${summaryField('learnersValued','What learners found most valuable','check','var(--green-lt)','var(--green)','e.g. practical frameworks, role-play exercises...')}
-      ${summaryField('learnersImprove','What can be improved','alert-triangle','var(--amber-lt)','var(--amber)','e.g. more practice time, more examples...')}
+      ${summaryField('learnersValued','What learners found most valuable','check','#d9f3e2','var(--green)','e.g. practical frameworks, role-play exercises...')}
+      ${summaryField('learnersImprove','What can be improved','alert-triangle','#fdeec8','var(--amber)','e.g. more practice time, more examples...')}
     </div>`;
 
   const l1Card=`
     <div class="card" id="tdr-s1" style="padding:18px 20px;margin-bottom:16px;scroll-margin-top:70px">
-      ${_tdTint(_tdReportWaived(s)?'Survey Results (L1 Learner Reaction)':'Session L1 Report (Learner Reaction)','accreditation','amber')}
+      ${_tdTint(_tdReportWaived(s)?'Survey Results (L1 Learner Reaction)':'Session L1 Report (Learner Reaction)','accreditation','amber',fmtBtns)}
       ${l1Metrics}
       ${feedbackBoxes}
     </div>`;
@@ -22336,12 +22335,12 @@ function _tdrRenderTab(s){
 
   const summaryCard=`
     <div class="card" id="tdr-s3" style="padding:18px 20px;scroll-margin-top:70px">
-      ${_tdTint('Summary','title','blue')}
-      ${summaryField('winsHighlights','Wins & Highlights','check','var(--green-lt)','var(--green)','Notable wins from this session...')}
-      ${summaryField('challengesImprovement','Challenges & Areas for Improvement','alert-triangle','var(--amber-lt)','var(--amber)','What could be better next time...')}
-      ${summaryField('recommendations','Recommendations','bulb','var(--sky-lt)','var(--sky)','Suggestions for future runs...')}
-      ${summaryField('pendingActions','Pending Actions','flag','#f5f3ff','#7c3aed','Anything still outstanding...')}
-      ${summaryField('additionalRemarks','Additional Remarks (Optional)','edit3','#f1f5f9','#64748b','Anything else worth noting... (optional)')}
+      ${_tdTint('Summary','title','blue',fmtBtns)}
+      ${summaryField('winsHighlights','Wins & Highlights','check','#d9f3e2','var(--green)','Notable wins from this session...')}
+      ${summaryField('challengesImprovement','Challenges & Areas for Improvement','alert-triangle','#fdeec8','var(--amber)','What could be better next time...')}
+      ${summaryField('recommendations','Recommendations','bulb','#dbeefc','var(--sky)','Suggestions for future runs...')}
+      ${summaryField('pendingActions','Pending Actions','flag','#e9e2fd','#7c3aed','Anything still outstanding...')}
+      ${summaryField('additionalRemarks','Additional Remarks (Optional)','edit3','#e4eaf1','#64748b','Anything else worth noting... (optional)')}
     </div>`;
 
   const missingBar=!readOnly?`<div class="card td-finish" id="tdr-missing" style="margin-bottom:16px" aria-live="polite">${_tdrMissingHtml(s)}</div>`:'';
