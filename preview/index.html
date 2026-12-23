@@ -6795,16 +6795,18 @@ function lpSltToPost(i){
   _lpDesignPutRow(p,_lpMethodSuggestedLevel(a.methods)||'','post',{title:a.topic||'',minutes:a.duration??'',required:!!a.required,methods:[...(a.methods||[])],daysBefore:'',daysAfter:'',objectiveIds:_lpObjIds(a),completionCriteria:a.completionCriteria,completionThreshold:a.completionThreshold,completionScale:null,seq:_lpDesignNextSeq(p,'post')});
   lpDesignToggle('post',true); renderLearningPrograms();
 }
-/* Once per draft, when its Training Design is opened to edit: the old Before the Course rows, and the final check and
+/* v5.101: done once in memory when a self-led training is shown, so viewing and editing always match. It is stored
+   with the next save. The old Before the Course rows, and the final check and
    survey that sat under After Completion, move into Course Content. Tests named as retention stay where they are. */
 function _lpSltCourse(p){
-  if(!_lpIsSlt(p)||p.status!=='draft'||_lpPhasePlan(p)?.courseList) return;
+  if(!_lpIsSlt(p)||_lpPhasePlan(p)?.courseList) return;
   const plan=_lpEnsurePhasePlan(p), pull=(phase,test)=>{ const out=[]; for(let n=0;n<200;n++){ const r=_lpDesignRows(p,phase).find(x=>x.src!=='l3'&&x.src!=='l4'&&test(x)); if(!r) break; const v=_lpDesignTakeRow(p,phase,r.src,r.i); if(!v) break; out.push(_lpSltItem(v,phase==='pre')); } return out; };
   const first=plan.preEnabled?pull('pre',()=>true):[], mid=pull('during',()=>true);
   const last=pull('post',r=>r.src==='l1'||(r.src==='l2'&&!/retention/i.test(_lpDesignRowTitle(r)||'')));
   const mod=_lpSltModuleId(); p.agenda=[...first,...(p.agenda||[]).map(a=>(a.methods||[]).length||!mod?a:{...a,methods:[mod]}),...mid,...last];
   const now=_lpEnsurePhasePlan(p); now.courseList=true;
   if(!_lpDesignRows(p,'pre').length) now.preEnabled=false;
+  _lpSyncTopicEvals(p);
 }
 const LP_SLT_PHASES={pre:'Before the Course',during:'Course Content',post:'After Completion'};
 function _lpPhaseLabel(p,phase){ return (_lpIsSlt(p)?LP_SLT_PHASES:LP_DESIGN_PHASE_LABELS)[phase]; }
@@ -11118,6 +11120,7 @@ function _lpDetailHtml(p){
   if(p&&p.id==='__draft__') return _lpCreateHtml(p); // v5.19s
   const can=lpCanEdit(), esc=Utils.esc;
   const wiz=_lpWizOn(p); if(wiz){ const ws=_lpWizStep(p); _lpTab=(LP_WIZ.find(x=>x[0]===ws)||LP_WIZ[0])[4]; } // v5.20b guided setup
+  if(_lpIsSlt(p)&&(p!==_lpWorking||!wiz||_lpWiz.step==='curr')){ _lpSltFlat(p); _lpSltCourse(p); }   // v5.101; a type being tried out keeps its rows until Training Design opens
   const draft=p.id==='__draft__';
   const workspace=_lpPublishedWorkspace(p), archived=_lpHistorical(p), ed=can&&!archived&&_lpEditMode;
   const scope=ed?_lpEditScope:'', smart=scope==='smart', edFull=ed&&(scope==='full'||smart), edDetails=ed&&(scope==='full'||scope==='details'||smart), edRev=ed&&(scope==='full'||scope==='revision'||smart);
@@ -11326,7 +11329,6 @@ function _lpDetailHtml(p){
   /* v5.03 (2026-10-14, per Sandra): Curriculum & Agenda tab. Collapsible delivery parts, topic table
      (v5.04: Learning Objective and Materials columns removed per Sandra), drag-to-reorder (within a part on a minor revision;
      across parts and part order on full edits). Planned curriculum only; actual delivery stays on the session. */
-  if(p===_lpWorking&&_lpIsSlt(p)&&edFull&&(!wiz||_lpWiz.step==='curr')){ _lpSltFlat(p); _lpSltCourse(p); }
   const ag=p.agenda||[];
   const partCount=_lpIsSlt(p)?1:Number(p.deliveryParts)||1;
   /* v5.29 (2026-12-15, per Sandra, UI review point 7): a single-part training shows no Part
