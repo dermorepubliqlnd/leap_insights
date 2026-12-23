@@ -1638,6 +1638,7 @@ button.leap-stepper-step{cursor:pointer}
 .lpsdd.open .lpsdd-panel{display:block}
 .lpsdd-srch{padding:8px 8px 4px}
 .lpsdd-list{max-height:240px;overflow:auto;padding:4px 6px 6px}
+#modal-lpcontact .lpsdd-list{max-height:180px}
 .lpsdd-grp{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted,#94a3b8);padding:8px 8px 4px}
 .lpsdd-opt{display:block;width:100%;padding:8px;border:0;background:transparent;border-radius:8px;font-size:13.5px;text-align:left;cursor:pointer;color:var(--text)}
 .lpsdd-opt:hover,.lpsdd-opt.is-on{background:#eff6ff;color:#1d4ed8}
@@ -4084,9 +4085,9 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
                 </div>
               </div>
               <div class="lp-pv-only" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-lt)">
-                <div class="form-label" style="margin-bottom:10px">Learning Programs <span class="txt-muted txt-sm">(v5.20b, Preview)</span></div>
+                <div class="form-label" style="margin-bottom:10px">Trainings <span class="txt-muted txt-sm">(v5.20b, Preview)</span></div>
                 <div class="toggle-row" style="padding:6px 0">
-                  <div class="toggle-info"><div class="toggle-title">Program approver</div><div class="toggle-desc">Can publish Learning Programs, and approve or return drafts submitted for review. Admins always can.</div></div>
+                  <div class="toggle-info"><div class="toggle-title">Program approver</div><div class="toggle-desc">Can publish trainings, and approve or return drafts submitted for review. Admins always can.</div></div>
                   <label class="switch"><input type="checkbox" id="mu-lp-approver"><span class="sw-track"></span></label>
                 </div>
               </div>
@@ -4261,7 +4262,7 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
       </div>
 
       <div id="td-ilt-program-wrap">
-        <label class="form-label" for="td-ilt-program">Learning Program</label>
+        <label class="form-label" for="td-ilt-program">Training Title</label>
         <select id="td-ilt-program" class="form-control" onchange="_tdNewProgramPicked()"></select>
         <div id="td-new-summary" class="td-new-hint" aria-live="polite"></div>
         <label class="form-label" for="td-new-date" style="margin-top:18px">Session Date (Optional)</label>
@@ -4274,7 +4275,7 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
       </div>
 
       <div id="td-adhoc-wrap" class="hidden" style="padding:4px 0 2px">
-        <div class="td-new-hint" style="margin:0">For a one-off L&D task that is not tied to a Learning Program. Enter the details on the next page.</div>
+        <div class="td-new-hint" style="margin:0">For a one-off L&D task that is not tied to a training. Enter the details on the next page.</div>
       </div>
 
       <div class="modal-err hidden" id="td-type-pick-error" style="margin-top:12px"></div>
@@ -4369,10 +4370,9 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
     <div class="modal-body">
       <input type="hidden" id="lpc-id"><input type="hidden" id="lpc-link-role">
       <div class="form-group"><label class="form-label">Full Name <span class="req">*</span></label><input type="text" id="lpc-name" class="form-control" maxlength="120"></div>
-      <div class="form-group"><label class="form-label">Contact Type <span class="req">*</span></label><select id="lpc-type" class="form-control"></select></div>
-      <div class="form-group"><label class="form-label">Department</label><input type="text" id="lpc-org" class="form-control" maxlength="120"></div>
+      <div class="form-group"><label class="form-label">Contact Type <span class="req">*</span></label><select id="lpc-type" class="form-control" onchange="lpContactTypeChanged('lpc',this.value)"></select></div>
+      <div class="form-group" id="lpc-org-wrap"></div>
       <div class="form-group"><label class="form-label">Position / Designation</label><input type="text" id="lpc-pos" class="form-control" maxlength="120"></div>
-      <div class="form-group"><label class="form-label">Email Address</label><input type="email" id="lpc-email" class="form-control" maxlength="160"></div>
       <div class="form-group"><label class="form-label">Notes</label><textarea id="lpc-notes" class="form-control" rows="2" maxlength="500"></textarea></div>
       <div class="form-group" id="lpc-active-row"><label style="display:flex;align-items:center;gap:8px;font-size:13px"><input type="checkbox" id="lpc-active" checked> Active</label></div>
       <div style="font-size:11.5px;color:var(--text3)">Directory contacts do not get a LEAP account or app access.</div>
@@ -5519,9 +5519,9 @@ let _gsFlatResults=[];
 let _gsSearchTimer=null;
 let _gsQuerySeq=0;
 const _GS_SCOPE_DEFS=[
-  ['all','All'],['sessions','Training Sessions'],['programs','Learning Programs'],['evaluations','Trainer Evaluations'],['idqa','ID QA'],['cqa','Content QA'],['reports','Training Reports'],['users','Users']
+  ['all','All'],['sessions','Training Sessions'],['programs','Trainings'],['evaluations','Trainer Evaluations'],['idqa','ID QA'],['cqa','Content QA'],['reports','Training Reports'],['users','Users']
 ];
-const _GS_GROUP_LABELS={sessions:'Training Sessions',programs:'Learning Programs',evaluations:'Trainer Evaluations',idqa:'ID QA',cqa:'Content QA',reports:'Training Reports',users:'Users'};
+const _GS_GROUP_LABELS={sessions:'Training Sessions',programs:'Trainings',evaluations:'Trainer Evaluations',idqa:'ID QA',cqa:'Content QA',reports:'Training Reports',users:'Users'};
 function _gsScopeAllowed(id){
   if(id==='all') return true;
   return ({sessions:'training-delivery',programs:'learning-programs',evaluations:'evaluations',idqa:'id-qa',cqa:'content-qa',reports:'reports',users:'users'})[id]
@@ -5605,7 +5605,7 @@ function _gsResults(q,field){
     if(_gsMatch(q,ids,names,other,field)) push('Training Sessions',{scope:'sessions',id:s.id,title:`${s.code||s.id} · ${s.trainingProgram||'Untitled Training'}`,sub:[_tdListDateCell(s).replace(/<[^>]+>/g,''),_tdStatusBadge(_tdStatus(s)).replace(/<[^>]+>/g,''),_tdPersonName(s)].filter(Boolean).join(' · ')});
   });
   if(want('programs')&&_gsScopeAllowed('programs')) LearningProgramDB.all().forEach(p=>{
-    if(_gsMatch(q,[p.id,p.code,p.version],[p.title],[p.description,p.deliveryType,p.status],field)) push('Learning Programs',{scope:'programs',id:p.id,title:`${p.code||''} · ${p.title||'Untitled Program'}`,sub:[p.version,p.deliveryType,p.status].filter(Boolean).join(' · ')});
+    if(_gsMatch(q,[p.id,p.code,p.version],[p.title],[p.description,p.deliveryType,p.status],field)) push('Trainings',{scope:'programs',id:p.id,title:`${p.code||''} · ${p.title||'Untitled Training'}`,sub:[p.version,p.deliveryType,p.status].filter(Boolean).join(' · ')});
   });
   const nq=_gsNorm(q);
   return out.sort((a,b)=>{ const ae=_gsNorm(a.title).startsWith(nq)?0:1, be=_gsNorm(b.title).startsWith(nq)?0:1; return ae-be||a.title.localeCompare(b.title); });
@@ -5722,7 +5722,7 @@ const PAGE_SUBTITLES={
   'users':'Manage LEAP accounts and access',
   'settings':'Manage application settings, lists and templates',
   'training-dashboard':'Rolled-up view of training delivery health across the organization',
-  'learning-programs':'Central repository of learning programs, content, evaluation standards and implementation history.',
+  'learning-programs':'Central repository of trainings, content, evaluation standards and implementation history.',
   'training-delivery':'Schedule and manage training sessions',
   'ld-reports':'Exportable L&D reports — weekly training delivery and outlook (PowerPoint)',
   compliance:'Required and compliance training tracked by cycle — completion counts by department',
@@ -8496,7 +8496,7 @@ function _lpOwnershipText(p){
 }
 function _lpPrereqChips(d,editing){
   const esc=Utils.esc, fams=_lpLatestByFamily();
-  const progs=(d.prerequisiteProgramIds||[]).map(fid=>{ const x=fams.get(fid); return `<span class="lp-chip" title="Learning Program">${esc(x?`${x.code||''} · ${x.title}`:'Program unavailable')}${editing?`<button type="button" aria-label="Remove" onclick="lpTeamPrereqRemove('program','${esc(fid)}')">×</button>`:''}</span>`; });
+  const progs=(d.prerequisiteProgramIds||[]).map(fid=>{ const x=fams.get(fid); return `<span class="lp-chip" title="Training">${esc(x?`${x.code||''} · ${x.title}`:'Program unavailable')}${editing?`<button type="button" aria-label="Remove" onclick="lpTeamPrereqRemove('program','${esc(fid)}')">×</button>`:''}</span>`; });
   const items=(d.prerequisiteItemIds||[]).map(id=>`<span class="lp-chip">${esc(Sel.nameOf(Store.LP_PREREQS,id)||'Item unavailable')}${editing?`<button type="button" aria-label="Remove" onclick="lpTeamPrereqRemove('item','${esc(id)}')">×</button>`:''}</span>`);
   const all=[...progs,...items];
   return all.length?all.join(''):'<span class="lp-muted" style="font-size:12.5px">None</span>';
@@ -9706,7 +9706,7 @@ function _lpPickResults(role){
   }
   const taken=LpPeopleDB.forFamily(fid,role);
   const users=DB.all().filter(u=>u.isActive&&`${u.firstName} ${u.lastName}`.toLowerCase().includes(q)&&!taken.some(r=>r.profileId===u.id)).slice(0,8);
-  const contacts=LndContactDB.all().filter(c=>c.isActive&&[c.fullName,c.organization,c.email].some(v=>(v||'').toLowerCase().includes(q))&&!taken.some(r=>r.contactId===c.id)).slice(0,8);
+  const contacts=LndContactDB.all().filter(c=>c.isActive&&[c.fullName,c.organization].some(v=>(v||'').toLowerCase().includes(q))&&!taken.some(r=>r.contactId===c.id)).slice(0,8);
   const exact=LndContactDB.all().some(c=>c.fullName.trim().toLowerCase()===q)||DB.all().some(u=>`${u.firstName} ${u.lastName}`.trim().toLowerCase()===q);
   return users.map(u=>`<div class="lp-pick-item" onmousedown="event.preventDefault();lpPeopleAdd('${role}','profile','${esc(u.id)}')"><span>${esc(u.firstName+' '+u.lastName)}</span><small>${esc(Sel.nameOf(Store.POS,u.positionId)||'Employee')}</small></div>`).join('')
     +contacts.map(c=>`<div class="lp-pick-item" onmousedown="event.preventDefault();lpPeopleAdd('${role}','contact','${esc(c.id)}')"><span>${esc(c.fullName)}</span><small>${esc([_lpContactTypeLabel(c.contactType),c.organization].filter(Boolean).join(' · '))}</small></div>`).join('')
@@ -9724,7 +9724,7 @@ function lpPeopleView(id){
   const row=(l,v)=>v?`<div style="display:flex;gap:12px;padding:5px 0;border-bottom:1px solid var(--border-lt);font-size:13px"><span style="width:140px;color:var(--text3);flex-shrink:0">${l}</span><span style="min-width:0;overflow-wrap:anywhere">${v}</span></div>`:'';
   let html='';
   if(r.profileId){ const u=DB.byId(r.profileId)||{}; html+=row('Name',esc(`${u.firstName||''} ${u.lastName||''}`.trim()||'Unknown user'))+row('Source','Employee roster')+row('Position',esc(Sel.nameOf(Store.POS,u.positionId)||''))+row('Department',esc(Sel.nameOf(Store.DEPARTMENTS,u.departmentId)||''))+row('Email',esc(u.email||'')); }
-  else { const c=LndContactDB.byId(r.contactId)||{}; html+=row('Name',esc(c.fullName||'Unknown contact'))+row('Source','SME & External Contacts')+row('Contact Type',esc(_lpContactTypeLabel(c.contactType)))+row('Department',esc(c.organization||''))+row('Position',esc(c.position||''))+row('Email',esc(c.email||''))+row('Notes',esc(c.notes||''))+row('Status',c.isActive===false?'Inactive':'Active'); }
+  else { const c=LndContactDB.byId(r.contactId)||{}; html+=row('Name',esc(c.fullName||'Unknown contact'))+row('Source','SME & External Contacts')+row('Contact Type',esc(_lpContactTypeLabel(c.contactType)))+row(_lpContactIsExternal(c.contactType)?'Company':'Department',esc(c.organization||''))+row('Position',esc(c.position||''))+row('Notes',esc(c.notes||''))+row('Status',c.isActive===false?'Inactive':'Active'); }
   if(r.role==='facilitator') html+=row('Accreditation',_lpAccredBadge(r))+row('Accredited On',r.accreditedOn?esc(Utils.formatDate(r.accreditedOn)):'—')+row('Expires On',r.expiresOn?esc(Utils.formatDate(r.expiresOn)):'—')+row('Accreditation Notes',esc(r.notes||''));
   confirm$(r.role==='facilitator'?'Facilitator Details':'Contact Details',`<div style="margin-top:-4px">${html}</div>`,'Close',null,true);
 }
@@ -9753,14 +9753,30 @@ async function lpPeopleAdd(role,kind,id){
   _lpPickQ[role]=''; _lpPickOpen[role]=false;
   renderLearningPrograms();
 }
+/* v5.98 (2026-12-23, per Sandra): a contact's department is picked from Settings > Lists > Departments. External people
+   have a company instead, so that stays typed. Both are kept in lnd_contacts.organization. Email is no longer asked;
+   addresses already saved are kept. */
+const _lpContactIsExternal=type=>String(type||'').startsWith('external_');
+function _lpContactOrgHtml(prefix,type,value=''){
+  const q=x=>Utils.esc(x||'').replace(/"/g,'&quot;');
+  if(_lpContactIsExternal(type)) return `<label class="form-label" for="${prefix}-org">Company</label><input type="text" class="form-control" id="${prefix}-org" name="organization" maxlength="120" value="${q(value)}">`;
+  const names=Sel.active(Store.DEPARTMENTS).map(d=>d.name).sort((a,b)=>a.localeCompare(b)), items=names.map(n=>({value:n,label:n}));
+  if(value&&!names.includes(value)) items.unshift({value,label:value+' (not in the list)'});
+  return `<label class="form-label" id="${prefix}-org-lbl">Department</label><select id="${prefix}-org" name="organization" class="lp-sr" tabindex="-1" aria-hidden="true"><option value=""></option>${items.map(i=>`<option value="${q(i.value)}"${i.value===value?' selected':''}>${q(i.label)}</option>`).join('')}</select>
+    ${_lpsddHtml(prefix+'-org-pick',prefix+'-org',[{label:'',items}],{placeholder:'Select a department',search:'Search departments',empty:'No departments yet. Add them in Settings > Lists.',value,footer:{label:'Clear',onclick:`_lpsddPick('${prefix}-org-pick','')`}})}`;
+}
+function lpContactTypeChanged(prefix,type){
+  const w=document.getElementById(prefix+'-org-wrap'); if(!w||w.dataset.ext===String(_lpContactIsExternal(type))) return;
+  w.dataset.ext=String(_lpContactIsExternal(type)); w.innerHTML=_lpContactOrgHtml(prefix,type,'');
+}
 function _lpTrainingContactFields(prefix,facilitator){
+  const type0=facilitator?'external_facilitator':'internal_sme';
   return `<fieldset data-new-contact class="lp-training-contact-fields hidden" disabled><legend>Contact information</legend>
       <div class="lp-fac-fields">
         <div><label class="form-label" for="${prefix}-name">Full name</label><input class="form-control" id="${prefix}-name" name="fullName" required maxlength="200"></div>
-        <div><label class="form-label" for="${prefix}-type">Contact type</label><select class="form-control" id="${prefix}-type" name="contactType">${LP_CONTACT_TYPES.filter(([key])=>facilitator||key.endsWith('_sme')).map(([key,text])=>`<option value="${key}"${key===(facilitator?'external_facilitator':'external_sme')?' selected':''}>${text}</option>`).join('')}</select></div>
-        <div><label class="form-label" for="${prefix}-org">Department</label><input class="form-control" id="${prefix}-org" name="organization" maxlength="200"></div>
+        <div><label class="form-label" for="${prefix}-type">Contact type</label><select class="form-control" id="${prefix}-type" name="contactType" onchange="lpContactTypeChanged('${prefix}',this.value)">${LP_CONTACT_TYPES.filter(([key])=>facilitator||key.endsWith('_sme')).map(([key,text])=>`<option value="${key}"${key===type0?' selected':''}>${text}</option>`).join('')}</select></div>
+        <div id="${prefix}-org-wrap" data-ext="${_lpContactIsExternal(type0)}">${_lpContactOrgHtml(prefix,type0)}</div>
         <div><label class="form-label" for="${prefix}-position">Position</label><input class="form-control" id="${prefix}-position" name="position" maxlength="200"></div>
-        <div><label class="form-label" for="${prefix}-email">Email</label><input type="email" class="form-control" id="${prefix}-email" name="email" maxlength="254"></div>
       </div>
     </fieldset>`;
 }
@@ -9857,7 +9873,7 @@ async function lpAddTrainingPerson(form){
   alert.classList.add('hidden'); submit.disabled=true; if(cancel) cancel.disabled=true;
   try{
     if(newContact&&!id){
-      const result=await _lpSaveContactRecord('',{fullName:field('fullName'),contactType:field('contactType'),organization:field('organization')||null,position:field('position')||null,email:field('email')||null,notes:null});
+      const result=await _lpSaveContactRecord('',{fullName:field('fullName'),contactType:field('contactType'),organization:field('organization')||null,position:field('position')||null,notes:null});
       if(result.error) return fail(result.error);
       id=result.saved.id; dialog.dataset.savedContact=id;
       form.querySelector('[data-new-contact]').disabled=true;
@@ -9915,8 +9931,9 @@ function lpContactOpen(id,opts={}){
   document.getElementById('lpc-title').textContent=c?'Edit Contact':'Add Contact';
   document.getElementById('lpc-type').innerHTML=LP_CONTACT_TYPES.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
   set('lpc-id',c?.id||''); set('lpc-link-role',opts.role||''); set('lpc-name',c?.fullName||opts.name||(opts.fromPick?(_lpPickQ[opts.role]||'').trim():'')||'');
-  set('lpc-type',c?.contactType||(opts.role==='facilitator'?'external_facilitator':'external_sme'));
-  set('lpc-org',c?.organization); set('lpc-pos',c?.position); set('lpc-email',c?.email); set('lpc-notes',c?.notes);
+  const type=c?.contactType||(opts.role==='facilitator'?'external_facilitator':'internal_sme'), org=document.getElementById('lpc-org-wrap');
+  set('lpc-type',type); org.dataset.ext=String(_lpContactIsExternal(type)); org.innerHTML=_lpContactOrgHtml('lpc',type,c?.organization||'');
+  set('lpc-pos',c?.position); set('lpc-notes',c?.notes);
   document.getElementById('lpc-active').checked=c?!!c.isActive:true;
   document.getElementById('lpc-active-row').style.display=c?'':'none';
   document.getElementById('lpc-error').classList.add('hidden');
@@ -9924,11 +9941,10 @@ function lpContactOpen(id,opts={}){
   openModal('lpcontact'); setTimeout(()=>document.getElementById('lpc-name')?.focus(),50);
 }
 async function _lpSaveContactRecord(id,fields){
-  const name=fields.fullName, email=fields.email||'';
+  const name=fields.fullName, was=id?LndContactDB.byId(id):null;
   if(!name) return {error:'Full Name is required.'};
-  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return {error:'Enter a valid email address or leave it blank.'};
-  const dup=LndContactDB.all().find(c=>c.id!==id&&c.fullName.trim().toLowerCase()===name.toLowerCase()&&(c.email||'').trim().toLowerCase()===email.toLowerCase());
-  if(dup) return {error:`"${dup.fullName}" is already in the directory${dup.isActive?'':' (inactive)'}. Search for them instead.`};
+  const dup=was&&was.fullName.trim().toLowerCase()===name.toLowerCase()?null:LndContactDB.all().find(c=>c.id!==id&&c.fullName.trim().toLowerCase()===name.toLowerCase());
+  if(dup) return {error:`"${dup.fullName}" is already in the directory${dup.isActive?'':' (inactive)'}. Select them there, or add a middle initial if this is a different person.`};
   if(!id&&DB.all().some(u=>u.isActive&&`${u.firstName} ${u.lastName}`.trim().toLowerCase()===name.toLowerCase())) return {error:'This name matches an employee on the roster. Select them from the roster instead.'};
   const now=new Date().toISOString(), me=Auth.user?.id||null;
   const patch={...fields,updatedAt:now,updatedBy:me};
@@ -9942,7 +9958,7 @@ async function _lpSaveContactRecord(id,fields){
 async function lpContactSave(){
   const v=k=>(document.getElementById(k)?.value||'').trim();
   const id=v('lpc-id'), role=v('lpc-link-role'), err=document.getElementById('lpc-error');
-  const fields={fullName:v('lpc-name'),contactType:v('lpc-type')||'other',organization:v('lpc-org')||null,position:v('lpc-pos')||null,email:v('lpc-email')||null,notes:v('lpc-notes')||null};
+  const fields={fullName:v('lpc-name'),contactType:v('lpc-type')||'other',organization:v('lpc-org')||null,position:v('lpc-pos')||null,notes:v('lpc-notes')||null};
   if(id) fields.isActive=document.getElementById('lpc-active').checked;
   const btn=document.getElementById('lpc-save'); btn.disabled=true;
   const {saved,error}=await _lpSaveContactRecord(id,fields).finally(()=>btn.disabled=false);
@@ -9957,7 +9973,7 @@ function renderLpSettingsPane(){
   const pane=document.getElementById('spane-lpsettings'); if(!pane) return;
   if(!_lpMetaReady()){ pane.innerHTML='<div class="card" style="padding:18px 20px"><b>Database update needed.</b><div style="font-size:12.5px;color:var(--text3);margin-top:4px">Run migration 20261014090000_lp_v502_setup_mode_ownership_people.sql in Supabase, then reload LEAP.</div></div>'; return; }
   const on=lpSetupModeOn(), flag=(Cache.data[Store.APP_FLAGS]||[]).find(x=>x.key==='lp_versioning_paused');
-  pane.innerHTML=`<div class="sec-hdr"><div><strong style="font-size:14px">Program Versioning · Setup Mode</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">Temporarily pause Learning Program versioning while programs are being built out and sessions mapped.</div></div></div>
+  pane.innerHTML=`<div class="sec-hdr"><div><strong style="font-size:14px">Training Versioning · Setup Mode</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">Temporarily pause training versioning while trainings are being built out and sessions mapped.</div></div></div>
     <div class="card" style="padding:16px 20px;max-width:760px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap">
       <div style="min-width:0;flex:1"><div style="display:flex;align-items:center;gap:8px"><b>Setup Mode</b>${on?'<span class="badge" style="background:#fef3c7;color:#92400e;font-weight:700">ON · versioning paused</span>':'<span class="badge" style="background:#dcfce7;color:#15803d">OFF · versioning active</span>'}</div>
         <div style="font-size:12.5px;color:var(--text3);margin-top:4px;line-height:1.55">While on, <b>everyone who can edit programs</b> can edit in-use programs in place (agenda, evaluations, delivery setup) with no minor revision or new version. Each save is tagged <b>[Setup Mode]</b> in the Audit Log. Sessions created from a program keep their own saved copy; mapped historical sessions show their own details. Contributor history rules still apply.${flag?.updatedAt?` <br>Last changed ${Utils.esc(new Date(flag.updatedAt).toLocaleString('en-PH'))}${flag.updatedBy?' by '+Utils.esc(_lpName(flag.updatedBy)):''}.`:''}</div></div>
@@ -9965,10 +9981,10 @@ function renderLpSettingsPane(){
     </div>
     <div class="sec-hdr" style="margin-top:22px"><div><strong style="font-size:14px">Default L1 Targets</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">Organization-wide targets for the post-training survey. Each target has an effective-from date and an optional end date.</div></div></div>
     <div class="card" style="padding:12px 16px;max-width:900px">${_l1TargetsTableHtml(null,!!Auth.isAdmin)}</div>
-    <div class="sec-hdr" style="margin-top:22px"><div><strong style="font-size:14px">SME &amp; External Contacts</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">People without LEAP accounts who can be selected as SMEs or accredited facilitators on Learning Programs. Contacts never get app access. Linked contacts can be deactivated but not deleted.</div></div>${lpCanEdit()?'<button class="btn btn-primary btn-sm" onclick="lpContactOpen()">+ Add Contact</button>':''}</div>
+    <div class="sec-hdr" style="margin-top:22px"><div><strong style="font-size:14px">SME &amp; External Contacts</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">People without LEAP accounts who can be selected as SMEs or accredited facilitators on trainings. Contacts never get app access. Linked contacts can be deactivated but not deleted.</div></div>${lpCanEdit()?'<button class="btn btn-primary btn-sm" onclick="lpContactOpen()">+ Add Contact</button>':''}</div>
     <div class="card" style="padding:12px 16px">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-        <input type="search" class="form-control" style="max-width:280px" placeholder="Search name, department, email…" value="${Utils.esc(_lpcF.q).replace(/"/g,'&quot;')}" oninput="_lpcF.q=this.value;_lpRenderContactsTable()">
+        <input type="search" class="form-control" style="max-width:280px" placeholder="Search name or department…" value="${Utils.esc(_lpcF.q).replace(/"/g,'&quot;')}" oninput="_lpcF.q=this.value;_lpRenderContactsTable()">
         <select class="form-control" style="width:auto" onchange="_lpcF.type=this.value;_lpRenderContactsTable()"><option value="all">All Types</option>${LP_CONTACT_TYPES.map(([v,l])=>`<option value="${v}" ${_lpcF.type===v?'selected':''}>${l}</option>`).join('')}</select>
         <label style="display:flex;align-items:center;gap:6px;font-size:12.5px"><input type="checkbox" ${_lpcF.inactive?'checked':''} onchange="_lpcF.inactive=this.checked;_lpRenderContactsTable()"> Show inactive</label>
       </div>
@@ -9978,10 +9994,10 @@ function renderLpSettingsPane(){
 function _lpRenderContactsTable(){ const el=document.getElementById('lpc-table'); if(el) el.innerHTML=_lpContactsTableHtml(); }
 function _lpContactsTableHtml(){
   const esc=Utils.esc, q=_lpcF.q.trim().toLowerCase();
-  const rows=LndContactDB.all().filter(c=>(_lpcF.inactive||c.isActive)&&(_lpcF.type==='all'||c.contactType===_lpcF.type)&&(!q||[c.fullName,c.organization,c.email,c.position].some(v=>(v||'').toLowerCase().includes(q)))).sort((a,b)=>a.fullName.localeCompare(b.fullName));
-  if(!rows.length) return `<div class="lp-muted" style="padding:16px 4px;font-size:12.5px">${LndContactDB.all().length?'No contacts match these filters.':'No contacts yet. Add one here, or from a Learning Program (Ownership & Delivery Team → Add SME / Add facilitator).'}</div>`;
-  return `<table class="stg-tbl"><thead><tr><th>Name</th><th>Type</th><th>Department</th><th>Position</th><th>Email</th><th style="width:80px">Programs</th><th style="width:80px">Status</th><th style="width:190px">Actions</th></tr></thead><tbody>${rows.map(c=>{ const used=LndContactDB.usage(c.id); return `<tr>
-    <td><b style="font-size:13px">${esc(c.fullName)}</b>${c.notes?`<div style="font-size:11.5px;color:var(--text3)">${esc(c.notes)}</div>`:''}</td><td style="font-size:12.5px">${esc(_lpContactTypeLabel(c.contactType))}</td><td style="font-size:12.5px">${esc(c.organization||'—')}</td><td style="font-size:12.5px">${esc(c.position||'—')}</td><td style="font-size:12.5px">${esc(c.email||'—')}</td><td style="font-size:12.5px">${used}</td>
+  const rows=LndContactDB.all().filter(c=>(_lpcF.inactive||c.isActive)&&(_lpcF.type==='all'||c.contactType===_lpcF.type)&&(!q||[c.fullName,c.organization,c.position].some(v=>(v||'').toLowerCase().includes(q)))).sort((a,b)=>a.fullName.localeCompare(b.fullName));
+  if(!rows.length) return `<div class="lp-muted" style="padding:16px 4px;font-size:12.5px">${LndContactDB.all().length?'No contacts match these filters.':'No contacts yet. Add one here, or from a training (Ownership & Delivery Team → Add SME / Add facilitator).'}</div>`;
+  return `<table class="stg-tbl"><thead><tr><th>Name</th><th>Type</th><th>Department / Company</th><th>Position</th><th style="width:80px">Trainings</th><th style="width:80px">Status</th><th style="width:190px">Actions</th></tr></thead><tbody>${rows.map(c=>{ const used=LndContactDB.usage(c.id); return `<tr>
+    <td><b style="font-size:13px">${esc(c.fullName)}</b>${c.notes?`<div style="font-size:11.5px;color:var(--text3)">${esc(c.notes)}</div>`:''}</td><td style="font-size:12.5px">${esc(_lpContactTypeLabel(c.contactType))}</td><td style="font-size:12.5px">${esc(c.organization||'—')}</td><td style="font-size:12.5px">${esc(c.position||'—')}</td><td style="font-size:12.5px">${used}</td>
     <td>${c.isActive?'<span class="badge" style="background:#dcfce7;color:#15803d">Active</span>':'<span class="badge" style="background:#f1f5f9;color:#64748b">Inactive</span>'}</td>
     <td>${Auth.isAdmin?`<button class="btn btn-ghost btn-xs" onclick="lpContactOpen('${esc(c.id)}')">Edit</button><button class="btn btn-ghost btn-xs" onclick="lpContactToggle('${esc(c.id)}')">${c.isActive?'Deactivate':'Activate'}</button>${used?'':`<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="lpContactDelete('${esc(c.id)}')">Delete</button>`}`:''}</td></tr>`; }).join('')}</tbody></table>`;
 }
@@ -10008,12 +10024,12 @@ function lpToggleSetupMode(){
   if(!Auth.isAdmin) return;
   const on=!lpSetupModeOn();
   confirm$(on?'Turn on Setup Mode?':'Turn off Setup Mode?',on
-    ?'<p>Versioning pauses for <b>everyone who can edit programs</b>: in-use Learning Programs can be edited in place, including agenda topics, durations, delivery parts and evaluations. No minor revision or new version is created, and every save is tagged <b>[Setup Mode]</b> in the Audit Log.</p><p style="margin-top:8px">Sessions created from a program keep their own saved copy. Turn Setup Mode off when the build-out is finished.</p>'
+    ?'<p>Versioning pauses for <b>everyone who can edit programs</b>: in-use trainings can be edited in place, including agenda topics, durations, delivery parts and evaluations. No minor revision or new version is created, and every save is tagged <b>[Setup Mode]</b> in the Audit Log.</p><p style="margin-top:8px">Sessions created from a program keep their own saved copy. Turn Setup Mode off when the build-out is finished.</p>'
     :'<p>Normal versioning resumes. Content changes to in-use programs will again need <b>Log Minor Revision</b> or a <b>new version</b>.</p>',on?'Turn On':'Turn Off',async()=>{
     const {data,error}=await sb.from(Store.APP_FLAGS).update({value:on,updated_at:new Date().toISOString(),updated_by:Auth.user?.id||null}).eq('key','lp_versioning_paused').select().single();
     if(error){ _surfaceDbError(error,'Setup Mode'); return; }
     const saved=rowToCamel(Store.APP_FLAGS,data), arr=Cache.data[Store.APP_FLAGS], i=arr.findIndex(x=>x.key===saved.key); if(i>=0) arr[i]=saved; else arr.push(saved);
-    await AuditLog.record('update','Settings','lp_versioning_paused',`${on?'Turned ON':'Turned OFF'} Learning Programs Setup Mode (versioning ${on?'paused':'resumed'})`);
+    await AuditLog.record('update','Settings','lp_versioning_paused',`${on?'Turned ON':'Turned OFF'} Setup Mode (versioning ${on?'paused':'resumed'})`);
     renderLpSettingsPane(); toast(on?'Setup Mode on. Versioning paused for all program editors.':'Setup Mode off. Versioning resumed.','success');
   });
   document.getElementById('mc-ok').className='btn btn-primary';
@@ -10551,7 +10567,7 @@ function _lpLibrarySummary(catalog){
   const rows=catalog.filter(r=>r.p.status!=='inactive'), n=f=>rows.filter(f).length, type=t=>r=>_lpProgramTypeValue(r.p.deliveryType)===t;
   const clean=lpF.type==='all'&&lpF.status==='all'&&lpF.cat==='all'&&!lpF.q.trim();
   const cards=[
-    ['total','Total Programs',rows.length,_lpIc(LP_IC.layers),clean],
+    ['total','Total Trainings',rows.length,_lpIc(LP_IC.layers),clean],
     ['ilt','Instructor-Led',n(type('ILT')),_lpIc('<path d="M12 4 2 9l10 5 10-5-10-5Z"/><path d="M6 11.2V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.8M22 9v6"/>'),lpF.type==='ILT'],
     ['slt','Self-Led',n(type('SLT')),_lpIc('<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>'),lpF.type==='SLT'],
     ['published','Published',n(r=>_lpLibIs(r,'active')),_lpIc(LP_IC.status),lpF.status==='active'],
@@ -10575,7 +10591,7 @@ function lpLibCard(id){
 }
 function _lpLibraryTabs(catalog){
   const tabs=[
-    ['current','All Programs',_lpIc(LP_IC.grid)],
+    ['current','All Trainings',_lpIc(LP_IC.grid)],
     ['mine','My Contributions',_lpIc(LP_IC.user)],
     ...(_lpRevOn()?[['review','For Review',window._ico('clipboard')]]:[]),
     ['archived','Archived',window._ico('archive')]
@@ -10642,8 +10658,8 @@ function _lpLibCfg(){
     sort:{col:lpF.sort,dir:lpF.dir},onSort:'lpLibSort',rowClick:r=>`lpOpen('${r.p.id}')`,rerender:_lpRenderResults,
     onReset:()=>{ lpF.sort='updated'; lpF.dir='desc'; const x=document.getElementById('lp-sort'); if(x) x.outerHTML=_lpSortSelect(); },
     cols:[
-      {id:'code',label:'Program ID',w:118,sort:'code',fixed:'first',render:r=>`<span class="lt-code">${e(r.p.code||'—')}</span>`},
-      {id:'title',label:'Program Title',w:228,sort:'title',keep:true,render:r=>`<div class="lp-lib-title">${_lpTile(r.p)}<button type="button" class="lp-lib-link" title="${e(r.p.title)}" onclick="event.stopPropagation();lpOpen('${r.p.id}')">${e(r.p.title)}</button></div>`},
+      {id:'code',label:'Training ID',w:118,sort:'code',fixed:'first',render:r=>`<span class="lt-code">${e(r.p.code||'—')}</span>`},
+      {id:'title',label:'Training Title',w:228,sort:'title',keep:true,render:r=>`<div class="lp-lib-title">${_lpTile(r.p)}<button type="button" class="lp-lib-link" title="${e(r.p.title)}" onclick="event.stopPropagation();lpOpen('${r.p.id}')">${e(r.p.title)}</button></div>`},
       {id:'type',label:'Delivery Type',w:92,sort:'type',render:r=>`<span class="badge" style="background:#eff6ff;color:#1d4ed8" title="${_lpProgramTypeLabel(r.p.deliveryType)}">${_lpProgramTypeValue(r.p.deliveryType)==='SLT'?'Self-led':'ILT'}</span>`},
       {id:'cat',label:'Category',w:194,sort:'cat',render:r=>{ const n=e(Sel.nameOf(Store.CATEGORIES,r.p.categoryId)||'—'); return `<span title="${n}">${n}</span>`; }},
       {id:'session',label:'Session Duration',w:92,sort:'session',render:r=>`<span title="Scheduled session time, breaks included">${_lpLibMins(_lpLibTime(r.p).session)}</span>`},
@@ -10688,7 +10704,7 @@ function _lpListHtml(){
   const showStatus=!['archived','review'].includes(lpF.tab);
   const change="ltResetPage('lplib');renderLearningPrograms()";
   const toolbar=`<div class="card lp-toolbar">
-      <div class="lp-search">${_lpIc(LP_IC.search)}<input type="search" id="lp-q" aria-label="Search Learning Programs" placeholder="Search programs…" title="Search ID, title, category, or contributor" value="${Utils.esc(lpF.q)}" oninput="lpF.q=this.value;ltResetPage('lplib');_lpRenderResults()"></div>
+      <div class="lp-search">${_lpIc(LP_IC.search)}<input type="search" id="lp-q" aria-label="Search trainings" placeholder="Search trainings…" title="Search ID, title, category, or contributor" value="${Utils.esc(lpF.q)}" oninput="lpF.q=this.value;ltResetPage('lplib');_lpRenderResults()"></div>
       <select aria-label="Delivery Type" onchange="lpF.type=this.value;${change}">${opt('all','All Types',lpF.type)}${_lpTypes(true).map(t=>opt(t,_lpProgramTypeLabel(t),lpF.type)).join('')}</select>
       <select aria-label="Category" onchange="lpF.cat=this.value;${change}">${opt('all','All Categories',lpF.cat)}${cats.map(c=>opt(c.id,c.name,lpF.cat)).join('')}</select>
       ${showStatus?`<select aria-label="Program status" onchange="lpF.status=this.value;${change}">${opt('all','All Statuses',lpF.status)}${opt('active','Published',lpF.status)}${opt('draft','Drafts',lpF.status)}${_lpRevOn()?opt('review','For Review',lpF.status):''}</select>`:''}
@@ -10705,11 +10721,11 @@ function _lpResultsHtml(rows){
   if(!rows.length){
     const none=!LearningProgramDB.all().length;
     const filtered=lpF.q.trim()||lpF.cat!=='all'||lpF.type!=='all'||lpF.status!=='all';
-    const emptyTitles={current:'No programs yet',mine:'No programs with your current contributions',review:'No programs awaiting review',archived:'No archived programs'};
-    const hint=none&&lpCanEdit()?'Use Add Learning Program to create the first one.':filtered?'Try adjusting the search or filters.':'';
-    return `<div class="card"><div class="empty-state"><div style="color:var(--text3);margin-bottom:10px">${_lpIc(LP_IC.layers)}</div><div class="empty-title">${none?'No programs yet':filtered?'No programs match these filters':emptyTitles[lpF.tab]}</div>${hint?`<div class="lp-muted" style="font-size:13px;margin-top:4px">${hint}</div>`:''}</div></div>`;
+    const emptyTitles={current:'No trainings yet',mine:'No trainings with your current contributions',review:'No trainings awaiting review',archived:'No archived trainings'};
+    const hint=none&&lpCanEdit()?'Use Create Training to add the first one.':filtered?'Try adjusting the search or filters.':'';
+    return `<div class="card"><div class="empty-state"><div style="color:var(--text3);margin-bottom:10px">${_lpIc(LP_IC.layers)}</div><div class="empty-title">${none?'No trainings yet':filtered?'No trainings match these filters':emptyTitles[lpF.tab]}</div>${hint?`<div class="lp-muted" style="font-size:13px;margin-top:4px">${hint}</div>`:''}</div></div>`;
   }
-  const page=_ltSlice('lplib',rows), pager=_ltPagerNumbered('lplib',rows.length,rows.length===1?'program':'programs');
+  const page=_ltSlice('lplib',rows), pager=_ltPagerNumbered('lplib',rows.length,rows.length===1?'training':'trainings');
   if(lpF.view==='grid'){
     _ltCfg.lplib=_lpLibCfg();
     return `<div class="lp-grid">${page.map(r=>{ const p=r.p; return `<div class="card lp-gcard" onclick="lpOpen('${p.id}')">
@@ -11034,7 +11050,7 @@ function _lpDetailHtml(p){
     <div class="lp-dhead">
       <div style="min-width:0">
         ${!draft&&p.code?`<div class="lp-code" style="margin-bottom:2px">${esc(p.code)}</div>`:''}
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 class="lp-dtitle">${draft?'New Learning Program':esc(p.title)}</h2>${draft?'':_lpStatusBadge(p)}${draft?'':_lpVersionRelChip(p)}</div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 class="lp-dtitle">${draft?'New Training':esc(p.title)}</h2>${draft?'':_lpStatusBadge(p)}${draft?'':_lpVersionRelChip(p)}</div>
         <div class="lp-dmeta">${draft?'Create the program record first. Contributors, curriculum and evaluations can be completed before publishing.':`${esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||'—')} · ${esc(_lpProgramTypeLabel(p.deliveryType))} · Version ${esc(_lpVerLabel(p).replace(/^v/i,''))} ${helpTip(verTip)}${implCount?` · <a href="javascript:void(0)" class="lp-impl-link" onclick="lpSetTab('impl')">${implCount} implementation${implCount===1?'':'s'} →</a>`:''}`}${lpSetupModeForMe()&&!archived?` <span class="badge lp-setup-chip" title="Versioning is paused for everyone who can edit programs. Changes save in place on this version and are tagged [Setup Mode] in the Audit Log. An admin can turn it off in Settings → Learning Library.">SETUP MODE · versioning paused</span>`:''}</div>
         <div class="lp-dmeta" style="font-size:11.5px">${upd}</div>
       </div>
@@ -11063,9 +11079,9 @@ function _lpDetailHtml(p){
   const readField=(label,value,tip='')=>`<div class="lp-pi-read"><div class="lp-info-l">${label}${tip?help(tip):''}</div><div class="lp-info-v">${value}</div></div>`;
   const resEditHtml=ed&&_lpV504Ready()?_lpResourceEditorHtml(p,edDetails):'';
   const info=`<div class="card lp-card lp-program-info"><div class="lp-card-hd lp-info-header"><span class="lp-card-t">Program Information</span></div><div class="lp-program-info-body">
-    ${ed?`<div class="lp-program-info-sub">Provide the basic details about this learning program.</div><div class="lp-pi-grid">
-      <div class="lp-pi-field lp-pi-span-8"><label for="lp-d-title">Program Title *</label><input id="lp-d-title" class="form-control" type="text" value="${esc(p.title||'')}"${dis(edRev)}></div>
-      <div class="lp-pi-field lp-pi-system lp-pi-span-4"><div class="lp-pi-label">Program ID ${help('Generated automatically when the program is first saved.')}</div><input class="form-control" type="text" value="${esc(p.code||'—')}" readonly aria-label="Program ID, read only"></div>
+    ${ed?`<div class="lp-program-info-sub">Provide the basic details about this training.</div><div class="lp-pi-grid">
+      <div class="lp-pi-field lp-pi-span-8"><label for="lp-d-title">Training Title *</label><input id="lp-d-title" class="form-control" type="text" value="${esc(p.title||'')}"${dis(edRev)}></div>
+      <div class="lp-pi-field lp-pi-system lp-pi-span-4"><div class="lp-pi-label">Training ID ${help('Generated automatically when the program is first saved.')}</div><input class="form-control" type="text" value="${esc(p.code||'—')}" readonly aria-label="Training ID, read only"></div>
       <div class="lp-pi-field lp-pi-span-6">${draftSelect('lp-d-cat','Category'+(p.status==='draft'?'':' *'),[...cats,...(currentCat?[currentCat]:[])].map(c=>[c.id,c.name]),p.categoryId,dis(edDetails))}</div>
       <div class="lp-pi-field lp-pi-span-6">${draftSelect('lp-d-type','Delivery Type'+(p.status==='draft'?'':' *'),types.map(t=>[t,_lpProgramTypeLabel(t)]),programType,'onchange="lpProgramTypeChanged(this.value)"'+dis(edFull))}</div>
       <div id="lp-checklist-row" class="lp-pi-field lp-pi-span-6">${selfLedType?`<div class="lp-pi-label">Default Trainer Checklist</div><div class="lp-muted" style="padding:7px 0">Not applicable for self-led programs</div>`:draftSelect('lp-d-checklist','Default Trainer Checklist',checklistOptions.map(t=>[t.id,t.title+(t.isActive?'':' (inactive)')]),p.checklistTemplateId,dis(edDetails))}</div>
@@ -11080,8 +11096,8 @@ function _lpDetailHtml(p){
       <div class="lp-pi-field lp-pi-span-12"><label for="lp-desc">Program Description</label><textarea id="lp-desc" class="form-control lp-pi-desc" rows="4"${dis(edDetails)} placeholder="What the program is for, who it's for, and the outcomes it targets.">${esc(p.description||'')}</textarea></div>
       ${_lpDraftError?`<div class="lp-form-error lp-pi-span-12" role="alert">${esc(_lpDraftError)}</div>`:''}
     </div>`:`<div class="lp-pi-grid lp-pi-compact">
-      <div class="lp-pi-span-8">${readField('Program Title',esc(p.title||'—'))}</div>
-      <div class="lp-pi-span-4">${readField('Program ID',esc(p.code||'—'))}</div>
+      <div class="lp-pi-span-8">${readField('Training Title',esc(p.title||'—'))}</div>
+      <div class="lp-pi-span-4">${readField('Training ID',esc(p.code||'—'))}</div>
       <div class="lp-pi-span-4">${readField('Category',esc(Sel.nameOf(Store.CATEGORIES,p.categoryId)||'—')+_lpCategoryBadge(p))}</div>
       <div class="lp-pi-span-4">${readField('Delivery Type',p.deliveryType?esc(_lpProgramTypeLabel(p.deliveryType)):'<span class="lp-muted">Not selected</span>')}</div>
       <div class="lp-pi-span-4">${selfLedType?'':readField('Default Trainer Checklist',esc(checklistName))}</div>
@@ -11385,7 +11401,7 @@ function _lpDetailHtml(p){
       <div class="lp-muted" style="font-size:11px;margin-top:8px">All versions of this program.</div></div>`;
     const qd=(l,v)=>`<div class="lp-qd-row"><span>${l}</span><span>${v}</span></div>`;
     const quick=`<div class="card lp-card lp-side-card"><div class="lp-card-hd"><span class="lp-card-t">Quick Details</span></div>
-      ${qd('Program ID',esc(draft?'Assigned when saved':p.code||'—'))}${qd('Version',esc(_lpVerLabel(p)))}${qd('Status',_lpStatusBadge(p))}${qd('Delivery Type',p.deliveryType?esc(_lpProgramTypeLabel(p.deliveryType)):'<span class="lp-muted">— Not selected —</span>')}${qd('Total Topics',`${totalTopicCount} <span class="lp-muted">(${partCount} part${partCount===1?'':'s'})</span>`)}${qd('Total Duration',esc(_lpDurationText(totalAgendaMinutes)))}${qd('Last Updated',p.updatedAt?`${esc(Utils.formatDate(p.updatedAt.slice(0,10)))}${p.updatedBy?`<br><span class="lp-muted">${esc(_lpName(p.updatedBy))}</span>`:''}`:'—')}</div>`;
+      ${qd('Training ID',esc(draft?'Assigned when saved':p.code||'—'))}${qd('Version',esc(_lpVerLabel(p)))}${qd('Status',_lpStatusBadge(p))}${qd('Delivery Type',p.deliveryType?esc(_lpProgramTypeLabel(p.deliveryType)):'<span class="lp-muted">— Not selected —</span>')}${qd('Total Topics',`${totalTopicCount} <span class="lp-muted">(${partCount} part${partCount===1?'':'s'})</span>`)}${qd('Total Duration',esc(_lpDurationText(totalAgendaMinutes)))}${qd('Last Updated',p.updatedAt?`${esc(Utils.formatDate(p.updatedAt.slice(0,10)))}${p.updatedBy?`<br><span class="lp-muted">${esc(_lpName(p.updatedBy))}</span>`:''}`:'—')}</div>`;
     const summary=_lpSummaryHtml(p,{minutes:totalAgendaMinutes,topics:totalTopicCount,parts:partCount,impl:sess.length});
     body=`<div class="lp-ov2"><div class="lp-ov2-main">${info}${_lpTeamHtml(p)}${_lpReqSection(p)}${_lpV504Ready()?_lpResSection(p,resEditHtml):''}</div><div class="lp-ov2-side">${summary}${contrib}</div></div>`;
   }
@@ -11428,7 +11444,7 @@ function _lpEvalError(p){
 function _lpActivationIssues(p){ // v5.19s (2026-11-16, per Sandra): all activation issues, tagged by readiness area
   const out=[]; const A=(area,msg)=>out.push({area,msg});
   if(!p) return [{area:'info',msg:'Program could not be validated.'}];
-  if(!(p.title||'').trim()) A('info','Program Title is required before publishing.');
+  if(!(p.title||'').trim()) A('info','Training Title is required before publishing.');
   if(!p.categoryId) A('info','Category is required before publishing.');
   if(!p.deliveryType) A('info','Delivery Type is required before publishing.');
   if(!p.effectiveFrom) A('info','Effective From is required before publishing.');
@@ -12137,16 +12153,16 @@ function _lpCanManageContrib(p){ return !!p&&lpCanEdit()&&!_lpHistorical(p)&&(!_
    every existing reader (lpContribAdd, lpContribSelectPerson, form validation) keeps working
    untouched, and the picker only mirrors the value and dispatches change. The alternative -
    replacing the select - would have meant rewriting the submit path for a visual change. */
-function _lpsddHtml(id,selectId,groups,{placeholder='Select a person',footer=null}={}){
-  const esc=Utils.esc;
-  const body=groups.filter(g=>g.items.length).map(g=>`<div class="lpsdd-grp">${esc(g.label)}</div>${g.items.map(it=>
-    `<button type="button" class="lpsdd-opt" data-v="${esc(it.value)}" data-s="${esc((it.label||'').toLowerCase())}" onclick="_lpsddPick('${id}','${esc(it.value)}')">${esc(it.label)}</button>`).join('')}`).join('');
+function _lpsddHtml(id,selectId,groups,{placeholder='Select a person',footer=null,search='Search people',empty='No one available to add.',value=''}={}){
+  const esc=x=>Utils.esc(x).replace(/"/g,'&quot;'), cur=value?groups.flatMap(g=>g.items).find(it=>it.value===value):null;
+  const body=groups.filter(g=>g.items.length).map(g=>`${g.label?`<div class="lpsdd-grp">${esc(g.label)}</div>`:''}${g.items.map(it=>
+    `<button type="button" class="lpsdd-opt${cur===it?' is-on':''}" data-v="${esc(it.value)}" data-s="${esc((it.label||'').toLowerCase())}" onclick="_lpsddPick('${id}',this.dataset.v)">${esc(it.label)}</button>`).join('')}`).join('');
   return `<div class="lpsdd" id="${id}">
     <button type="button" class="lpsdd-trig" id="${id}-trig" aria-haspopup="listbox" aria-expanded="false" onclick="_lpsddToggle('${id}')" data-select="${esc(selectId)}">
-      <span class="ph" id="${id}-txt">${esc(placeholder)}</span><span class="car">&#9662;</span></button>
+      <span class="${cur?'':'ph'}" id="${id}-txt" data-ph="${esc(placeholder)}">${esc(cur?cur.label:placeholder)}</span><span class="car">&#9662;</span></button>
     <div class="lpsdd-panel" role="listbox">
-      <div class="lpsdd-srch"><input type="search" class="form-control" id="${id}-q" placeholder="Search people" autocomplete="off" oninput="_lpsddFilter('${id}',this.value)" onkeydown="_lpsddKey(event,'${id}')"></div>
-      <div class="lpsdd-list" id="${id}-list">${body||'<div class="lpsdd-empty">No one available to add.</div>'}</div>
+      <div class="lpsdd-srch"><input type="search" class="form-control" id="${id}-q" placeholder="${esc(search)}" autocomplete="off" oninput="_lpsddFilter('${id}',this.value)" onkeydown="_lpsddKey(event,'${id}')"></div>
+      <div class="lpsdd-list" id="${id}-list">${body||`<div class="lpsdd-empty">${esc(empty)}</div>`}<div class="lpsdd-empty lpsdd-nomatch" style="display:none">No matches</div></div>
       ${footer?`<div class="lpsdd-foot"><button type="button" class="lpsdd-opt" onclick="${footer.onclick}">${esc(footer.label)}</button></div>`:''}
     </div></div>`;
 }
@@ -12168,6 +12184,7 @@ function _lpsddFilter(id,v){
     while(n&&!n.classList.contains('lpsdd-grp')){ if(n.classList.contains('lpsdd-opt')&&n.style.display!=='none') any=true; n=n.nextElementSibling; }
     g.style.display=any?'':'none';
   });
+  const nm=list.querySelector('.lpsdd-nomatch'), opts=[...list.querySelectorAll('.lpsdd-opt')]; if(nm) nm.style.display=opts.length&&opts.every(o=>o.style.display==='none')?'':'none';
 }
 function _lpsddKey(e,id){
   if(e.key==='Escape'){ e.preventDefault(); _lpsddToggle(id); document.getElementById(id+'-trig')?.focus(); return; }
@@ -12181,7 +12198,7 @@ function _lpsddPick(id,value){
   const sel=document.getElementById(wrap.querySelector('.lpsdd-trig').dataset.select);
   const opt=[...wrap.querySelectorAll('.lpsdd-opt')].find(o=>o.dataset.v===value);
   const txt=document.getElementById(id+'-txt');
-  if(txt){ txt.textContent=opt?opt.textContent:value; txt.classList.remove('ph'); }
+  if(txt){ txt.textContent=opt?opt.textContent:(value||txt.dataset.ph||''); txt.classList.toggle('ph',!opt&&!value); }
   wrap.querySelectorAll('.lpsdd-opt').forEach(o=>o.classList.toggle('is-on',o.dataset.v===value));
   wrap.classList.remove('open');
   wrap.querySelector('.lpsdd-trig')?.setAttribute('aria-expanded','false');
@@ -12361,13 +12378,13 @@ function _lpAuditHtml(p){
   const ids=new Set(family.map(x=>x.id));
   const entries=AuditLog.all().filter(x=>x.module==='Learning Program'&&ids.has(x.entityId)).sort((a,b)=>(b.ts||'').localeCompare(a.ts||''));
   return `<div class="card lp-card" style="margin-top:16px"><div class="lp-card-hd"><span class="lp-card-t">Version history</span></div>
-    <table class="dash-tbl"><thead><tr><th>Program ID</th><th>Version</th><th>Effective dates</th><th>Status</th></tr></thead><tbody>${family.map(x=>`<tr><td><button class="btn btn-ghost btn-xs" onclick="lpOpen('${x.id}')">${esc(x.code||'—')}</button></td><td>${esc(_lpVerLabel(x))}</td><td>${Utils.formatDate(x.effectiveFrom)} – ${x.effectiveTo?Utils.formatDate(x.effectiveTo):'Present'}</td><td>${_lpStatusBadge(x)}</td></tr>`).join('')}</tbody></table>
+    <table class="dash-tbl"><thead><tr><th>Training ID</th><th>Version</th><th>Effective dates</th><th>Status</th></tr></thead><tbody>${family.map(x=>`<tr><td><button class="btn btn-ghost btn-xs" onclick="lpOpen('${x.id}')">${esc(x.code||'—')}</button></td><td>${esc(_lpVerLabel(x))}</td><td>${Utils.formatDate(x.effectiveFrom)} – ${x.effectiveTo?Utils.formatDate(x.effectiveTo):'Present'}</td><td>${_lpStatusBadge(x)}</td></tr>`).join('')}</tbody></table>
     ${(()=>{ const revs=family.flatMap(x=>(x.revisionHistory||[]).map(h=>({...h,code:x.code,version:x.version||'v1'}))).sort((a,b)=>(b.at||b.date||'').localeCompare(a.at||a.date||''));
       return `<div class="lp-card-hd" style="margin-top:22px"><span class="lp-card-t">Revision history</span></div>
       <div class="lp-muted" style="font-size:12px;margin-bottom:8px">Minor revisions change wording, timing or order within a version. Reports and KPIs stay grouped under the main version.</div>
       ${revs.length?`<table class="dash-tbl"><thead><tr><th>Revision</th><th>Date</th><th>By</th><th>Changed</th><th>Change note</th></tr></thead><tbody>${revs.map(h=>`<tr style="cursor:default"><td>${esc(h.label||`${h.version}.${h.revision}`)}</td><td>${h.date?Utils.formatDate(h.date):'—'}</td><td>${esc(h.byName||(h.by?_lpName(h.by):'—'))}</td><td>${esc((h.fields||[]).join(', ')||'—')}</td><td>${esc(h.note||'')}</td></tr>`).join('')}</tbody></table>`:'<p class="lp-muted">No minor revisions logged.</p>'}`; })()}
     <div class="lp-card-hd" style="margin-top:22px"><span class="lp-card-t">Audit log</span></div>
-    ${entries.length?`<table class="dash-tbl"><thead><tr><th>When</th><th>Actor</th><th>Program ID</th><th>Change</th></tr></thead><tbody>${entries.map(e=>`<tr><td>${esc(e.ts?new Date(e.ts).toLocaleString('en-PH'):'—')}</td><td>${esc(e.actorName)}</td><td>${esc(family.find(x=>x.id===e.entityId)?.code||'—')}</td><td>${esc(e.summary||e.action)}</td></tr>`).join('')}</tbody></table>`:'<p class="lp-muted">No audit entries for this program yet.</p>'}
+    ${entries.length?`<table class="dash-tbl"><thead><tr><th>When</th><th>Actor</th><th>Training ID</th><th>Change</th></tr></thead><tbody>${entries.map(e=>`<tr><td>${esc(e.ts?new Date(e.ts).toLocaleString('en-PH'):'—')}</td><td>${esc(e.actorName)}</td><td>${esc(family.find(x=>x.id===e.entityId)?.code||'—')}</td><td>${esc(e.summary||e.action)}</td></tr>`).join('')}</tbody></table>`:'<p class="lp-muted">No audit entries for this program yet.</p>'}
   </div>`;
 }
 function lpToggleStatus(id){
@@ -12382,7 +12399,7 @@ function lpToggleStatus(id){
   // v5.19q (2026-11-16, per Sandra): released to Live — all channels use the new flow.
   return _lpNewVersionDialogPv(p,nextDay);
   confirm$('Close program version',`<p>Choose what happens to <b>${Utils.esc(p.code)} ${Utils.esc(p.version)}</b>. Existing sessions remain linked to this version.${futureCount?` Review ${futureCount} linked upcoming session${futureCount===1?'':'s'} after the transition.`:''}</p>
-    <label style="display:block;margin:10px 0"><input type="radio" name="lp-close-type" value="replace" checked onchange="document.getElementById('lp-next-start').disabled=false;document.getElementById('lp-copy-content').disabled=false"> Create a new draft version with the same Program ID</label>
+    <label style="display:block;margin:10px 0"><input type="radio" name="lp-close-type" value="replace" checked onchange="document.getElementById('lp-next-start').disabled=false;document.getElementById('lp-copy-content').disabled=false"> Create a new draft version with the same Training ID</label>
     <label style="display:block;margin:4px 0 10px 24px;font-size:12.5px"><input type="checkbox" id="lp-copy-content" checked> Start from a copy of the current content (agenda, evaluations, resources, description and current contributors)</label>
     <label style="display:block;margin:10px 0"><input type="radio" name="lp-close-type" value="discontinue" onchange="document.getElementById('lp-next-start').disabled=true;document.getElementById('lp-copy-content').disabled=true"> Discontinue this program</label>
     <div class="lp-muted" style="font-size:12px;margin:6px 0 10px">Only small wording, timing or order changes? Cancel and use <b>Log Minor Revision</b> instead — it keeps reports grouped under the same version.</div>
@@ -12419,7 +12436,7 @@ function lpToggleStatus(id){
         renderLearningPrograms();
         toast('Save the draft to keep the copied training activities and agenda criteria.','info');
       }
-      toast(copy?'Draft version created from a copy of the current content. Make your changes, then publish it.':'Draft version created with the same Program ID. Fill in its details, then publish it.','success');
+      toast(copy?'Draft version created from a copy of the current content. Make your changes, then publish it.':'Draft version created with the same Training ID. Fill in its details, then publish it.','success');
     } else {
       if(await _lpPersist(id,{status:'inactive',effectiveTo:end,retirementReason:'discontinued'})){
         await AuditLog.record('update','Learning Program',id,`Discontinued ${p.code} ${p.version} on ${end}`);
@@ -12439,7 +12456,7 @@ function _lpNewVersionDialogPv(p,nextDay){
   const defStart=lastFuture&&lastFuture>=nextDay?_addDaysStr(lastFuture,1):nextDay;
   const toggle=`const r=document.querySelector('input[name=lp-close-type]:checked')?.value;document.getElementById('lp-pv-new').style.display=r==='replace'?'':'none';document.getElementById('lp-pv-disc').style.display=r==='replace'?'none':'';`;
   confirm$('New version or discontinue',`<p><b>${esc(p.code)} ${esc(p.version)}</b> stays Active and can still be scheduled while the new version is being prepared.</p>
-    <label style="display:block;margin:10px 0"><input type="radio" name="lp-close-type" value="replace" checked onchange="${toggle}"> Start a new draft version with the same Program ID</label>
+    <label style="display:block;margin:10px 0"><input type="radio" name="lp-close-type" value="replace" checked onchange="${toggle}"> Start a new draft version with the same Training ID</label>
     <div id="lp-pv-new" style="margin-left:24px">
       <label style="display:block;margin:4px 0 10px;font-size:12.5px"><input type="checkbox" id="lp-copy-content" checked> Start from a copy of the current content (agenda, evaluations, resources, description and current contributors)</label>
       <label class="form-label" for="lp-next-start">New version starts</label><input type="date" class="form-control" id="lp-next-start" value="${defStart}">
@@ -12927,7 +12944,7 @@ async function _lpSaveScoped(){
   }
   if(scope!=='revision') return;
   const title=(w.title||'').trim();
-  if(!title) return fail('Program Title is required.');
+  if(!title) return fail('Training Title is required.');
   if(LearningProgramDB.all().some(x=>x.id!==w.id&&x.programFamilyId!==(w.programFamilyId||w.id)&&(x.title||'').trim().toLowerCase()===title.toLowerCase())) return fail('A program with this title already exists.');
   const parts=Number(before.deliveryParts||1), agenda=[];
   _lpEnsureAgendaIds(w);   // v5.26: stable row ids before the rebuild
@@ -13005,7 +13022,7 @@ async function lpSaveDraft(afterCreate){
   if(_lpWorking&&_lpEditScope!=='full') return _lpSaveScoped();
   const p=_lpDraft||_lpWorking, isNew=!!_lpDraft, versionDraft=p.status==='draft'&&!isNew, title=p.title.trim();
   const fail=m=>{ _lpDraftError=m; renderLearningPrograms(); requestAnimationFrame(()=>lpViewProgramIssue(true)); };
-  if(!title) return fail('Program Title is required.');
+  if(!title) return fail('Training Title is required.');
   if(!versionDraft&&!p.categoryId) return fail('Category is required.');
   if(!versionDraft&&!p.deliveryType) return fail('Delivery Type is required.');
   if(!p.effectiveFrom) return fail('Effective From is required.');
@@ -13153,7 +13170,7 @@ function _lpFriendlyError(message){
 }
 function _lpErrorTargetSelector(message){
   const m=String(message||'');
-  if(m.startsWith('Program Title')) return '#lp-d-title';
+  if(m.startsWith('Training Title')) return '#lp-d-title';
   if(m.startsWith('Category')) return '#lp-d-cat';
   if(m.startsWith('Delivery Type')) return '#lp-d-type';
   if(m.startsWith('Effective From')) return '#lp-d-from';
@@ -13255,7 +13272,7 @@ function _lpWizardTitle(title){ document.getElementById('page-title').textConten
 function _lpTopbarHtml(p){
   if(_lpPublishedWorkspace(p)) return _lpPublishedActions(p);
   if(p?.id==='__draft__'||_lpWizOn(p)) return `<button type="button" class="btn btn-secondary" id="lp-wiz-help-toggle" aria-controls="lp-wiz-help" aria-haspopup="dialog" aria-expanded="false" onclick="lpWizToggleHelp(true)"><span class="lp-help-icon" aria-hidden="true">${_lpIc(LP_IC.help)}</span>Help</button>`;
-  return lpCanEdit()&&!_lpDetailId?`<button type="button" class="btn btn-primary" onclick="lpStartDraft()"><span aria-hidden="true" style="display:inline-flex">${_lpIc(LP_IC.plus)}</span>Add Learning Program</button>`:'';
+  return lpCanEdit()&&!_lpDetailId?`<button type="button" class="btn btn-primary" onclick="lpStartDraft()"><span aria-hidden="true" style="display:inline-flex">${_lpIc(LP_IC.plus)}</span>Create Training</button>`:'';
 }
 
 
@@ -13883,13 +13900,13 @@ const STABS=[
   {id:'audiences',   label:'Audiences',           key:Store.AUDIENCES, desc:'Target employee population or leadership level for a training session. Department is captured separately per attendee.', sing:'Audience'},
   {id:'departments', label:'Departments',         key:Store.DEPARTMENTS, desc:'Actual organizational department captured per attendee in the Attendance roster.', sing:'Department'},
   // v5.02 (2026-10-14, per Sandra): typed prerequisites saved from Learning Programs are reusable here.
-  {id:'lpprereqs',   label:'Prerequisites',       key:Store.LP_PREREQS, desc:'Reusable prerequisites for Learning Programs (e.g., "Regular employee"). Entries typed on a program are saved here. Prerequisite programs are picked from the Learning Library instead.', sing:'Prerequisite'},
+  {id:'lpprereqs',   label:'Prerequisites',       key:Store.LP_PREREQS, desc:'Reusable prerequisites for trainings (e.g., "Regular employee"). Entries typed on a program are saved here. Prerequisite programs are picked from the Learning Library instead.', sing:'Prerequisite'},
   // v5.04 (2026-10-15, per Sandra): methods tagged on each curriculum topic. Deactivate instead of deleting once used.
   // v5.37 (2026-12-17, per Sandra): page:true opens the full-width inline-editable list page
   // (renderListPage) instead of the drawer. Needs a LIST_PAGE_COLS spec for the same store key.
   // v5.54 (2026-12-18, per Sandra): which kinds of change are minor, major or not allowed at all.
   {id:'changerules', label:'Revision Rules',     key:Store.CHANGE_RULES, page:true, desc:'What happens when someone edits a published training: a minor revision (v1.1), a new version that goes through review, or nothing at all because the field is locked. Grouped by the part of the training being changed.', sing:'Revision Rule'},
-  {id:'lpmethods',  label:'Learning Methods',    key:Store.LEARNING_METHODS, page:true, desc:'Methods tagged on Learning Program curriculum topics (e.g., Presentation, Role Play). Each method sets the Kirkpatrick level its Training Design rows measure at, which phases offer it, and whether its time counts as learning time. Methods already used on a program can be renamed or deactivated, not deleted.', sing:'Learning Method'}
+  {id:'lpmethods',  label:'Learning Methods',    key:Store.LEARNING_METHODS, page:true, desc:'Methods tagged on training topics (e.g., Presentation, Role Play). Each method sets the Kirkpatrick level its Training Design rows measure at, which phases offer it, and whether its time counts as learning time. Methods already used on a program can be renamed or deactivated, not deleted.', sing:'Learning Method'}
 ];
 let activeSettingsSection='lists'; // 'lists' | 'backup'
 let _settingsDrawerTabId=null;     // which STABS.id is currently open in the drawer, or null
@@ -15576,7 +15593,7 @@ function _tdMsOptions(kind){
   TrSessionDB.all().forEach(s=>{ const k=_tdProgKey(s); if(k==='none'){ none=true; return; } const p=LearningProgramDB.byId(s.programId), was=m.get(k); if(!was||String(p.version||'').localeCompare(String(was.version||''),undefined,{numeric:true})>0) m.set(k,p); });
   return [...[...m].map(([k,p])=>[k,p.title||p.code||'Untitled']).sort(byName),...(none?[['none','Not linked to a program']]:[])];
 }
-const TD_MS={program:'Learning Program',dept:'Department',person:'Facilitator',status:'Status'};
+const TD_MS={program:'Training Title',dept:'Department',person:'Facilitator',status:'Status'};
 function _tdMsLabel(kind){
   const v=tdF[kind]==='all'?[]:String(tdF[kind]).split(',').filter(Boolean);
   return !v.length?TD_MS[kind]:v.length>1?`${TD_MS[kind]}: ${v.length}`:(_tdMsOptions(kind).find(o=>o[0]===v[0])||[,'1 selected'])[1];
@@ -17179,7 +17196,7 @@ function _tdExportSLA(s,today){
   return {due,sent:'',days:'',result:overdue?'Overdue – not submitted':(end&&_tdExportDate(end)<=today?'Pending – within SLA':'Not yet due')};
 }
 function _tdExportData(rows){
-  const header=['Session ID','Learning Program ID','Version','Batch','Program Title','Delivery Type','Trainer / Owner',
+  const header=['Session ID','Training ID','Version','Batch','Training Title','Delivery Type','Trainer / Owner',
     'Start Date','End Date','Duration (Hours)','Session Status','Post-Delivery Status','Report Due Date','Report SLA Date','Working Days to Submit','Report SLA'];
   const today=new Date(); today.setHours(0,0,0,0);
   const statusLabel=_tdStatusLabel;
@@ -17411,7 +17428,7 @@ function _rpPptBuild(P,D){
   const X0=3.3, W=6.45;
   s.addShape(P.shapes.RECTANGLE,{x:X0,y:0.42,w:0.06,h:0.52,fill:{color:GREEN},line:{color:GREEN}});
   T('Training Timeline',{x:X0+0.16,y:0.38,w:W-0.2,h:0.34,fontFace:H,fontSize:18,color:INK});
-  T(`Key learning programs and delivery schedule, Wk ${D.weeks[0].n} to Wk ${D.weeks[9].n}`,{x:X0+0.16,y:0.72,w:W-0.2,h:0.22,fontFace:B,fontSize:9,color:GRAY});
+  T(`Key trainings and delivery schedule, Wk ${D.weeks[0].n} to Wk ${D.weeks[9].n}`,{x:X0+0.16,y:0.72,w:W-0.2,h:0.22,fontFace:B,fontSize:9,color:GRAY});
   // table
   const ty=1.15, hh=0.44, nameW=2.1, ownW=0.55, cw=(W-nameW-ownW)/10;
   const rows=D.rows.length?D.rows:[{title:'No sessions in this window',sub:'',owner:'',wk:{},empty:true}];
@@ -17422,7 +17439,7 @@ function _rpPptBuild(P,D){
   s.addShape(P.shapes.RECTANGLE,{x:wx(1),y:ty+hh,w:cw,h:rh*rows.length,fill:{color:'E8F0FB'},line:{type:'none'}});
   // header
   s.addShape(P.shapes.RECTANGLE,{x:X0,y:ty,w:nameW,h:hh,fill:{color:NAVY},line:{color:NAVY}});
-  T('Learning Program',{x:X0+0.1,y:ty,w:nameW-0.12,h:hh,fontFace:H,fontSize:9,color:'FFFFFF',valign:'middle'});
+  T('Training Title',{x:X0+0.1,y:ty,w:nameW-0.12,h:hh,fontFace:H,fontSize:9,color:'FFFFFF',valign:'middle'});
   s.addShape(P.shapes.RECTANGLE,{x:X0+nameW,y:ty,w:ownW,h:hh,fill:{color:'E8EDF4'},line:{color:LINE,width:0.5}});
   T('Owner',{x:X0+nameW,y:ty,w:ownW,h:hh,fontFace:H,fontSize:8.5,color:NAVY,align:'center',valign:'middle'});
   D.weeks.forEach((wk,i)=>{ const x=wx(i);
@@ -17464,13 +17481,13 @@ function renderLdReports(){
   let D; try{ D=_rpBuildData(_rpWeek); }catch(e){ console.error(e); root.innerHTML='<div class="card" style="padding:20px">Could not build the report.</div>'; return; }
   const esc=Utils.esc, chip=(c,t)=>`<span style="display:inline-block;min-width:22px;padding:1px 7px;border-radius:10px;background:${c};color:#fff;font-weight:600;font-size:11px;text-align:center">${t}</span>`;
   const col=['#2E7D5B','#2F6DB5','#D08A2E'];
-  const tbl=D.rows.length?`<div class="eval-tbl-wrap"><table class="eval-tbl" style="font-size:12px"><tr><th style="min-width:200px">Learning Program</th><th>Owner</th>${D.weeks.map((w,i)=>`<th style="text-align:center;${i===0?'background:#e3f1e7;':i===1?'background:#d9e6f7;':''}">Wk ${w.n}<div style="font-weight:400;font-size:10.5px;color:var(--text3)">${esc(w.r)}</div></th>`).join('')}</tr>${D.rows.map(r=>`<tr><td><b>${esc(r.title)}${r.n>1&&!r.other?` (${r.n})`:''}</b><div style="font-size:11px;color:var(--text3)">${esc(r.sub||'')}${r.cov?` · ${esc(r.cov)} · ${esc(r.dur)}${r.n>1?' per session':''}`:''}</div></td><td style="font-size:11.5px;color:var(--text2)">${esc(r.owner||'')}</td>${D.weeks.map((w,i)=>`<td style="text-align:center;${i===0?'background:#f3faf5;':i===1?'background:#f1f6fd;':''}">${r.wk[i]?chip(col[Math.min(i,2)],r.wk[i]):''}</td>`).join('')}</tr>`).join('')}</table></div>`
+  const tbl=D.rows.length?`<div class="eval-tbl-wrap"><table class="eval-tbl" style="font-size:12px"><tr><th style="min-width:200px">Training Title</th><th>Owner</th>${D.weeks.map((w,i)=>`<th style="text-align:center;${i===0?'background:#e3f1e7;':i===1?'background:#d9e6f7;':''}">Wk ${w.n}<div style="font-weight:400;font-size:10.5px;color:var(--text3)">${esc(w.r)}</div></th>`).join('')}</tr>${D.rows.map(r=>`<tr><td><b>${esc(r.title)}${r.n>1&&!r.other?` (${r.n})`:''}</b><div style="font-size:11px;color:var(--text3)">${esc(r.sub||'')}${r.cov?` · ${esc(r.cov)} · ${esc(r.dur)}${r.n>1?' per session':''}`:''}</div></td><td style="font-size:11.5px;color:var(--text2)">${esc(r.owner||'')}</td>${D.weeks.map((w,i)=>`<td style="text-align:center;${i===0?'background:#f3faf5;':i===1?'background:#f1f6fd;':''}">${r.wk[i]?chip(col[Math.min(i,2)],r.wk[i]):''}</td>`).join('')}</tr>`).join('')}</table></div>`
     :'<div style="font-size:13px;color:var(--text3);padding:12px 0">No sessions completed last week or scheduled in the next 9 weeks.</div>';
   const kpi=(n,l,c)=>`<div style="flex:1;min-width:140px;border:1px solid var(--border-lt);border-radius:10px;padding:10px 14px"><div style="font-size:22px;font-weight:700;color:${c}">${n}</div><div style="font-size:11.5px;color:var(--text3)">${l}</div></div>`;
   root.innerHTML=`<div class="card" style="padding:18px 20px">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:14px">
       <div><div style="font-weight:700;font-size:15px">Weekly Training Delivery &amp; Outlook</div>
-        <div style="font-size:12px;color:var(--text3);margin-top:2px">One PowerPoint slide: sessions completed last week, this week, and the next 8 weeks, by learning program. Weeks run Monday–Sunday.</div></div>
+        <div style="font-size:12px;color:var(--text3);margin-top:2px">One PowerPoint slide: sessions completed last week, this week, and the next 8 weeks, by training. Weeks run Monday–Sunday.</div></div>
       <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
         <label style="font-size:11.5px;color:var(--text3)">Report week (this week)<input type="week" id="rp-week" class="form-control" style="font-size:13px;padding:5px 8px" value="${esc(_rpWeek)}" onchange="_rpWeek=this.value||_rpWeekInputVal(_todayStr());renderLdReports()"></label>
         <button class="btn btn-primary btn-sm" id="rp-dl-btn" onclick="rpDownloadWeekly()">⇩ Download PowerPoint</button>
@@ -18780,7 +18797,7 @@ async function _tdCreateFromTypePick(deliveryType,programId=''){
   try{
     const program=programId?LearningProgramDB.byId(programId):null;
     const compatible=program&&(['SLT','Self-led'].includes(program.deliveryType)?deliveryType==='Self-led':program.deliveryType==='VILT'?deliveryType==='VILT':['ILT','ILT/VILT','Blended'].includes(program.deliveryType)&&deliveryType==='ILT');
-    if(programId&&(!compatible||program.status!=='active')) throw new Error('Choose an active Learning Program compatible with this session type.');
+    if(programId&&(!compatible||program.status!=='active')) throw new Error('Choose an active training compatible with this session type.');
     const template=program?.checklistTemplateId?ChecklistTemplateDB.byId(program.checklistTemplateId):null;
     const programEval=program?_lpEvalConfig(program):null;
     const programDeliveryPlan=program?_tdLinkedDeliveryPlan({},program):[];
@@ -23237,8 +23254,8 @@ function _tddSessionInfoViewContent(s,ownerType,personLabel,personName){
     const checklistName=s.checklistTemplateId===CKTPL_NONE_SENTINEL?'No Checklist Required':ChecklistTemplateDB.byId(s.checklistTemplateId)?.title||'—';
     return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><strong>1. Program Information</strong>${_tdCanEditSession(s)?'<button class="btn btn-secondary btn-sm" onclick="tdDetailToggleEdit()">Edit Session</button>':''}</div>
       <div style="${gridStyle}">
-        ${_tddInfoBlock('filetext','var(--sky)','Program ID',Utils.esc(program?.code||'—'))}
-        ${_tddInfoBlock('filetext','var(--sky)','Program Title',Utils.esc(s.trainingProgram||'—'))}
+        ${_tddInfoBlock('filetext','var(--sky)','Training ID',Utils.esc(program?.code||'—'))}
+        ${_tddInfoBlock('filetext','var(--sky)','Training Title',Utils.esc(s.trainingProgram||'—'))}
         ${_tddInfoBlock('target','#64748b','Format',Utils.esc(modalityLabel))}
         ${_tddInfoBlock('clock','var(--amber)','Total Program Duration',_tdDurationLabel(s))}
         ${_tddInfoBlock('list','#7c3aed','Category',Utils.esc(s.category||'—'))}
@@ -23268,7 +23285,7 @@ function _tddSessionInfoViewContent(s,ownerType,personLabel,personName){
     return editOrLockHeader+`
       <div style="${row1Style}">
         ${_tddInfoBlock('target','#64748b','Format',Utils.esc(modalityLabel))}
-        ${_tddInfoBlock('filetext','var(--sky)','Program Title',Utils.esc(s.trainingProgram||'—'))}
+        ${_tddInfoBlock('filetext','var(--sky)','Training Title',Utils.esc(s.trainingProgram||'—'))}
         ${_tddInfoBlock('calendar','var(--amber)','Date'+(_tdShowsDateRange(s.deliveryType)?' / Period':'')+' & Time',_tdDateCell(s))}
         ${_tddInfoBlock('clock','var(--amber)',s.durationBasis==='total'?'Total Program Duration':'Duration (in Hours)',_tdDurationLabel(s))}
         ${_tddInfoBlock('check','#64748b','Status',_tdStatusBadge(_tdStatus(s)))}
@@ -23298,7 +23315,7 @@ function _tddSessionInfoViewContent(s,ownerType,personLabel,personName){
     return editOrLockHeader+`
     <div style="${row1Style}">
       ${_tddInfoBlock('target','#64748b','Format',Utils.esc(modalityLabel))}
-      ${_tddInfoBlock('filetext','var(--sky)','Program Title',Utils.esc(s.trainingProgram||'—'))}
+      ${_tddInfoBlock('filetext','var(--sky)','Training Title',Utils.esc(s.trainingProgram||'—'))}
       ${_tddInfoBlock('calendar','var(--amber)','Date'+(_tdShowsDateRange(s.deliveryType)?' / Period':'')+' & Time',_tdDateCell(s))}
       ${_tddInfoBlock('clock','var(--amber)',s.durationBasis==='total'?'Total Program Duration':'Duration (in Hours)',_tdDurationLabel(s))}
       ${_tddInfoBlock('check','#64748b','Status',_tdStatusBadge(_tdStatus(s)))}
@@ -23348,7 +23365,7 @@ function _tddSessionInfoViewContent(s,ownerType,personLabel,personName){
   return editOrLockHeader+`
     <div style="${row1Style}">
       ${_tddInfoBlock('target','#64748b','Format',Utils.esc(modalityLabel))}
-      ${_tddInfoBlock('filetext','var(--sky)','Program Title',Utils.esc(s.trainingProgram||'—'))}
+      ${_tddInfoBlock('filetext','var(--sky)','Training Title',Utils.esc(s.trainingProgram||'—'))}
       ${_tddInfoBlock('calendar','var(--amber)','Date'+(_tdShowsDateRange(s.deliveryType)?' / Period':'')+' & Time',_tdDateCell(s))}
       ${_tddInfoBlock('clock','var(--amber)',s.durationBasis==='total'?'Total Program Duration':'Duration (in Hours)',_tdDurationLabel(s))}
       ${_tddInfoBlock('check','#64748b','Status',_tdStatusBadge(_tdStatus(s)))}
@@ -23997,7 +24014,7 @@ function _tdUsesLinkedProgramOverview(s){
 function _tdMappedProgramRef(s){
   if(!_tdIsHistoricalMappedSession(s)) return '';
   const p=LearningProgramDB.byId(s.programId); if(!p) return '';
-  return `<div style="margin:-6px 0 14px;font-size:12px;color:var(--text3)">Counted under <b style="color:var(--text2)">${Utils.esc(p.code||'Learning Program')} · ${Utils.esc(p.version||'v1')}</b> as a mapped implementation · <a href="javascript:void(0)" onclick="showView('learning-programs');lpOpen('${Utils.esc(p.id)}')" style="color:var(--pri);text-decoration:none;font-weight:600">View program →</a></div>`;
+  return `<div style="margin:-6px 0 14px;font-size:12px;color:var(--text3)">Counted under <b style="color:var(--text2)">${Utils.esc(p.code||'Training')} · ${Utils.esc(p.version||'v1')}</b> as a mapped implementation · <a href="javascript:void(0)" onclick="showView('learning-programs');lpOpen('${Utils.esc(p.id)}')" style="color:var(--pri);text-decoration:none;font-weight:600">View program →</a></div>`;
 }
 
 /* v5.75 (2026-12-22, per Sandra: Program Details "is too plain, what else can we show here"): what booking this
@@ -24056,7 +24073,7 @@ function _tdLinkedProgramSummaryCard(s,condensed=false){
     return `<section class="card" style="padding:18px 20px" aria-labelledby="td-ilt-program-title">
       <div class="td-hh" style="margin-bottom:14px">${_tdHeadIcon('layers','blue')}<h3 id="td-ilt-program-title" style="font-size:15px;margin:0">Program Details</h3></div>
       <div class="td-ilt-program-fields">
-        <div><small>Learning Program Category</small><strong>${Utils.esc(category)}</strong></div>
+        <div><small>Training Category</small><strong>${Utils.esc(category)}</strong></div>
         <div><small>Program Resources</small>${folder?`<a class="lp-resource-link" href="${Utils.esc(folder)}" target="_blank" rel="noopener noreferrer">Open program folder ↗</a>`:'No folder linked'}</div>
         <div><small>Program Structure</small><strong>${plan.length} Delivery Part${plan.length===1?'':'s'} · ${topicCount} Topic${topicCount===1?'':'s'}</strong></div>
         <div><small>Evaluations Applied</small><div style="display:flex;gap:5px;flex-wrap:wrap">${evalChips}</div></div>
@@ -24065,7 +24082,7 @@ function _tdLinkedProgramSummaryCard(s,condensed=false){
   }
   const checklistName=s.checklistTemplateId===CKTPL_NONE_SENTINEL?'No checklist required':ChecklistTemplateDB.byId(s.checklistTemplateId)?.title||ChecklistTemplateDB.byId(p?.checklistTemplateId)?.title||'No default checklist';
   return `<div class="card" style="padding:18px 20px;height:100%;box-sizing:border-box;text-align:left">
-    <div style="font-weight:700;font-size:15px;margin-bottom:16px;text-align:left">${Utils.esc(p?.title||s.trainingProgram||'Learning Program')}</div>
+    <div style="font-weight:700;font-size:15px;margin-bottom:16px;text-align:left">${Utils.esc(p?.title||s.trainingProgram||'Training')}</div>
     <div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(220px,.9fr);gap:20px;align-items:start;text-align:left">
       <div style="text-align:left">
         <div style="font-size:12px;color:var(--text3);margin-bottom:12px;text-align:left">${Utils.esc(p?.code||'—')} · ${Utils.esc(_lpSessionVerLabel(s,LearningProgramDB.byId(s.programId))||p?.version||'v1')}${(()=>{const cr=_lpCreditedContributors(s);return cr.length?` · Credited: ${Utils.esc(cr.map(c=>_lpName(c.profileId)+(_lpContribWork(c).length?' ('+_lpContribWork(c).map(k=>LP_WORK.find(y=>y[0]===k)[1]).join(' + ')+')':'')).join(', '))}`:'';})()}</div>
@@ -24209,7 +24226,7 @@ function _tdLinkedSessionInfoCard(s,editing,iltLayout=false){
     <div style="font-weight:700;font-size:15px;margin-bottom:16px">Session Information</div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px">
       ${field('Session ID',`<input class="form-control" style="${small};background:#f1f5f9" value="${Utils.esc(s.code||s.id||'')}" readonly>`)}
-      ${field('Batch',`<input class="form-control" style="${small};background:#f1f5f9" value="${Utils.esc(s.batchNo||'Assigned when saved')}" readonly title="Generated automatically as YYYY-### per Learning Program and delivery year"><div style="font-size:10px;color:var(--text3);margin-top:4px">Auto-generated per program and delivery year.</div>`)}
+      ${field('Batch',`<input class="form-control" style="${small};background:#f1f5f9" value="${Utils.esc(s.batchNo||'Assigned when saved')}" readonly title="Generated automatically as YYYY-### per training and delivery year"><div style="font-size:10px;color:var(--text3);margin-top:4px">Auto-generated per program and delivery year.</div>`)}
       ${statusControl}
       ${deliveryMethod}
       ${venueControl}
@@ -24261,7 +24278,7 @@ function _tdLinkedWorkflowTiles(s){
   if(hasTab('trainer-eval')) workflowTiles.push(tile('star','Trainer Evaluation',evalStatus,'Optional facilitator evaluation. Record it when applicable; it does not block Delivery Complete or Fully Closed.','trainer-eval','Open Evaluation','#db2777'));
   const workflowCols=Math.min(Math.max(workflowTiles.length,1),6);
   return `<div class="card" style="padding:18px 20px;margin-top:16px">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px"><div><div style="font-weight:700;font-size:15px">Session Workflow</div><div style="font-size:11.5px;color:var(--text3);margin-top:2px">Only steps that apply to this session's Learning Program are shown. Trainer Evaluation stays separate and optional.</div></div></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px"><div><div style="font-weight:700;font-size:15px">Session Workflow</div><div style="font-size:11.5px;color:var(--text3);margin-top:2px">Only steps that apply to this session's training are shown. Trainer Evaluation stays separate and optional.</div></div></div>
     <div class="td-linked-workflow-grid" style="display:grid;grid-template-columns:repeat(${workflowCols},minmax(0,1fr));gap:10px">
       ${workflowTiles.join('')}
     </div>
@@ -24654,7 +24671,7 @@ function _tdTrainingPlanCard(s,design=false){
     +(checks.length?`<tr class="td-plan-part"><td colspan="${cols.length}">Evaluations during the session</td></tr>${checks.map(x=>evalRow('during',x,++no,parts.length===1?partDate(0):'')).join('')}`:'');
   const time=_lpDesignTime(p);
   return `<section class="${design?'':'card '}td-plan${design?' is-page':''}" aria-label="Training Design">
-    ${design?'':`<div class="td-plan-hd td-hh">${_tdHeadIcon('list','blue')}<div><h3 id="td-plan-title">Training Plan</h3><div class="td-plan-sub">${esc(p.code||'Learning Program')} · ${esc(p.version||'v1')} · ${_tdActCanEdit(s)?'Mark activities and adjust dates for this batch. The design itself is edited in the Learning Library.':'View only. The design is edited in the Learning Library.'}</div></div></div>
+    ${design?'':`<div class="td-plan-hd td-hh">${_tdHeadIcon('list','blue')}<div><h3 id="td-plan-title">Training Plan</h3><div class="td-plan-sub">${esc(p.code||'Training')} · ${esc(p.version||'v1')} · ${_tdActCanEdit(s)?'Mark activities and adjust dates for this batch. The design itself is edited in the Learning Library.':'View only. The design is edited in the Learning Library.'}</div></div></div>
     ${_tdTrackStrip(s)}`}
     ${full?`<div class="td-plan-sum"><div><small>Scheduled Session</small><b>${dur(time.during)}</b></div><div><small>Total Learning Time</small><b>${dur(time.net)}</b></div><div class="lp-dsum-alloc">${_lpAllocationHtml(p)}</div></div>
     ${_tdPlanBox('green','target','Learning Objectives',`${nTlo} TLO${nTlo===1?'':'s'} · ${nElo} ELO${nElo===1?'':'s'}`,objectives?`<div class="td-plan-obj">${objectives}</div>`:'')}
@@ -25268,7 +25285,7 @@ function _tddSessionInfoEditContent(s,ownerType){
   const smallInput=`style="${smallInputStyle}"`;
   const gridStyle='display:grid;grid-template-columns:repeat(4,1fr);gap:18px 12px';
   const programSession=s.programLinkOrigin==='program_selection'&&!!s.programId;
-  const titleField=label=>_tddInfoBlockEdit('filetext','var(--sky)',label,`<input type="text" id="tdd-program" class="form-control" ${smallInput} value="${Utils.esc(s.trainingProgram||'')}" ${programSession?'readonly style="background:#f1f5f9" title="Set by Learning Program"':''}>`);
+  const titleField=label=>_tddInfoBlockEdit('filetext','var(--sky)',label,`<input type="text" id="tdd-program" class="form-control" ${smallInput} value="${Utils.esc(s.trainingProgram||'')}" ${programSession?'readonly style="background:#f1f5f9" title="Set by the training"':''}>`);
   // Field-order redesign (2026-08-19, per Sandra, alongside the Tentative status): Row 1 is now
   // IDENTICAL across every delivery type -- Format, Title, Date, Duration, Status -- because those
   // are exactly the fields required to save a Tentative (pencil-booked) session. Everything else
@@ -25299,7 +25316,7 @@ function _tddSessionInfoEditContent(s,ownerType){
       <button class="btn btn-primary btn-sm" id="tdd-save-btn" onclick="tdDetailSave()">Save</button>
       <button class="btn btn-secondary btn-sm" onclick="tdDetailCancelEdit()">Cancel</button>
     </div>`;
-  const formatField=_tddInfoBlockEdit('target','#64748b','Format',`<select id="tdd-type" class="form-control" ${smallInput} ${programSession?'disabled title="Set by Learning Program"':''} onchange="_tddToggleTypeFields()">
+  const formatField=_tddInfoBlockEdit('target','#64748b','Format',`<select id="tdd-type" class="form-control" ${smallInput} ${programSession?'disabled title="Set by the training"':''} onchange="_tddToggleTypeFields()">
         <option value="ILT" ${s.deliveryType==='ILT'?'selected':''}>ILT</option>
         ${s.deliveryType==='VILT'?`<option value="VILT" selected>VILT</option>`:''}
         <option value="Self-led" ${s.deliveryType==='Self-led'?'selected':''}>Self-led</option>
@@ -25307,7 +25324,7 @@ function _tddSessionInfoEditContent(s,ownerType){
         <option value="Ad-hoc" ${s.deliveryType==='Ad-hoc'?'selected':''}>Ad-hoc</option>
       </select>`);
   const modalityField=_tddInfoBlockEdit('target','#0891b2','Delivery Method',`<select id="tdd-modalityid" class="form-control" ${smallInput}><option value="">— Select —</option></select>`,'tdd-modalityid-wrap');
-  const categoryField=_tddInfoBlockEdit('list','#7c3aed','Category',`<select id="tdd-category" class="form-control" ${smallInput} ${programSession?'disabled title="Set by Learning Program"':''}><option value="">— Select —</option>${_categoryOptionNames(s.category).map(c=>`<option value="${Utils.esc(c)}" ${s.category===c?'selected':''}>${Utils.esc(c)}</option>`).join('')}</select>`);
+  const categoryField=_tddInfoBlockEdit('list','#7c3aed','Category',`<select id="tdd-category" class="form-control" ${smallInput} ${programSession?'disabled title="Set by the training"':''}><option value="">— Select —</option>${_categoryOptionNames(s.category).map(c=>`<option value="${Utils.esc(c)}" ${s.category===c?'selected':''}>${Utils.esc(c)}</option>`).join('')}</select>`);
   const venueField=_tddInfoBlockEdit('mappin','var(--red)','<span id="tdd-venue-label">Venue</span>',`<select id="tdd-venue" class="form-control" ${smallInput} onchange="_toggleVenueOtherWrap('tdd')"><option value="">— Select Venue —</option></select><div class="hidden" id="tdd-venue-other-wrap" style="margin-top:6px"><input type="text" id="tdd-venue-other" class="form-control" ${smallInput} placeholder="Enter venue/platform name"></div>`);
   // Specific Dates (2026-08-19/20, per Sandra): a new Date-mode toggle, only offered where
   // _tdShowsDateRange is true (ILT, Self-led, External) -- VILT/Ad-hoc keep the single plain
@@ -25343,7 +25360,7 @@ function _tddSessionInfoEditContent(s,ownerType){
         </div>
       </div>`:''}`);
   const durationLabelInitial=programSession?'Total Program Duration (HH.MM)':(showsDateRange&&dateModeInitial==='specific')?'Hours per Day':'Duration (in Hours)';
-  const durationField=_tddInfoBlockEdit('clock','var(--amber)',`<span id="tdd-duration-label">${durationLabelInitial}</span>`,programSession?`<input type="text" id="tdd-duration" class="form-control" ${smallInput} value="${s.durationHours==null?'':Utils.esc(_lpHoursDisplay(Math.round(Number(s.durationHours)*60)))}" readonly style="background:#f1f5f9" title="Total from the Learning Program agenda"><div id="tdd-hours-total" style="font-size:9.5px;color:var(--text3);margin-top:2px">${Utils.esc(_tddProgramDurationHelp(s,_tddDateMode,_tddSpecificDates))}</div>`:`<input type="number" id="tdd-duration" class="form-control" ${smallInput} min="0" step="0.5" value="${s.durationHours??''}" oninput="_tddUpdateHoursTotal()"><div id="tdd-hours-total" style="font-size:9.5px;color:var(--text3);margin-top:2px">${Utils.esc(_tddHoursTotalText(s.durationHours,_tddSpecificDates.length,showsDateRange&&dateModeInitial==='specific'))}</div>`);
+  const durationField=_tddInfoBlockEdit('clock','var(--amber)',`<span id="tdd-duration-label">${durationLabelInitial}</span>`,programSession?`<input type="text" id="tdd-duration" class="form-control" ${smallInput} value="${s.durationHours==null?'':Utils.esc(_lpHoursDisplay(Math.round(Number(s.durationHours)*60)))}" readonly style="background:#f1f5f9" title="Total from the training agenda"><div id="tdd-hours-total" style="font-size:9.5px;color:var(--text3);margin-top:2px">${Utils.esc(_tddProgramDurationHelp(s,_tddDateMode,_tddSpecificDates))}</div>`:`<input type="number" id="tdd-duration" class="form-control" ${smallInput} min="0" step="0.5" value="${s.durationHours??''}" oninput="_tddUpdateHoursTotal()"><div id="tdd-hours-total" style="font-size:9.5px;color:var(--text3);margin-top:2px">${Utils.esc(_tddHoursTotalText(s.durationHours,_tddSpecificDates.length,showsDateRange&&dateModeInitial==='specific'))}</div>`);
   // L3 (Kirkpatrick Behavior) Evaluation (2026-09-14, per Sandra): established at Day-1 session
   // creation, same section as Assessments -- opt-in checkbox + which method(s) will be used
   // (any combination, or just one; see _TDL3_METHOD_LABELS). Only offered where Assessments is
@@ -25402,10 +25419,10 @@ function _tddSessionInfoEditContent(s,ownerType){
     const trainerField=_tddInfoBlockEdit('user','var(--sky)','Facilitator',`<select id="tdd-trainer" class="form-control ${isGuestOnEntry?'hidden':''}" ${smallInput} onchange="_tddTrainerSelectChange()"><option value="">— Select —</option></select><div id="tdd-guest-name-wrap" class="${isGuestOnEntry?'':'hidden'}"><input id="tdd-guest-name" class="form-control" value="${Utils.esc(s.guestTrainerName||'')}" placeholder="Guest Facilitator"><button type="button" class="btn btn-ghost btn-xs" onclick="_tddClearGuestTrainer()">Choose from list</button></div>`,'tdd-trainer-wrap');
     const cofacField=_tddInfoBlockEdit('users','#7c3aed','Co-Facilitator',`<select id="tdd-cofacilitator" class="form-control ${isGuestCofacOnEntry?'hidden':''}" ${smallInput} onchange="_tddCofacSelectChange()"><option value="">— None —</option></select><div id="tdd-cofacilitator-guest-wrap" class="${isGuestCofacOnEntry?'':'hidden'}"><input id="tdd-cofacilitator-guest-name" class="form-control" value="${Utils.esc(s.coFacilitatorGuestName||'')}" placeholder="Guest Co-Facilitator"><button type="button" class="btn btn-ghost btn-xs" onclick="_tddClearCofacGuest()">Choose from list</button></div>`,'tdd-cofacilitator-wrap');
     const checklistName=s.checklistTemplateId===CKTPL_NONE_SENTINEL?'No Checklist Required':ChecklistTemplateDB.byId(s.checklistTemplateId)?.title||'—';
-    return `<div style="font-weight:700;font-size:14.5px;margin-bottom:14px">1. Program Information <span style="font-size:11px;color:var(--text3);font-weight:400">Pulled from the Learning Program · read only</span></div>
+    return `<div style="font-weight:700;font-size:14.5px;margin-bottom:14px">1. Program Information <span style="font-size:11px;color:var(--text3);font-weight:400">Pulled from the training · read only</span></div>
       <div style="${gridStyle}">
-        ${_tddInfoBlockEdit('filetext','var(--sky)','Program ID',readonly(program?.code||''))}
-        ${titleField('Program Title')}
+        ${_tddInfoBlockEdit('filetext','var(--sky)','Training ID',readonly(program?.code||''))}
+        ${titleField('Training Title')}
         ${formatField}
         ${durationField}
         ${categoryField}
@@ -25429,7 +25446,7 @@ function _tddSessionInfoEditContent(s,ownerType){
     return header+`
     <div style="${row1Style}">
       ${formatField}
-      ${titleField('Program Title')}
+      ${titleField('Training Title')}
       ${dateField}
       ${durationField}
       ${statusField}
@@ -25455,7 +25472,7 @@ function _tddSessionInfoEditContent(s,ownerType){
     return header+`
     <div style="${row1Style}">
       ${formatField}
-      ${titleField('Program Title')}
+      ${titleField('Training Title')}
       ${dateField}
       ${durationField}
       ${statusField}
@@ -25527,7 +25544,7 @@ function _tddSessionInfoEditContent(s,ownerType){
   return header+`
     <div style="${row1Style}">
       ${formatField}
-      ${titleField('Program Title')}
+      ${titleField('Training Title')}
       ${dateField}
       ${durationField}
       ${statusField}
@@ -25580,7 +25597,7 @@ function _tddHoursTotalText(perDay,n,active){
   return n>0?`${n} day${n!==1?'s':''} selected`:'Add session dates below';
 }
 function _tddProgramDurationHelp(s,mode,dates){
-  if(s.durationHours==null) return 'Program duration is missing. Check the Learning Program agenda.';
+  if(s.durationHours==null) return 'Program duration is missing. Check the training agenda.';
   if(s.deliveryPlan?.length) return `Total from the agenda. ${s.deliveryPlan.map((part,i)=>`Part ${i+1}: ${_lpHoursDisplay(Number(part.minutes)||0)} hours`).join(' · ')}.`;
   const days=mode==='specific'?dates.length:_tdSessionDayList({...s,dateMode:'range',trainingDate:document.getElementById('tdd-date')?.value||s.trainingDate,endDate:document.getElementById('tdd-enddate')?.value||null}).length;
   if(days>1) return `Total for the entire program; calendar hours are evenly allocated across ${days} selected days (${+(Number(s.durationHours)/days).toFixed(2)} hours per day).`;
@@ -31950,7 +31967,7 @@ function _cpFormHtml(id,q){
   return `<div id="cp-form" class="mp-pdp" style="margin-top:10px"><div style="font-weight:700;margin-bottom:8px">${id==='new'?(admin?'Add commitment':'Propose commitment (Sandra approves)'):'Edit commitment'}</div>
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">
       ${f('Title',`<input id="cp-title" class="form-control" value="${esc(x.title||'')}">`,2)}${f('Quarter',`<input id="cp-period" class="form-control" value="${esc(x.periodKey||q)}" placeholder="2026-Q4">`)}${f('Owner',`<select id="cp-owner" class="form-control"><option value="">—</option>${people.map(u=>`<option value="${u.id}"${u.id===x.ownerId?' selected':''}>${esc(u.firstName+' '+u.lastName)}</option>`).join('')}</select>`)}
-      ${f('Linked Learning Program',`<select id="cp-program" class="form-control" onchange="_cpProgramChanged()"><option value="">— none —</option>${progs.map(p=>`<option value="${p.id}"${p.id===x.programId?' selected':''}>${esc(p.code+' · '+p.title)}</option>`).join('')}</select>`,2)}${f('Milestone',`<select id="cp-milestone" class="form-control">${opt(CP_MILESTONE,x.milestone)}</select>`)}${f('Milestone detail',`<input id="cp-mnote" class="form-control" value="${esc(x.milestoneNote||'')}">`)}
+      ${f('Linked Training',`<select id="cp-program" class="form-control" onchange="_cpProgramChanged()"><option value="">— none —</option>${progs.map(p=>`<option value="${p.id}"${p.id===x.programId?' selected':''}>${esc(p.code+' · '+p.title)}</option>`).join('')}</select>`,2)}${f('Milestone',`<select id="cp-milestone" class="form-control">${opt(CP_MILESTONE,x.milestone)}</select>`)}${f('Milestone detail',`<input id="cp-mnote" class="form-control" value="${esc(x.milestoneNote||'')}">`)}
       ${f('Original due',`<input id="cp-odue" type="date" class="form-control" value="${esc(x.originalDue||'')}">`)}${f('Approved revised due',`<input id="cp-rdue" type="date" class="form-control" value="${esc(x.revisedDue||'')}">`)}${f('Type',`<select id="cp-type" class="form-control"${admin?'':' disabled'}>${opt(CP_TYPE,x.commitType)}</select>`)}${f('Status',`<select id="cp-status" class="form-control"${admin?'':' disabled'}>${opt(CP_STATUS,x.status)}</select>`)}
       ${f('Evidence link',`<input id="cp-evurl" class="form-control" value="${esc(x.evidenceUrl||'')}" placeholder="https://… (LMS launch, sign-off, document)">`,2)}${f('Linked session',`<select id="cp-sess" class="form-control"><option value="">—</option>${sessions.map(s=>`<option value="${s.id}"${s.id===(x.linkedSessionId||(sug&&sug.id))?' selected':''}>${esc((s.code||'')+' · '+Utils.formatDate(s.trainingDate)+' · '+(_tdStatus(s)||''))}</option>`).join('')}</select>`)}${f('Linked QA review',`<select id="cp-rev" class="form-control"><option value="">—</option>${reviews.map(r=>`<option value="${r.id}"${r.id===x.linkedReviewId?' selected':''}>${esc((r.code||'')+' · '+(r.projectTitle||''))}</option>`).join('')}</select>`)}
       ${f('Delivered on',`<input id="cp-delon" type="date" class="form-control" value="${esc(x.deliveredOn||(sug?_tdSessionEndDate(sug):''))}">`)}${f('Evidence note',`<input id="cp-evnote" class="form-control" value="${esc(x.evidenceNote||'')}">`)}${f('Approval / change note',`<input id="cp-anote" class="form-control" value="" placeholder="${esc(x.approvalNote||'Why this was added or changed')}">`,2)}
