@@ -2596,6 +2596,13 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
 .td-ilt-status-badge[data-status=in_progress]{background:#e0e7ff;color:#3730a3;border-color:#a5b4fc}
 .td-ilt-status-badge[data-status=completed]{background:#dcfce7;color:#17653a;border-color:#5db584}
 .td-ilt-status-badge[data-status=cancelled]{background:#fee2e2;color:#991b1b;border-color:#e98a8a}
+/* v5.117 participant list, sized like the Training Design rows */
+.td-att-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;min-height:32px;font-size:13.5px;color:var(--text2)}.td-att-top>div{flex:1;min-width:200px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.td-att-top .form-control{width:auto;height:30px;padding:3px 24px 3px 8px;font-size:12.5px}.td-att-top .btn{display:inline-flex;align-items:center;gap:6px}
+.td-session table.td-att{table-layout:fixed}.td-session table.td-att th{padding:6px;vertical-align:middle;white-space:normal;line-height:1.3}.td-session table.td-att th small{display:block;font-size:11px;font-weight:400}.td-session table.td-att td{padding:4px 6px;font-size:12.5px;overflow-wrap:anywhere}
+.td-session table.td-att .is-mid{text-align:center}.td-session .td-att .form-control{width:100%;min-width:0}
+.td-session .eval-tbl .form-control{height:26px!important;padding:2px 8px!important;font-size:12.5px!important;line-height:1.3}.td-session .eval-tbl select.form-control{padding-right:22px!important}.td-session table.eval-tbl td{padding-block:4px}
+.td-att input[type=checkbox]{margin:0;vertical-align:middle}.td-session .td-att .td-att-x{padding:3px;vertical-align:middle}.td-att-x{color:#64748b}.td-att-x:hover,.td-att-x:focus-visible{color:#b91c1c;background:#fee2e2}
+.td-att-add{width:auto;border:0;background:none;padding:6px 6px 0;text-align:left}.td-att-add:hover{background:none;text-decoration:underline}
 /* v5.115 save conflict and approval count */
 .lp-conflict{margin:auto;border:0;border-radius:12px;padding:22px 24px;width:min(540px,calc(100vw - 32px));box-shadow:0 20px 60px rgba(15,23,42,.3);color:var(--text);font-size:14px;line-height:1.55}.lp-conflict::backdrop{background:rgba(15,23,42,.45)}
 .lp-conflict h3{margin:0 0 10px;font-size:17px;color:var(--topbar-bg)}.lp-conflict p{margin:0 0 10px}.lp-conflict ul{margin:0 0 6px;padding-left:18px}.lp-conflict li{margin:4px 0}
@@ -18774,7 +18781,6 @@ let _tddAssessRows=[];
 let _tdPartRows=[];
 let _tdPartLoadedFor=null;
 let _tdPartSelected=new Set();
-let _tdPartAddPickerOpen=false;
 
 // Training Report tab working state (2026-07-30, redesigned same day per Sandra's reference
 // mockup) -- one report per session. Draft until Submit is clicked, then locked read-only
@@ -20342,7 +20348,6 @@ function _tdaEnsureLoaded(sessionId){
       .map(r=>({...r, attendanceStatus:r.attendanceStatus||'pending'}));
     _tdPartLoadedFor=sessionId;
     _tdPartSelected=new Set();
-    _tdPartAddPickerOpen=false;
   }
 }
 
@@ -20641,7 +20646,7 @@ const _TDA_GAIN_LABEL='<span title="Share of the possible improvement achieved: 
 function _tdaNormGain(kg){ return kg.pairs.length?Math.round(kg.pairs.reduce((a,x)=>a+x.g,0)/kg.pairs.length):null; }
 function _tdaKpiParts(s,forExport){
   _tdaEnsureLoaded(s.id);
-  const all=_tdPartRows;
+  const all=_tdaNamed();
   const total=all.length;
   // Multi-day sessions (2026-08-06): these cards count attendance UNITS, not participants -- a
   // 2-day session with 10 participants has 20 units. Single-day sessions have exactly one unit
@@ -20759,14 +20764,14 @@ function _tdaAssessmentKpiHtml(s){
 // below (_tdaRenderAssessmentsTab), which reads this SAME _tdPartRows roster.
 function _tdaRenderAttendanceTab(s){
   _tdaEnsureLoaded(s.id);
-  const all=_tdPartRows;
+  const all=_tdaNamed(), can=_tdCanEditSession(s);
   const dayList=_tdaDayList(s);
   const isMultiDay=dayList.length>1;
   // External Sessions (2026-08-19, per Sandra): External no longer tracks attendance status at
   // all -- only the 4-item checklist -- so there's no such thing as "pending attendance" here.
   const isExternal=s.deliveryType==='External';
   const pending=isExternal?0:(isMultiDay?all.filter(r=>dayList.some(d=>_tdaGetDayStatus(r,d)==='pending')).length:all.filter(r=>r.attendanceStatus==='pending').length);
-  const rows=all;
+  const rows=_tdPartRows;
   const locked=s.status==='completed';
 
   const kpiColumns=_tdaAttendanceKpiHtml(s);
@@ -20776,23 +20781,10 @@ function _tdaRenderAttendanceTab(s){
   const selCount=_tdPartSelected.size;
   const _tdaReopenBlockReason=_tdaReopenBlockedReason(s);
   const _tdaCanReopen=locked && !_tdaReopenBlockReason;
-  const toolbar=locked?`
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
-      <span></span>
-      <span class="td-act is-lock">Locked, delivery is complete</span>
-    </div>`:`
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
-      <span></span>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-sm btn-secondary" onclick="_tdaToggleAddPicker()">+ Add Participant</button>
-        <button type="button" class="btn btn-sm btn-secondary" aria-haspopup="dialog" onclick="_tdaBulkOpen('roster')">${_lpIc('<path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',14)} Bulk Upload</button>
-        ${selCount?`<select id="tda-bulk-status" class="form-control" style="width:auto;padding:5px 8px;font-size:12.5px">
-          ${Object.keys(_TDA_STATUS_STYLE).map(k=>`<option value="${k}">${_TDA_STATUS_STYLE[k].label}</option>`).join('')}
-        </select>
-        <button class="btn btn-sm btn-secondary" onclick="_tdaBulkMarkAttendance()">Mark Selected (${selCount})</button>`:''}
-        <button class="btn btn-sm btn-ghost" ${selCount?'':'disabled'} style="${selCount?'color:var(--red)':''}" onclick="_tdaBulkRemove()">Remove${selCount?` (${selCount})`:''}</button>
-      </div>
-    </div>`;
+  const upIc=_lpIc('<path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',15), addIc=_lpIc(LP_IC.plus,15);
+  // The two buttons stay in the same place whether the list is empty or not. Choices for ticked rows appear on the left.
+  const toolbar=`<div class="td-att-top"><div>${locked?'<span class="td-act is-lock">Locked, delivery is complete</span>':selCount?`<b>${selCount} selected</b>${isExternal?'':`<select id="tda-bulk-status" class="form-control" aria-label="Attendance for the selected participants">${Object.keys(_TDA_STATUS_STYLE).map(k=>`<option value="${k}">${_TDA_STATUS_STYLE[k].label}</option>`).join('')}</select><button type="button" class="btn btn-sm btn-secondary" onclick="_tdaBulkMarkAttendance()">Set Attendance</button>`}<button type="button" class="btn btn-sm btn-ghost" style="color:#b91c1c" onclick="_tdaBulkRemove()">Remove</button>`:rows.length?'':'<span>No participants added.</span>'}</div>
+    ${locked||!can?'':`<button type="button" class="btn btn-sm btn-secondary" aria-haspopup="dialog" onclick="_tdaBulkOpen('roster')">${upIc} Bulk Upload</button><button type="button" class="btn btn-sm btn-secondary" onclick="_tdaAddRow()">${addIc} Add Participant</button>`}</div>`;
 
   // Phase38 item 4: Employee ID is now the very first column; Immediate Supervisor removed
   // entirely (historical external_supervisor data/column untouched, just not shown/edited here).
@@ -20801,31 +20793,10 @@ function _tdaRenderAttendanceTab(s){
   // "Attendance Status" column single-day sessions keep.
   // External Sessions (2026-08-19, per Sandra): External no longer tracks attendance at all --
   // no day/status columns, no Attendance Score column -- only the 4-item checklist applies.
-  const dayHeaders=isExternal?[]:(isMultiDay?dayList.map((d,i)=>`Day ${i+1}<div style="font-size:9.5px;color:var(--text3);font-weight:400">${d.slice(5)}</div>`):['Attendance Status']);
-  // External Sessions build (2026-08-13, per Sandra): External sessions replace the day/status
-  // columns with 4 checkboxes (Training Bond Signed, Proof of Completion, Post Training Survey,
-  // Proof of Knowledge Transfer).
-  const theadCols=['<input type="checkbox" onclick="_tdaToggleSelectAll(this.checked)" '+(rows.length&&rows.every(r=>_tdPartSelected.has(r.id))?'checked':'')+'>','#','Employee ID','Participant','Department',...dayHeaders,...((!isExternal&&isMultiDay)?['Attendance Score']:[]),
-    ...(isExternal?['Training Bond Signed','Proof of Completion','Post Training Survey','Proof of Knowledge Transfer']:[]),'Remarks',''];
-  // Checkbox column centered (2026-08-11, per Sandra): the select-all header checkbox and every
-  // row's checkbox were left-aligned inside a column wide enough for the "#" header text next to
-  // it, so they visually sat off-center relative to each other -- centering both the <th> and each
-  // row's <td> (see _tdaRowHtml/_tdaAddPickerRowHtml) lines them up in a single tight column.
-  const thead=`<tr>${theadCols.map((c,i)=>i===0?`<th style="text-align:center;width:36px">${c}</th>`:`<th>${c}</th>`).join('')}</tr>`;
-
-  // Assessments moved off this tab (2026-09-14) -- pass an empty assessments array so
-  // _tdaRowHtml/_tdaAddPickerRowHtml render zero score columns here.
-  const addRow=(!locked&&_tdPartAddPickerOpen)?_tdaAddPickerRowHtml(dayList,isExternal,[]):'';
-  const bodyRows=rows.map((r,i)=>_tdaRowHtml(r,i,locked,dayList,isExternal,[])).join('');
-  const emptyRow=`<tr><td colspan="${theadCols.length}" style="text-align:center;padding:36px 10px;color:var(--text3);font-size:13px">No participants yet. Use Add Participant or Bulk Upload above.</td></tr>`;
-  const tbody=addRow+(bodyRows||(addRow?'':emptyRow));
-
-  // External Sessions (2026-08-19, per Sandra): no attendance status legend applies since
-  // External no longer tracks attendance -- only the 4-item checklist.
-  const legend=isExternal?'':`<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--text3);margin-top:10px">
-      ${Object.values(_TDA_STATUS_STYLE).map(st=>`<span>● <span style="color:${st.fg}">${st.label}</span></span>`).join('\n      ')}
-      ${isMultiDay?'<span>Attendance Score = points across all days ÷ total days (Late/Left Early = partial credit, set in Settings)</span>':''}
-    </div>`;
+  const cols=[...(locked?[]:[[`<input type="checkbox" aria-label="Select all" onclick="_tdaToggleSelectAll(this.checked)" ${rows.length&&rows.every(r=>_tdPartSelected.has(r.id))?'checked':''}>`,36,1]]),['#',36,1],['Employee ID',108],['Participant',190],['Department',190],
+    ...(isExternal?[['Training Bond Signed',96,1],['Proof of Completion',96,1],['Post Training Survey',96,1],['Proof of Knowledge Transfer',110,1]]:isMultiDay?[...dayList.map((d,k)=>[`Day ${k+1}<small>${Utils.esc(Utils.formatDate(d).replace(/, \d{4}$/,''))}</small>`,128]),['<span title="Points across all days ÷ total days. Late and Left Early earn part of a point, set in Settings.">Attendance Score</span>',92,1]]:[['Attendance',130]]),['Remarks',0],...(locked?[]:[['<span class="lp-sr">Remove</span>',44,1]])];
+  const wide=cols.reduce((n,c)=>n+(c[1]||200),0);
+  const table=rows.length?`<div class="eval-tbl-wrap"><table class="eval-tbl td-att" style="min-width:${wide}px"><colgroup>${cols.map(c=>`<col${c[1]?` style="width:${c[1]}px"`:''}>`).join('')}</colgroup><thead><tr>${cols.map(c=>`<th${c[2]?' class="is-mid"':''}>${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>_tdaRowHtml(r,i,locked,dayList,isExternal)).join('')}</tbody></table></div>${locked||!can?'':'<button type="button" class="lp-add-topic td-att-add" onclick="_tdaAddRow()">+ Add participant</button>'}`:'';
 
   // Reopen Attendance button moved to the bottom of the list (2026-08-06, per Sandra) --
   // previously sat in the top toolbar next to the "Locked" indicator.
@@ -20833,10 +20804,10 @@ function _tdaRenderAttendanceTab(s){
     :`<div class="card td-finish is-bar">${_tdHeadIcon('status',readiness.ready?'green':'amber')}<div class="td-finish-t"><strong>${readiness.ready?'Ready to complete':`${readiness.blockers.length} requirement${readiness.blockers.length===1?'':'s'} pending`}</strong><span>${readiness.ready?'Everything needed is in.':readiness.blockers.map(Utils.esc).join(' ')}</span></div>
       <button class="btn btn-secondary" onclick="_tdaSaveDraft()">Save Changes</button><button class="btn btn-primary" onclick="_tdaMarkCompleted()" ${readiness.ready?'':'disabled'} title="${readiness.ready?'':'Complete the items listed first'}">Mark Delivery Complete</button></div>`;
 
-  if(_tdMergedFlow(s)) return _tdDeliveryPage(s,{rows,locked,readiness,kpi:kpiColumns,canReopen:_tdaCanReopen,blockReason:_tdaReopenBlockReason,
-    roster:`${toolbar}<div class="eval-tbl-wrap"><table class="eval-tbl" style="min-width:900px">${thead}<tbody>${tbody}</tbody></table></div>${legend}`});
-  return `<div class="td-page">${_tdHead(isExternal?'Checklist':'Attendance')}${_tdManualOverrideBanner(s)}${rows.length&&!isExternal?kpiColumns:''}
-    <div class="card" style="padding:18px 20px">${_tdTint('Participants','users','green',rows.length?`${rows.length} on the list`:'')}${!rows.length&&!_tdPartAddPickerOpen?`<div class="td-empty-row"><span>No participants added.</span>${locked?'':`<button type="button" class="btn btn-secondary btn-sm" aria-haspopup="dialog" onclick="_tdaBulkOpen('roster')">Bulk Upload</button><button type="button" class="btn btn-primary btn-sm" onclick="_tdaToggleAddPicker()">Add Participant</button>`}</div>`:`${toolbar}<div class="eval-tbl-wrap"><table class="eval-tbl" style="min-width:900px">${thead}<tbody>${tbody}</tbody></table></div>${legend}`}</div>${actionBar}</div>`;
+  if(_tdMergedFlow(s)) return _tdDeliveryPage(s,{rows:all,locked,readiness,kpi:kpiColumns,canReopen:_tdaCanReopen,blockReason:_tdaReopenBlockReason,
+    roster:toolbar+table});
+  return `<div class="td-page">${_tdHead(isExternal?'Checklist':'Attendance')}${_tdManualOverrideBanner(s)}${all.length&&!isExternal?kpiColumns:''}
+    <div class="card" style="padding:18px 20px">${_tdTint('Participants','users','green',all.length?`${all.length} on the list`:'')}${toolbar}${table}</div>${actionBar}</div>`;
 }
 
 // Assessments tab (2026-09-14, per Sandra, renamed from "Performance"): score-entry only for
@@ -20845,7 +20816,7 @@ function _tdaRenderAttendanceTab(s){
 // Save Draft so score edits aren't stranded without a way to persist them.
 function _tdaRenderAssessmentsTab(s,part=''){   // v5.69: part 'day' or 'later' returns only that table, for the Delivery and Follow-Through pages
   _tdaEnsureLoaded(s.id);
-  const rows=_tdPartRows;
+  const rows=_tdaNamed();
   const locked=s.status==='completed';
   const kpiColumns=_tdaAssessmentKpiHtml(s);
   const _tdaAssessments=part==='day'?_tdaDayItems(s).map(a=>({...a,retention:false,phase:''})).map((a,i)=>({...a,post:_tdaPostOnDay(_tdaDayItems(s)[i])}))
@@ -21076,16 +21047,11 @@ async function _tdl4ProgramSave(){
 }
 
 function _tdaDeptSelectHtml(r,dis){
-  return `<select class="form-control" ${dis} style="width:110px;padding:5px 8px;font-size:12.5px" onchange="_tdaSetField('${r.id}','departmentId',this.value||null)">
-    <option value="">— Select —</option>
-    ${Sel.active(Store.DEPARTMENTS).map(d=>`<option value="${d.id}" ${r.departmentId===d.id?'selected':''}>${Utils.esc(d.name)}</option>`).join('')}
-  </select>`;
+  return `<select class="form-control" data-f="dept" aria-label="Department" ${dis} onchange="_tdaSetField('${r.id}','departmentId',this.value||null)"><option value="">Select department</option>${Sel.active(Store.DEPARTMENTS).map(d=>`<option value="${d.id}" ${r.departmentId===d.id?'selected':''}>${Utils.esc(d.name)}</option>`).join('')}</select>`;
 }
-function _tdaStatusSelectHtml(value,onchange,dis){
+function _tdaStatusSelectHtml(value,onchange,dis,f='status',label='Attendance'){
   const st=_TDA_STATUS_STYLE[value]||_TDA_STATUS_STYLE.pending;
-  return `<select class="form-control" ${dis} style="padding:5px 8px;font-size:12.5px;background:${st.bg};color:${st.fg};font-weight:600;border-color:transparent" onchange="${onchange}">
-    ${Object.keys(_TDA_STATUS_STYLE).map(k=>`<option value="${k}" ${value===k?'selected':''}>${_TDA_STATUS_STYLE[k].label}</option>`).join('')}
-  </select>`;
+  return `<select class="form-control" data-f="${f}" aria-label="${label}" ${dis} style="background:${st.bg};color:${st.fg};font-weight:600;border-color:transparent" onchange="${onchange}">${Object.keys(_TDA_STATUS_STYLE).map(k=>`<option value="${k}" ${value===k?'selected':''}>${_TDA_STATUS_STYLE[k].label}</option>`).join('')}</select>`;
 }
 
 // Which score column "slots" one assessment contributes, in order -- Pre (if a.pre is checked),
@@ -21137,99 +21103,47 @@ function _tdaAssessCellsHtml(r,a,dis,fullyAbsent,bg,retOpts=null){
   }).join('');
 }
 
-function _tdaRowHtml(r,i,locked,dayList,isExternal,assessments){
-  const p=_tdaPersonInfo(r);
-  const isMultiDay=(dayList||[]).length>1;
-  const dis=locked?'disabled':'';
-  const fullyAbsent=_tdaIsFullyAbsent(r,dayList,isMultiDay);
-  // External Sessions build (2026-08-13): 4 checkboxes replace Pre-Test/Post-Test/Gain.
-  const extChk=(field)=>`<input type="checkbox" ${dis} ${r[field]?'checked':''} onchange="_tdaSetField('${r.id}','${field}',this.checked)">`;
-  const extCells=`<td style="text-align:center">${extChk('bondSigned')}</td><td style="text-align:center">${extChk('proofOfCompletion')}</td><td style="text-align:center">${extChk('postTrainingSurvey')}</td><td style="text-align:center">${extChk('proofOfKnowledgeTransfer')}</td>`;
-  // External Sessions (2026-08-19, per Sandra): no attendance status/score columns for External.
-  const statusCells=isExternal?'':(isMultiDay
-    ?dayList.map(d=>`<td>${_tdaStatusSelectHtml(_tdaGetDayStatus(r,d),`_tdaSetDayField('${r.id}','${d}',this.value)`,dis)}</td>`).join('')
-    :`<td>${_tdaStatusSelectHtml(r.attendanceStatus||'pending',`_tdaSetField('${r.id}','attendanceStatus',this.value)`,dis)}</td>`);
-  const scoreCell=(!isExternal&&isMultiDay)?`<td style="font-weight:600">${_tdaAttendanceScore(r,dayList).label}</td>`:'';
-  // Per-assessment cells (2026-09-14): one Pre/Post/Gain cell run per configured assessment,
-  // shaped by that assessment's own checkboxes.
-  const scoreCells=assessments.map(a=>_tdaAssessCellsHtml(r,a,dis,fullyAbsent)).join('');
+function _tdaRowHtml(r,i,locked,dayList,isExternal){
+  const esc=Utils.esc, p=_tdaPersonInfo(r), multi=(dayList||[]).length>1, dis=locked?'disabled':'', n=i+1;
+  const text=(f,v,ph,max,label)=>locked?esc(v||'—'):`<input type="text" class="form-control" data-f="${f}" aria-label="${label}, row ${n}" value="${esc(v||'')}" placeholder="${ph}" maxlength="${max}" oninput="_tdaType('${r.id}','${f}',this.value)" onkeydown="_tdaRowKey(event,'${r.id}')">`;
+  const chk=(f,l)=>`<td class="is-mid"><input type="checkbox" aria-label="${l}, row ${n}" ${dis} ${r[f]?'checked':''} onchange="_tdaSetField('${r.id}','${f}',this.checked)"></td>`;
+  const status=isExternal?'':multi?dayList.map((d,k)=>`<td>${_tdaStatusSelectHtml(_tdaGetDayStatus(r,d),`_tdaSetDayField('${r.id}','${d}',this.value)`,dis,'day'+k,`Day ${k+1} attendance, row ${n}`)}</td>`).join('')+`<td class="is-mid"><b>${_tdaAttendanceScore(r,dayList).label}</b></td>`
+    :`<td>${_tdaStatusSelectHtml(r.attendanceStatus||'pending',`_tdaSetField('${r.id}','attendanceStatus',this.value)`,dis,'status','Attendance, row '+n)}</td>`;
   return `<tr data-row-id="${r.id}">
-    <td style="text-align:center"><input type="checkbox" ${dis} onclick="_tdaToggleSelectRow('${r.id}',this.checked)" ${_tdPartSelected.has(r.id)?'checked':''}></td>
-    <td style="color:var(--text3)">${i+1}</td>
-    <td>${r.profileId?`<span style="font-size:12.5px">${Utils.esc(p.employeeId)}</span>`:`<input type="text" class="form-control" ${dis} style="width:90px;padding:5px 8px;font-size:12.5px" value="${Utils.esc(r.employeeId||'')}" placeholder="—" onblur="_tdaSetField('${r.id}','employeeId',this.value)">`}</td>
-    <td><div class="tbl-user"><div class="tbl-ava" style="${p.avaStyle}">${p.initials}</div><div><div class="td-name">${Utils.esc(p.name)}${p.inactive?' <span class="txt-muted" style="font-size:11px">(inactive)</span>':''}</div>${p.email&&p.email!=='External'?`<div style="font-size:11px;color:var(--text3)">${Utils.esc(p.email)}</div>`:''}</div></div></td>
-    <td>${_tdaDeptSelectHtml(r,dis)}</td>
-    ${statusCells}
-    ${scoreCell}
-    ${isExternal?extCells:scoreCells}
-    <td><input type="text" class="form-control" ${dis} style="width:120px;padding:5px 8px;font-size:12.5px" value="${Utils.esc(r.remarks||'')}" placeholder="—" onblur="_tdaSetField('${r.id}','remarks',this.value)"></td>
-    <td>${locked?'':`<button class="btn btn-sm btn-ghost" style="color:var(--red)" onclick="_tdaRemoveRow('${r.id}')" title="Remove participant">✕</button>`}</td>
+    ${locked?'':`<td class="is-mid"><input type="checkbox" aria-label="Select row ${n}" onclick="_tdaToggleSelectRow('${r.id}',this.checked)" ${_tdPartSelected.has(r.id)?'checked':''}></td>`}
+    <td class="is-mid">${n}</td>
+    <td>${r.profileId?esc(p.employeeId):text('employeeId',r.employeeId,'ID',40,'Employee ID')}</td>
+    <td>${r.profileId?`${esc(p.name)}${p.inactive?' <span class="lp-muted">(inactive)</span>':''}`:text('externalName',r.externalName,'Full name',120,'Participant name')}</td>
+    <td>${locked?esc(p.department):_tdaDeptSelectHtml(r,dis)}</td>
+    ${status}${isExternal?chk('bondSigned','Training Bond Signed')+chk('proofOfCompletion','Proof of Completion')+chk('postTrainingSurvey','Post Training Survey')+chk('proofOfKnowledgeTransfer','Proof of Knowledge Transfer'):''}
+    <td>${text('remarks',r.remarks,'Remarks',500,'Remarks')}</td>
+    ${locked?'':`<td class="is-mid"><button type="button" class="lp-icon-btn td-att-x" aria-label="Remove ${esc(r.externalName||p.name&&r.profileId&&p.name||'row '+n)}" title="Remove" onclick="_tdaRemoveRow('${r.id}')">${_lpIc('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',16)}</button></td>`}
   </tr>`;
 }
-
-function _tdaAddPickerRowHtml(dayList,isExternal,assessments){
-  const isMultiDay=(dayList||[]).length>1;
-  // At add-time, a single status dropdown sets the SAME initial status for every day of a
-  // multi-day session (per-day edits happen afterward in the main grid) -- avoids cluttering the
-  // add-row with one dropdown per day.
-  const statusCell=`<td><select id="tda-add-status" class="form-control" style="font-size:12.5px">
-      ${Object.keys(_TDA_STATUS_STYLE).map(k=>`<option value="${k}" ${k==='pending'?'selected':''}>${_TDA_STATUS_STYLE[k].label}</option>`).join('')}
-    </select></td>`;
-  // One Pre/Post input pair per assessment at add-time too, indexed by position
-  // (tda-add-pre-0/tda-add-post-0, ...) so _tdaConfirmAdd can read them back positionally.
-  const assessAddCells=assessments.map((a,idx)=>_tdaAssessSlots(a).map(slot=>{
-    if(slot==='pre') return `<td><input type="number" id="tda-add-pre-${idx}" class="form-control" style="width:70px;padding:5px 8px;font-size:12.5px" placeholder="—" min="0" max="100"></td>`;
-    if(slot==='post') return `<td><input type="number" id="tda-add-post-${idx}" class="form-control" style="width:70px;padding:5px 8px;font-size:12.5px" placeholder="—" min="0" max="100"></td>`;
-    return '<td style="color:var(--text3)">—</td>';
-  }).join('')).join('');
-  return `<tr style="background:#f8fafc">
-    <td></td>
-    <td style="color:var(--text3)">•</td>
-    <td><input type="text" id="tda-add-employeeid" class="form-control" style="font-size:12.5px;min-width:90px" placeholder="Employee ID"></td>
-    <td><input type="text" id="tda-add-name" class="form-control" style="font-size:12.5px;min-width:140px" placeholder="Full name"></td>
-    <td><select id="tda-add-dept" class="form-control" style="font-size:12.5px;min-width:110px"><option value="">— Select —</option>${Sel.active(Store.DEPARTMENTS).map(d=>`<option value="${d.id}">${Utils.esc(d.name)}</option>`).join('')}</select></td>
-    ${isExternal?'':(isMultiDay?dayList.map(()=>'<td style="color:var(--text3)">—</td>').join(''):statusCell)}
-    ${(!isExternal&&isMultiDay)?'<td style="color:var(--text3)">—</td>':''}
-    ${isExternal?'<td style="color:var(--text3);text-align:center">—</td><td style="color:var(--text3);text-align:center">—</td><td style="color:var(--text3);text-align:center">—</td><td style="color:var(--text3);text-align:center">—</td>':assessAddCells}
-    <td><input type="text" id="tda-add-remarks" class="form-control" style="width:120px;padding:5px 8px;font-size:12.5px" placeholder="—"></td>
-    <td><div style="display:flex;gap:6px"><button class="btn btn-sm btn-primary" onclick="_tdaConfirmAdd()">Add</button><button class="btn btn-sm btn-ghost" onclick="_tdaToggleAddPicker()">Cancel</button></div></td>
-  </tr>`;
+/* v5.117 (2026-12-23, per Sandra: adding participants should work like adding activities in Training Design). A new row
+   is a normal row with the cursor in it. An empty one is never counted or saved; one with details but no name stops the save. */
+function _tdaNoName(r){ return !r.profileId&&!(r.externalName||'').trim(); }
+function _tdaUntouched(r){ return !!r._isNew&&_tdaNoName(r)&&!(r.employeeId||'').trim()&&!r.departmentId&&!(r.remarks||'').trim()&&(r.attendanceStatus||'pending')==='pending'&&!Object.values(r.attendanceByDay||{}).some(v=>v&&v!=='pending')&&!r.bondSigned&&!r.proofOfCompletion&&!r.postTrainingSurvey&&!r.proofOfKnowledgeTransfer; }
+function _tdaNamed(){ return _tdPartRows.filter(r=>!_tdaNoName(r)); }
+function _tdaFocus(id,f){ const el=document.querySelector(`tr[data-row-id="${CSS.escape(id)}"] [data-f="${f}"]`); if(!el) return; el.focus({preventScroll:true}); el.scrollIntoView({block:'nearest'}); }
+function _tdaAddRow(){
+  const blank=_tdPartRows.find(_tdaUntouched);   // one empty row at a time
+  const row=blank||{id:Utils.uid(),sessionId:_tdDetailId,profileId:null,externalName:'',employeeId:'',departmentId:null,attended:false,attendanceStatus:'pending',attendanceByDay:{},preTestScore:null,postTestScore:null,preTestScores:{},postTestScores:{},remarks:'',notes:'',_isNew:true};
+  if(!blank) _tdPartRows.push(row);
+  _tdSecOpen[_tdDetailId+'td-sec-att']=true; renderTrainingDetail(); _tdaFocus(row.id,'employeeId');
+}
+function _tdaRowKey(e,id){ if(e.key!=='Enter') return; e.preventDefault(); if(_tdPartRows.at(-1)?.id===id) _tdaAddRow(); else { const k=_tdPartRows.findIndex(r=>r.id===id); _tdaFocus(_tdPartRows[k+1].id,e.target.dataset.f); } }
+// While typing, only the counts, the sections below and the finish bar follow, so the cursor and the next click are never lost.
+let _tdaTypeTimer=0;
+function _tdaType(id,f,v){ const r=_tdPartRows.find(x=>x.id===id); if(!r) return; const had=_tdaNamed().length; r[f]=v; if(had!==_tdaNamed().length) _tdaPatch.all=true; clearTimeout(_tdaTypeTimer); _tdaTypeTimer=setTimeout(_tdaPatch,200); }
+function _tdaPatch(){
+  const s=TrSessionDB.byId(_tdDetailId), live=document.querySelector('.td-session-body'); if(!s||_tdDetailTab!=='attendance'||!live) return;
+  const t=document.createElement('template'); t.innerHTML=_tdaRenderAttendanceTab(s);
+  const swap=q=>{ const a=live.querySelector(q), b=t.content.querySelector(q); if(a&&b&&a.outerHTML!==b.outerHTML) a.replaceWith(b); };
+  (_tdaPatch.all?['#td-sec-topics','#td-sec-scores']:[]).concat('#td-sec-att>summary','.td-att-top .td-att-n','.td-finish').forEach(swap); _tdaPatch.all=false;
 }
 
-function _tdaToggleAddPicker(){
-  _tdPartAddPickerOpen=!_tdPartAddPickerOpen;
-  renderTrainingDetail();
-}
-
-function _tdaConfirmAdd(){
-  const name=(document.getElementById('tda-add-name')?.value||'').trim();
-  if(!name){ toast("Please enter the participant's name.",'error'); return; }
-  const employeeId=(document.getElementById('tda-add-employeeid')?.value||'').trim();
-  const departmentId=document.getElementById('tda-add-dept')?.value||null;
-  const statusEl=document.getElementById('tda-add-status');
-  const status=statusEl?statusEl.value:'pending';
-  const remarks=(document.getElementById('tda-add-remarks')?.value||'').trim();
-  const s=TrSessionDB.byId(_tdDetailId);
-  const dayList=s?_tdaDayList(s):[];
-  const attendanceByDay=dayList.length>1?Object.fromEntries(dayList.map(d=>[d,status])):{};
-  const _tdaAssessments=s?_tdaGetAssessments(s):[];
-  const preTestScores={}, postTestScores={};
-  _tdaAssessments.forEach((a,idx)=>{
-    const preRaw=document.getElementById(`tda-add-pre-${idx}`)?.value;
-    const postRaw=document.getElementById(`tda-add-post-${idx}`)?.value;
-    preTestScores[a.name]=preRaw?Number(preRaw):null;
-    postTestScores[a.name]=postRaw?Number(postRaw):null;
-  });
-  const newRow={id:Utils.uid(), sessionId:_tdDetailId, profileId:null, externalName:name, employeeId, departmentId,
-    attended:false, attendanceStatus:status, attendanceByDay, preTestScore:null, postTestScore:null, preTestScores, postTestScores,
-    remarks, notes:'', _isNew:true};
-  const scoreCleared=_tdaClearAssessmentIfAbsent(newRow,s);
-  _tdPartRows.push(newRow);
-  _tdPartAddPickerOpen=false;
-  renderTrainingDetail();
-  toast(`Participant added to roster (unsaved — click Save Draft to persist).${scoreCleared?' Pre/Post-test score cleared (marked Absent).':''}`,'info');
-}
-
+function _tdaRedraw(){ const el=document.activeElement, f=el?.dataset?.f, id=el?.closest?.('tr[data-row-id]')?.dataset.rowId; renderTrainingDetail(); if(f&&id) _tdaFocus(id,f); }
 function _tdaSetField(rowId,field,value){
   const r=_tdPartRows.find(x=>x.id===rowId); if(!r) return;
   if(field==='preTestScore'||field==='postTestScore'){
@@ -21241,7 +21155,7 @@ function _tdaSetField(rowId,field,value){
       if(_tdaClearAssessmentIfAbsent(r,s)) toast('Pre/Post-test score cleared — participant marked Absent.','info');
     }
   }
-  renderTrainingDetail();
+  _tdaRedraw();
 }
 
 // Multiple named assessments (2026-09-14): writes into the pre/post scores JSON object for one
@@ -21257,7 +21171,7 @@ function _tdaSetDayField(rowId,date,value){
   _tdaSetDayStatus(r,date,value);
   const s=TrSessionDB.byId(_tdDetailId);
   if(_tdaClearAssessmentIfAbsent(r,s)) toast('Pre/Post-test score cleared — participant absent on all days.','info');
-  renderTrainingDetail();
+  _tdaRedraw();
 }
 
 function _tdaToggleSelectRow(rowId,checked){
@@ -21273,6 +21187,7 @@ function _tdaToggleSelectAll(checked){
 
 function _tdaRemoveRow(rowId){
   const r=_tdPartRows.find(x=>x.id===rowId); if(!r) return;
+  if(_tdaUntouched(r)){ _tdPartRows=_tdPartRows.filter(x=>x.id!==rowId); _tdPartSelected.delete(rowId); renderTrainingDetail(); return; }
   const p=_tdaPersonInfo(r);
   confirm$('Remove Participant',`Remove <strong>${Utils.esc(p.name)}</strong> from this training's roster?`,'Remove',async()=>{
     if(!r._isNew){
@@ -21408,6 +21323,7 @@ function _tdaBulkMapped(){
 }
 function _tdaBulkAdd(){
   const {list,skipped:k}=_tdaBulkRows; _tdaBulkRows=null;
+  _tdPartRows=_tdPartRows.filter(r=>!_tdaUntouched(r));
   list.forEach(r=>_tdPartRows.push({id:Utils.uid(), sessionId:_tdDetailId, profileId:null, externalName:r.name, employeeId:r.employeeId, departmentId:r.departmentId,
     attended:false, attendanceStatus:'pending', preTestScore:null, postTestScore:null, preTestScores:{}, postTestScores:{}, remarks:'', notes:'', _isNew:true}));
   closeModal('tda-bulk'); renderTrainingDetail();
@@ -21507,6 +21423,8 @@ function _tdaAssessHandleCSVFile(file){
 }
 
 async function _tdaPersistRows(){
+  _tdPartRows=_tdPartRows.filter(r=>!_tdaUntouched(r));
+  const bad=_tdPartRows.find(_tdaNoName); if(bad){ toast('Enter the name of every participant, or remove the row.','error'); renderTrainingDetail(); _tdaFocus(bad.id,'externalName'); throw new Error('Participant name missing'); }
   const _tdaSessForPersist=TrSessionDB.byId(_tdDetailId);
   const _tdaDaysForPersist=_tdaSessForPersist?_tdaDayList(_tdaSessForPersist):[];
   const _tdaMultiForPersist=_tdaDaysForPersist.length>1;
@@ -21576,7 +21494,7 @@ function _tdDeliveryPage(s,o){
   const attSub=!rows.length?'Add the participants first.':[`${rows.length} participant${rows.length===1?'':'s'}`,rd.pendingCount?`${rd.pendingCount} pending`:`${present} attended`,rd.missingDept?`${rd.missingDept} without a department`:''].filter(Boolean).join(' · ');
   const scoreDone=rows.length>0&&!rd.missingScores;
   let n=1;
-  let html=_tdSec(s,'td-sec-att',n++,'Attendance','users','green',attDone?'done':'need',attSub,!rows.length&&!_tdPartAddPickerOpen?`<div class="td-empty-row"><span>No participants added.</span>${locked||!can?'':`<button type="button" class="btn btn-secondary btn-sm" aria-haspopup="dialog" onclick="_tdaBulkOpen('roster')">Bulk Upload</button><button type="button" class="btn btn-primary btn-sm" onclick="_tdaToggleAddPicker()">Add Participant</button>`}</div>`:`${o.roster}${rows.length?`<details class="td-sum"${_tdSecOpen[s.id+'sum']?' open':''} ontoggle="_tdSecOpen['${s.id}sum']=this.open"><summary>Attendance summary</summary>${o.kpi}</details>`:''}`,!locked);
+  let html=_tdSec(s,'td-sec-att',n++,'Attendance','users','green',attDone?'done':'need',attSub,`${o.roster}${rows.length?`<details class="td-sum"${_tdSecOpen[s.id+'sum']?' open':''} ontoggle="_tdSecOpen['${s.id}sum']=this.open"><summary>Attendance summary</summary>${o.kpi}</details>`:''}`,!locked);
   const noRoster=!rows.length&&!locked;
   if(_tdTopicsHere(s)) html+=noRoster&&!_tdTopicsLocked(s)?_tdSecWait('td-sec-topics','Topics Covered','Add participants first'):_tdDeliveryTopics(s,n++);
   if(items.length) html+=noRoster?_tdSecWait('td-sec-scores','Session-Day Scores','Add participants first'):_tdSec(s,'td-sec-scores',n++,'Session-Day Scores','checks','purple',scoreDone?'done':'need',rd.missingScores?`${rd.missingScores} of ${present} participant${present===1?'':'s'} still missing a score`:`${present} of ${present} scored`,
@@ -21615,8 +21533,8 @@ function _tdClean(v){
 }
 function _tdRosterDirty(){
   if(!_tdDetailId||_tdPartLoadedFor!==_tdDetailId) return false;
-  const pick=x=>JSON.stringify(_tdClean({d:x.departmentId,e:x.employeeId,a:x.attendanceStatus||'pending',y:x.attendanceByDay,p:x.preTestScores,q:x.postTestScores,t:x.retentionTestScores,m:x.remarks,b:x.bondSigned||null,c:x.proofOfCompletion||null,v:x.postTrainingSurvey||null,k:x.proofOfKnowledgeTransfer||null}));
-  return _tdPartRows.some(x=>x._isNew||(b=>b&&pick(x)!==pick(b))(SessionParticipantsDB.byId(x.id)));
+  const pick=x=>JSON.stringify(_tdClean({n:x.externalName,d:x.departmentId,e:x.employeeId,a:x.attendanceStatus||'pending',y:x.attendanceByDay,p:x.preTestScores,q:x.postTestScores,t:x.retentionTestScores,m:x.remarks,b:x.bondSigned||null,c:x.proofOfCompletion||null,v:x.postTrainingSurvey||null,k:x.proofOfKnowledgeTransfer||null}));
+  return _tdPartRows.some(x=>x._isNew&&!_tdaUntouched(x)||!x._isNew&&(b=>b&&pick(x)!==pick(b))(SessionParticipantsDB.byId(x.id)));
 }
 let _tdrBase='';
 function _tdReportDirty(){
@@ -21870,7 +21788,7 @@ function _tdaDeliveryCompletionReadiness(s,rows){
 
 async function _tdaMarkCompleted(){
   const sess=TrSessionDB.byId(_tdDetailId);
-  const readiness=_tdaDeliveryCompletionReadiness(sess,_tdPartRows);
+  const readiness=_tdaDeliveryCompletionReadiness(sess,_tdaNamed());
   if(!readiness.ready){
     toast(`Cannot mark delivery complete — ${readiness.blockers[0]}`,'error');
     return;
