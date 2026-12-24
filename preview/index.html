@@ -2504,7 +2504,7 @@ button.tdckl-check.is-done:hover{background:#bbf7d0}
 .td-top-row.is-sel{background:#f0f6ff}
 .td-top-row>label,.td-top-add{min-width:0;font-size:13.5px;font-weight:500;color:var(--text);cursor:pointer}.td-top-add{display:flex;gap:6px}
 .td-top-row select.form-control,.td-top-row>input[type=text]{width:100%;min-width:0;height:34px;padding:4px 8px;font-size:12.5px}
-.td-top-row select.is-who{border-color:transparent;background-color:transparent;text-overflow:ellipsis}.td-top-row select.is-who:hover,.td-top-row select.is-who:focus{border-color:var(--border);background-color:#fff}
+.td-top-row select.is-who{width:calc(100% + 11px);margin-left:-11px;border-color:transparent;background-color:transparent;text-overflow:ellipsis}.td-top-row select.is-who:hover,.td-top-row select.is-who:focus{border-color:var(--border);background-color:#fff}
 .td-cover{display:inline-flex;gap:6px}.td-cover label{position:relative;cursor:pointer}.td-cover input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
 .td-cover label>span{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid var(--border);border-radius:8px;background:#fff;color:#64748b}
 .td-cover label:hover>span{border-color:#94a3b8;color:var(--text)}.td-cover input:focus-visible+span{outline:2px solid var(--pri);outline-offset:2px}
@@ -2567,9 +2567,15 @@ button.lp-published-metric:focus-visible{outline:2px solid var(--pri);outline-of
 .td-need button:hover{border-color:#d9a441}
 /* v5.121 scores */
 .td-pct{position:relative;display:block;width:88px}.td-pct .form-control,.td-session .eval-tbl .td-pct .form-control{width:100%;padding-right:24px!important;text-align:right}.td-pct>span{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:12px;color:#64748b;pointer-events:none}
-.td-lp .td-pct{width:100%}.td-pct[data-tone=bad] .form-control{border-color:#dc2626;background:#fef2f2;color:#991b1b}.td-pct[data-tone=low] .form-control{border-color:#d97706;background:#fffbeb}
+.td-lp .td-pct{width:100%}.td-pct[data-tone=bad] .form-control{border-color:#dc2626;background:#fef2f2;color:#991b1b}
 .td-score-note:empty{display:none}.td-score-note{margin-top:10px;font-size:12.5px;line-height:1.5;color:#7c4a03}.td-score-note p{margin:0 0 4px}.td-score-note .is-bad{color:#b91c1c}
-.td-session table.td-scores td{height:30px}.td-session table.td-scores thead tr:first-child th[colspan]{text-align:left!important}
+.td-session table.td-scores td{height:30px}
+/* v5.122 alignment: text left, numbers right, row numbers and tick boxes centered; a heading always matches its column */
+.td-session table.td-scores :is(thead tr:first-child th:first-child,td:first-child){text-align:center}
+.td-session table.td-scores :is(thead tr:nth-child(2) th,thead tr:first-child th:nth-child(n+5),td:nth-child(n+5)){text-align:right}
+.td-session table.td-scores thead th.is-group{text-align:center}.td-scores .td-pct{margin-left:auto}.td-scores td>.form-control{width:88px!important;text-align:right}
+.td-lp :is(th,td).is-num,.td-lp .is-num .form-control{text-align:right}.td-lp .is-num input[type=number]{appearance:textfield}.td-lp .is-num input::-webkit-inner-spin-button{appearance:none}
+#tdr-missing{align-items:flex-start}#tdr-missing .td-finish-t strong{line-height:26px}#tdr-missing .td-need-list{margin-top:0}
 .td-need-list{margin:4px 0 0;padding-left:18px;list-style:disc;font-size:13px;line-height:1.6;color:var(--text2)}
 .td-need-list button{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .td-need-list button:hover,.td-need-list button:focus-visible{color:var(--text);text-decoration:underline}
@@ -20454,9 +20460,8 @@ function _tdaSetNamedScore(r,kind,name,value){
   r[field][name]=(value===''||value===null||value===undefined)?null:Number(value);
 }
 /* v5.121 (2026-12-24, per Sandra: "there are instances they encode the points, not %"). Scores are percents. Points typed
-   as 12/15 are converted, anything outside 0 to 100 is refused, and a score under TDA_SCORE_LOW is pointed out but allowed:
-   LEAP cannot tell 12 points from 12%. A refused entry stays in the box (r._bad) and stops the save until it is fixed. */
-const TDA_SCORE_LOW=50;
+   as 12/15 are converted and anything outside 0 to 100 is refused. A refused entry stays in the box (r._bad) and stops the
+   save until it is fixed. v5.122: no low-score cut-off, per Sandra ("do not do the cut off for now, the % should work"). */
 function _tdaScoreParse(raw,rating){
   const t=String(raw??'').replace(/\s+/g,''); if(!t) return {v:null};
   const pts=rating?null:t.match(/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);
@@ -20468,7 +20473,7 @@ function _tdaPutScore(r,kind,name,raw,rating){
   r._bad={...(r._bad||{})}; if(q.bad) r._bad[k]=String(raw).trim(); else delete r._bad[k];
   return q;
 }
-function _tdaScoreTone(v,rating){ return v==null||v===''||rating?'':_tdaScoreParse(v).bad?'bad':Number(v)<TDA_SCORE_LOW?'low':''; }
+function _tdaScoreTone(v,rating){ return v==null||v===''||rating?'':_tdaScoreParse(v).bad?'bad':''; }
 function _tdaScoreBox(input,tone,rating){ return rating?input:`<span class="td-pct" data-tone="${tone}">${input}<span aria-hidden="true">%</span></span>`; }
 function _tdaBadScoreStop(){
   const r=_tdPartRows.find(x=>x._bad&&Object.keys(x._bad).length); if(!r) return false;
@@ -20477,17 +20482,16 @@ function _tdaBadScoreStop(){
 }
 function _tdaScoreF(k){ return 's-'+k.replace(/[^A-Za-z0-9]/g,'-'); }
 function _tdaScoreIssues(s){
-  const days=_tdaDayList(s), bad=[], low=[];
+  const days=_tdaDayList(s), bad=[];
   _tdaNamed().forEach(r=>{ if(_tdaIsFullyAbsent(r,days,days.length>1)) return; const who=_tdaPersonInfo(r).name;
     _tdaDayItems(s).forEach(a=>['pre','post'].forEach(k=>{ if(k==='pre'?!a.pre:!_tdaPostOnDay(a)) return;
-      const raw=r._bad?.[k+'|'+a.name], v=_tdaGetNamedScore(r,k,a.name), what=k==='pre'?'pre-test':'post-test';
-      if(raw) bad.push(`${who}, ${what}: ${raw}`); else if(_tdaScoreTone(v,_lpL2IsRating(a))==='low') low.push(`${who}, ${what}: ${v}%`); })); });
-  return {bad,low};
+      const raw=r._bad?.[k+'|'+a.name];
+      if(raw) bad.push(`${who}, ${k}-test: ${raw}`); })); });
+  return bad;
 }
 function _tdaScoreNote(s){
-  if(s.status==='completed') return ''; const {bad,low}=_tdaScoreIssues(s), show=x=>x.slice(0,5).map(Utils.esc).join('; ')+(x.length>5?`; and ${x.length-5} more`:'');
-  return (bad.length?`<p class="is-bad"><b>Fix before saving:</b> ${show(bad)}. Enter a percent from 0 to 100, or points like 12/15.</p>`:'')
-    +(low.length?`<p><b>Please check:</b> ${show(low)}. If ${low.length===1?'this is':'these are'} in points, type the points over the total, like 12/15, and LEAP works out the percent.</p>`:'');
+  if(s.status==='completed') return ''; const bad=_tdaScoreIssues(s), show=x=>x.slice(0,5).map(Utils.esc).join('; ')+(x.length>5?`; and ${x.length-5} more`:'');
+  return bad.length?`<p class="is-bad"><b>Fix before saving:</b> ${show(bad)}. Enter a percent from 0 to 100, or points like 12/15.</p>`:'';
 }
 // Updates the one box; the gain, counts and notes follow without a redraw, so moving to the next box keeps the cursor.
 function _tdaScoreSet(el){
@@ -20915,7 +20919,7 @@ function _tdaRenderAssessmentsTab(s,part=''){   // v5.69: part 'day' or 'later' 
   if(_tdaMultiAssess){
     const groupHeaderRow=_tdaAssessments.map((a,ai)=>{
       const slots=_tdaAssessSlots(a,true);
-      return `<th colspan="${slots.length}" style="background:${_tdaGroupBg(ai)};text-align:center">${Utils.esc(a.name)}</th>`;
+      return `<th colspan="${slots.length}"${slots.length>1?' class="is-group"':''} style="background:${_tdaGroupBg(ai)}${part==='day'?'':';text-align:center'}">${Utils.esc(a.name)}</th>`;
     }).join('');
     const subHeaderRow=_tdaAssessments.flatMap((a,ai)=>_tdaAssessSlots(a,true).map(slot=>`<th style="background:${_tdaGroupBg(ai)}">${_tdaAssessColLabel(a,slot,false)}</th>`)).join('');
     thead=`<tr>${fixedCols.map(c=>`<th rowspan="2">${c}</th>`).join('')}${groupHeaderRow}</tr><tr>${subHeaderRow}</tr>`;
@@ -21709,6 +21713,7 @@ function _tdLearnerTable(s,r){
   if(!list.length) return '<p class="lp-muted" style="margin:0">Nobody on the roster attended this training.</p>';
   const rating=a&&_lpL2IsRating(a);
   const cols=[['p','Learner',24],['st','Status',14],...(r.src==='l2'?[['v',rating?'Rating (1–5)':'Score',11],['res','Result',12]]:r.src==='l3'?TD_L3_FIVE?[['v','Rating (1–5)',11],['res','Result',14]]:[['v','Rating',18]]:[]),['on','Date',15],['n',r.src==='l3'?'Evidence':r.src==='act'?'Note or Link':'Note',r.src==='act'?47:r.src==='l3'?(TD_L3_FIVE?22:29):24]];
+  const num=x=>x[0]==='v'&&(r.src==='l2'||TD_L3_FIVE)?' class="is-num"':'';
   const body=list.map(p=>{
     const v=d[key+'|'+p.id]||_tdLpSaved(s,r,p), who=_tdaPersonInfo(p), off=v.state==='inactive', dis=can?'':'disabled', at=f=>`data-f="${f}" aria-label="${esc({state:'Status',score:'Score',rating:'Rating',doneOn:'Date',note:'Note'}[f]+' for '+who.name)}" onchange="_tdLpSet('${esc(key)}','${esc(p.id)}','${f}',this.value)"`;
     const link=!can&&_lpSafeResourceUrl(v.note);
@@ -21720,10 +21725,10 @@ function _tdLearnerTable(s,r){
       res:`<span data-result>${_tdLpVerdict(s,r,v)||'<span class="lp-muted">&mdash;</span>'}</span>`,
       on:`<input class="form-control" type="date" max="${_todayStr()}" value="${esc(v.doneOn||'')}" ${at('doneOn')} ${v.state==='open'?'disabled':dis}>`,
       n:link?`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(v.note)}</a>`:`<input class="form-control" type="text" maxlength="1000" value="${esc(v.note||'')}" placeholder="${off?'Reason (optional)':r.src==='act'?'Note or https:// link':r.src==='l3'?'What was observed':''}" ${at('note')} ${dis}>`};
-    return `<tr data-lp-row="${esc(key+'|'+p.id)}" data-state="${v.state}">${cols.map(x=>`<td>${c[x[0]]}</td>`).join('')}</tr>`;
+    return `<tr data-lp-row="${esc(key+'|'+p.id)}" data-state="${v.state}">${cols.map(x=>`<td${num(x)}>${c[x[0]]}</td>`).join('')}</tr>`;
   }).join('');
   const n=Object.keys(d).filter(k=>k.startsWith(key+'|')).length;
-  return `${r.src==='l3'?_tdL3CountHtml(s,r,can):''}<div class="td-plan-scroll td-lp"><table><colgroup>${cols.map(x=>`<col style="width:${x[2]}%">`).join('')}</colgroup><thead><tr>${cols.map(x=>`<th scope="col">${x[1]}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>
+  return `${r.src==='l3'?_tdL3CountHtml(s,r,can):''}<div class="td-plan-scroll td-lp"><table><colgroup>${cols.map(x=>`<col style="width:${x[2]}%">`).join('')}</colgroup><thead><tr>${cols.map(x=>`<th scope="col"${num(x)}>${x[1]}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>
     <div class="td-sec-act"><span class="td-lp-hint">${early?'Evidence can be saved now. Ratings open on the due date. ':''}${TD_L3_FIVE&&r.src==='l3'?`${_lpL3Target(r.item)!=null?`Target: ${_lpL3Target(r.item)} out of ${LP_L3_MAX}. `:''}${LP_L3_SCALE_NOTE}. `:''}Inactive applies to a learner's remaining activities in this batch.</span>${can?`<span class="td-act is-need${n?'':' hidden'}" data-lp-dirty>${n} unsaved</span>${r.src!=='l3'?`<button type="button" class="btn btn-ghost" onclick="_tdActOpen('post','${esc(key)}')" title="Close it with results missing, mark it not needed, or change its date">More Options</button>`:''}${r.src==='act'?`<button type="button" class="btn btn-secondary" onclick="_tdLpAll('${esc(key)}')">Mark All Complete</button>`:''}<button type="button" class="btn btn-primary" onclick="_tdLpSave('${esc(key)}',this)">Save</button>`:''}</div>`;
 }
 async function _tdSapWrite(s,key,pid,row){
@@ -21872,8 +21877,7 @@ async function _tdaMarkCompleted(){
   const gateText=readiness.l2Required
     ?'Attendance and required L2 Assessments are complete.'
     :'Attendance is complete. This program has no required L2 Assessments.';
-  const low=_tdaScoreIssues(sess).low;
-  confirm$('Mark Delivery Complete',`${low.length?`<strong>Please check ${low.length} low score${low.length===1?'':'s'}:</strong> ${low.slice(0,5).map(Utils.esc).join('; ')}${low.length>5?`; and ${low.length-5} more`:''}. Make sure ${low.length===1?'it is a percent':'they are percents'}, not points.<br><br>`:''}${gateText}${readiness.recordingRequired?(sess.recordingLink?'<br>The recording link is saved.':'<br>A recording exemption is approved.'):''}<br><br>This will lock Attendance${readiness.l2Required?' and L2 Assessments':''}, mark the ILT delivery as complete, and unlock the Training Report. L3, L4 and Trainer Evaluation can continue afterward as applicable.${readiness.checklistLeft?`<br><br><strong>${readiness.checklistLeft} pre-training checklist item${readiness.checklistLeft===1?' is':'s are'} not ticked.</strong> You can still continue. The checklist will show ${readiness.checklistLeft===1?'it':'them'} as not done.`:''}`,'Mark Delivery Complete',async()=>{
+  confirm$('Mark Delivery Complete',`${gateText}${readiness.recordingRequired?(sess.recordingLink?'<br>The recording link is saved.':'<br>A recording exemption is approved.'):''}<br><br>This will lock Attendance${readiness.l2Required?' and L2 Assessments':''}, mark the ILT delivery as complete, and unlock the Training Report. L3, L4 and Trainer Evaluation can continue afterward as applicable.${readiness.checklistLeft?`<br><br><strong>${readiness.checklistLeft} pre-training checklist item${readiness.checklistLeft===1?' is':'s are'} not ticked.</strong> You can still continue. The checklist will show ${readiness.checklistLeft===1?'it':'them'} as not done.`:''}`,'Mark Delivery Complete',async()=>{
     try{
       await _tdaPersistRows();
       if(_tdMergedFlow(TrSessionDB.byId(_tdDetailId))) await _tdSaveReportWork();
@@ -23477,7 +23481,7 @@ function _tdrSummaryInnerHtml(report){
     ${summaryBox('Challenges &amp; Areas for Improvement','alert-triangle','var(--amber-lt)','var(--amber)',c.challengesImprovement)}
     ${summaryBox('Recommendations','bulb','var(--sky-lt)','var(--sky)',c.recommendations)}
     ${summaryBox('Pending Actions','flag','#f5f3ff','#7c3aed',c.pendingActions)}
-    ${summaryBox('Additional Remarks','edit3','#f1f5f9','#64748b',c.additionalRemarks)}`;
+    ${String(c.additionalRemarks||'').replace(/<[^>]*>|&nbsp;|\s/g,'')?summaryBox('Additional Remarks','edit3','#f1f5f9','#64748b',c.additionalRemarks):''}`;   // v5.122: optional, so left out when empty
 }
 function _tdrAgendaInnerHtml(report){
   const rows=(report&&report.content&&report.content.agendaDelivery)||[];
