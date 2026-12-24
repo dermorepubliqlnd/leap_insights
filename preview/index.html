@@ -2595,6 +2595,7 @@ button.lp-published-metric:focus-visible{outline:2px solid var(--pri);outline-of
 .td-more{position:relative}.td-more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:5px}.td-more>summary::-webkit-details-marker{display:none}
 .td-more>div{position:absolute;z-index:30;top:100%;left:0;min-width:180px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.14);padding:5px;display:grid}
 .td-more>div button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:7px;font:500 13px var(--font);color:var(--text);cursor:pointer}
+.td-more.is-up>div{left:auto;right:0;top:auto;bottom:calc(100% + 6px);width:270px}.td-more>div small{display:block;margin-top:1px;font-size:12px;font-weight:400;color:var(--text2)}
 .td-more.is-right>div{left:auto;right:0;top:calc(100% + 4px)}.td-more.is-right>summary{padding:8px 10px}
 .td-more>div button:hover,.td-more>div button:focus-visible{background:#f1f5f9}
 .td-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -4699,7 +4700,8 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
     <div class="modal-foot">
       <span id="pdf-note"></span>
       <button class="btn btn-secondary" onclick="closeModal('pdf-preview')">Close</button>
-      <button class="btn btn-secondary hidden" id="pdf-image-btn">Download Image</button>
+      <details class="td-more is-up hidden" id="pdf-dl" onfocusout="if(!this.contains(event.relatedTarget)) this.open=false" onkeydown="if(event.key==='Escape'&&this.open){event.stopPropagation();this.open=false;this.firstElementChild.focus()}"><summary class="btn btn-primary">Download <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div><button type="button" id="pdf-dl-pdf">PDF<small>Opens the print window. Choose Save as PDF.</small></button><button type="button" id="pdf-dl-img">Image<small>Saves a PNG file.</small></button></div></details>
       <button class="btn btn-primary" id="pdf-download-btn">⬇ Download PDF</button>
     </div>
   </div>
@@ -22117,7 +22119,7 @@ function _tdrSlaDue(s){
 function _tdrBarStatus(s){
   const r=_tdrReport, can=_tdrCanEdit(s), done=['submitted','approved'].includes(r.status), due=_tdrSlaDue(s), out=(icon,tone,t,sub)=>`${_tdHeadIcon(icon,tone)}<div class="td-finish-t"><strong>${t}</strong>${sub}</div>`, line=x=>x?`<span>${x}</span>`:'';
   if(done) return out('status','green','Submitted',line(r.content.manualOverride?'Logged manually':_tdReportWaived(s)?_tdReportSLA(s):r.emailSentOn?`Emailed ${Utils.formatDate(r.emailSentOn)} &nbsp;${_tdSlaExempt(s)?'':_tdReportSLA(s)}`:'The email date is not recorded'));
-  if(r.status==='awaiting_email') return out('status','amber','Send the report',can?`<ol class="tdr-steps">${[_tdrHasView(s)?'View the report and save the PDF':'','Send it from Outlook','Confirm the date sent'].filter(Boolean).map((x,i)=>`<li><b>${i+1}</b>${x}</li>`).join('')}</ol>${line(due)}`:line(due));
+  if(r.status==='awaiting_email') return out('status','amber','Send the report',can?`<ol class="tdr-steps">${[_tdrHasView(s)?'View and download the report':'','Send it from Outlook','Confirm the date sent'].filter(Boolean).map((x,i)=>`<li><b>${i+1}</b>${x}</li>`).join('')}</ol>${line(due)}`:line(due));
   if(!can) return out('list','amber','Report in progress',line(due));
   const left=_tdrValidateForSubmit(s).length; return out(left?'list':'status',left?'amber':'green',left?'Not complete yet':'Everything is filled in',line(due));
 }
@@ -23552,12 +23554,12 @@ function _tdrAgendaInnerHtml(report){
     const st=AGENDA_STATUS[a.status]||AGENDA_STATUS.covered;
     return `<tr>
       <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${Utils.esc(a.item||'—')}${a.remarks?`<div style="font-size:12px;color:#64748b;margin-top:2px">${Utils.esc(a.remarks)}</div>`:''}</td>
-      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${Utils.esc(a.facilitator||'—')}</td>
+      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center">${Utils.esc(a.facilitator||'—')}</td>
       <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center"><span style="background:${st.bg};color:${st.fg};font-weight:600;border-radius:5px;padding:2px 8px;font-size:12px">${st.label}</span></td>
     </tr>`;
   }).join('');
   return `<table style="width:100%;border-collapse:collapse;font-size:13px">
-    <tr><th style="text-align:left;padding:6px 8px;border-bottom:2px solid #cbd5e1;font-size:11.5px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">Topics</th><th style="text-align:left;width:260px;padding:6px 8px;border-bottom:2px solid #cbd5e1;font-size:11.5px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">Facilitator</th><th style="text-align:center;width:150px;padding:6px 8px;border-bottom:2px solid #cbd5e1;font-size:11.5px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">Delivery Status</th></tr>
+    <tr><th style="text-align:left;padding:6px 8px;border-bottom:2px solid #cbd5e1;font-size:11.5px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">Topics</th><th style="text-align:center;width:260px;padding:6px 8px;border-bottom:2px solid #cbd5e1;font-size:11.5px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">Facilitator</th><th style="text-align:center;width:150px;padding:6px 8px;border-bottom:2px solid #cbd5e1;font-size:11.5px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">Delivery Status</th></tr>
     ${trs}
   </table>`;
 }
@@ -24919,12 +24921,19 @@ function _tdaAttendanceListExportHtml(s){
   </table>`;
 }
 
+function _tdReportWhen(s){
+  const f=Utils.formatDate, t=x=>[_tdTimeText(x.startTime),_tdTimeText(x.endTime)].filter(Boolean).join(' to '), parts=(s.deliveryPartDates||[]).filter(x=>x?.date);
+  const days=parts.length?parts.map(x=>x.date):s.dateMode==='specific'?(s.sessionDates||[]).slice().sort():[], times=parts.map(t).filter(Boolean), same=new Set(times).size<=1;
+  return {date:days.length?days.map(f).join('; '):[s.trainingDate,s.endDate!==s.trainingDate?s.endDate:''].filter(Boolean).map(f).join(' to '),
+    time:same?times[0]||'':parts.map(x=>`${f(x.date)}, ${t(x)||'not set'}`).join('; ')};
+}
 function _tdReportExportHtml(s){
   const _tdGrp=_tdFieldGroup(s.deliveryType);
   const personLabel=_tdGrp==='owner'?'Owner':(_tdGrp==='external'?'L&D Owner':'Facilitator');
   const personName=Utils.esc(_tdPersonName(s))||'—';
   const venueLabel=_tdVenueTypeFor(s.deliveryType)==='platform'?'Platform':'Venue';
-  const venueName=_venueDisplayName(s)||'—';
+  // v5.129 (2026-12-24, per Sandra): dates only, no day count; the session's start and end time instead of its status; the co-facilitator when there is one.
+  const when=_tdReportWhen(s), cofac=s.coFacilitatorId?_lpName(s.coFacilitatorId):s.coFacilitatorGuestName||'', row=(l,v)=>`<div><strong>${l}:</strong> ${Utils.esc(v||'—')}</div>`;
   const report=_tdrReport?.sessionId===s.id&&_tdrLoadedFor===s.id?_tdrReport:TrainingReportsDB.all().find(r=>r.sessionId===s.id);   // what is on screen, so a draft can be previewed
   const summaryHtml=report?_tdrSummaryInnerHtml(report):'<div style="font-size:12.5px;color:var(--text3)">No training report available.</div>';
   // hideFeedback=true here: the two free-text learner-feedback callouts (What learners found
@@ -24942,13 +24951,9 @@ function _tdReportExportHtml(s){
   const sectionTitle=(t)=>`<div style="font-weight:700;font-size:13px;color:#64748b;margin-bottom:10px;text-transform:uppercase;letter-spacing:.04em">${Utils.esc(t)}</div>`;
   const sessionDetailsHtml=`
     <div style="font-weight:700;font-size:16px;margin-bottom:10px">${Utils.esc(s.trainingProgram||'Untitled Training')}</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:13px">
-      <div><strong>Type:</strong> ${Utils.esc(s.deliveryType||'—')}</div>
-      <div><strong>${personLabel}:</strong> ${personName}</div>
-      <div><strong>Date:</strong> ${Utils.esc(_tdCalDuration(s).replace(/\d{4}-\d\d-\d\d/g,d=>Utils.formatDate(d)))}</div>
-      <div><strong>${venueLabel}:</strong> ${Utils.esc(venueName)}</div>
-      <div><strong>Status:</strong> ${_tdStatusBadge(_tdStatus(s))}</div>
-      <div><strong>Batch:</strong> ${Utils.esc(s.batchNo||'—')}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 18px;font-size:13px;line-height:1.95">
+      <div>${row('Type',s.deliveryType)}${row('Date',when.date)}${row('Time',when.time)}</div>
+      <div><div><strong>${personLabel}:</strong> ${personName}</div>${cofac?row('Co-Facilitator',cofac):''}${row(venueLabel,_venueDisplayName(s))}${row('Batch',s.batchNo)}</div>
     </div>`;
 
   return `
@@ -24963,10 +24968,10 @@ function _tdReportExportHtml(s){
 function _tdReportPreview(id){
   const s=TrSessionDB.byId(id); if(!s) return;
   const ready=['awaiting_email','submitted'].includes(_tdrReport?.sessionId===id?_tdrReport.status:TrainingReportsDB.all().find(r=>r.sessionId===id)?.status);
-  _pdfModal('Training Report Preview',true,ready?'Download PDF opens the print window. Choose Save as PDF, then Save.':'This is a draft. Choose Ready to Email in the report to download it.');
+  _pdfModal('Training Report Preview',true,ready?'':'This is a draft. Choose Ready to Email in the report to download it.');
   document.getElementById('pdf-content').innerHTML=`<div class="tdr-paper">${_tdReportExportHtml(s)}</div>`;
-  const dl=document.getElementById('pdf-download-btn'), im=document.getElementById('pdf-image-btn'); [dl,im].forEach(b=>b.classList.toggle('hidden',!ready));
-  dl.onclick=()=>_tdReportPdf(id); im.onclick=()=>_tdExportSummaryImage(id);
+  const dl=document.getElementById('pdf-dl'); dl.classList.toggle('hidden',!ready);
+  document.getElementById('pdf-dl-pdf').onclick=()=>_tdReportPdf(id); document.getElementById('pdf-dl-img').onclick=()=>{ dl.open=false; _tdExportSummaryImage(id); };
   openModal('pdf-preview'); document.querySelector('#modal-pdf-preview .modal-body').scrollTop=0;
 }
 function _tdReportPdf(id){
@@ -26897,7 +26902,7 @@ function finalizeEval(){
 /* ── EVAL PDF EXPORT ─────────────── */
 function _pdfModal(title,report,note){   // the preview window is shared by evaluations and training reports
   const el=id=>document.getElementById(id); el('modal-pdf-preview').classList.toggle('is-report',report);
-  el('pdf-title').textContent=title; el('pdf-note').textContent=note; el('pdf-image-btn').classList.toggle('hidden',!report); el('pdf-download-btn').classList.remove('hidden');
+  el('pdf-title').textContent=title; el('pdf-note').textContent=note; el('pdf-dl').classList.toggle('hidden',!report); el('pdf-dl').open=false; el('pdf-download-btn').classList.toggle('hidden',report);
 }
 function showEvalPDFPreview(id){
   const ev=EvalDB.byId(id); if(!ev) return;
