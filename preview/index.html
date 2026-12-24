@@ -2594,6 +2594,7 @@ button.lp-published-metric:focus-visible{outline:2px solid var(--pri);outline-of
 .td-more{position:relative}.td-more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:5px}.td-more>summary::-webkit-details-marker{display:none}
 .td-more>div{position:absolute;z-index:30;top:100%;left:0;min-width:180px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.14);padding:5px;display:grid}
 .td-more>div button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:7px;font:500 13px var(--font);color:var(--text);cursor:pointer}
+.td-more.is-right>div{left:auto;right:0;top:calc(100% + 4px)}.td-more.is-right>summary{padding:8px 10px}
 .td-more>div button:hover,.td-more>div button:focus-visible{background:#f1f5f9}
 .td-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .td-track-tile{display:flex;gap:10px;align-items:center;border:1px solid var(--b);background:var(--s);border-radius:10px;padding:10px 12px;min-width:0}
@@ -22089,7 +22090,7 @@ function _tdrBar(s){
   const r=_tdrReport, can=_tdrCanEdit(s), done=['submitted','approved'].includes(r.status), wait=r.status==='awaiting_email', b=(t,go,k='secondary')=>`<button type="button" class="btn btn-${k}" onclick="${go}">${t}</button>`, x=[];
   if(_tdrHasView(s)) x.push(b('View Report',`_tdReportPreview('${s.id}')`));
   if(!done&&can){
-    x.push(_tdrEditMode&&!wait?b('Save Changes','_tdrSaveDraft()'):b('Edit',wait?'_tdrReturnToDraft(this)':'_tdrToggleEditMode(true)'));
+    x.push(_tdrEditMode&&!wait?b('Save Changes','_tdrSaveDraft()'):b('Edit',wait?'_tdrReturnToDraft(this)':'_tdrToggleEditMode(true)',wait?'ghost':'secondary'));
     x.push(wait?b('Confirm Email Sent','_tdrOpenSent()','primary'):b(_tdReportWaived(s)?'Submit Survey Results':'Ready to Email','_tdrSubmitReport(this)','primary'));
   }else if(done&&can&&!r._isNew){
     if(!r.emailSentOn&&!_tdReportWaived(s)&&!r.content.manualOverride&&r.status==='submitted') x.push(b('Confirm Email Sent','_tdrOpenSent()'));
@@ -24551,8 +24552,11 @@ function _tdWorkspaceHeader(s){
   const esc=Utils.esc, tn=_tdSavedTone(s), tone=`${tn.bg};color:${tn.fg}`;
   title.dataset.tdSession='1'; title.textContent=s.trainingProgram||'Training Session';
   sub.innerHTML=`<span class="lp-published-meta">${[s.code||'',s.batchNo?'Batch '+s.batchNo:'',_tdIsLinkedIltSession(s)||s.deliveryType==='ILT'?'Instructor-led':s.deliveryType||''].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}<span class="badge" style="background:${tone}">${esc(_tdSavedStatusLabel(s))}</span></span>`;
-  acts.innerHTML=_tdIsLinkedIltSession(s)&&_tdDetailTab==='overview'?_tdLinkedIltSetupActions(s,_tdDetailEditing,_tdCanEditSession(s))
-    :!_tdDetailEditing&&_tdCanEditSession(s)?`<button type="button" class="btn btn-secondary" onclick="tdDetailSwitchTab('overview');tdDetailToggleEdit()">${_tdIconSvg('edit3','currentColor',15)}Edit Session</button>`:'';
+  /* v5.127 (2026-12-24, per Sandra: "there are lots of actions here"). Session details are edited from Overview, so the other tabs
+     show only their own actions. Once delivery is complete (or the session is cancelled) it is a rare change: it moves to the menu. */
+  const can=_tdCanEditSession(s), linked=_tdIsLinkedIltSession(s), rare=['completed','cancelled'].includes(s.status);
+  acts.innerHTML=_tdDetailTab!=='overview'||!can?'':_tdDetailEditing||!rare?(linked?_tdLinkedIltSetupActions(s,_tdDetailEditing,can):_tdDetailEditing?'':`<button type="button" class="btn btn-secondary" onclick="tdDetailToggleEdit()">${_tdIconSvg('edit3','currentColor',15)}Edit Session</button>`)
+    :`<details class="td-more is-right" onfocusout="if(!this.contains(event.relatedTarget)) this.open=false"><summary class="btn btn-secondary" aria-label="More actions" title="More actions">${_lpIc(LP_IC.dots,18)}</summary><div><button type="button" onclick="tdDetailToggleEdit()">Edit Session</button></div></details>`;
 }
 function _tdTimeText(t){ const m=/^(\d{1,2}):(\d{2})/.exec(t||''); if(!m) return ''; const h=Number(m[1]); return `${h%12||12}:${m[2]} ${h<12?'AM':'PM'}`; }
 function _tdWhenText(s){
