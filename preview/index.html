@@ -2565,6 +2565,9 @@ button.lp-published-metric:focus-visible{outline:2px solid var(--pri);outline-of
 .td-finish-t>.td-need{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .td-need button{border:1px solid #f6dfae;background:#fff8ea;color:#6b3f06;border-radius:6px;padding:3px 9px;font:600 12px/1.5 var(--font);cursor:pointer;text-align:left}
 .td-need button:hover{border-color:#d9a441}
+.td-need-list{margin:4px 0 0;padding-left:18px;list-style:disc;font-size:13px;line-height:1.6;color:var(--text2)}
+.td-need-list button{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.td-need-list button:hover,.td-need-list button:focus-visible{color:var(--text);text-decoration:underline}
 .td-act.is-need{background:#fef3c7;color:#854d0e}
 .td-link{border:0;background:none;padding:0;font:inherit;color:var(--pri);cursor:pointer;text-decoration:underline}
 .td-more{position:relative}.td-more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:5px}.td-more>summary::-webkit-details-marker{display:none}
@@ -18821,12 +18824,12 @@ function _tdrSanitizeRich(html){
   }
   return walk(tmp).replace(/(<br>)+$/,'');
 }
-/* v5.69: what the report still needs, by section, each one a link to its place. */
+/* v5.69: what the report still needs, by section, each one a link to its place. v5.120: a plain bulleted list. */
 function _tdrMissingHtml(s){
   const all=_tdrValidateForSubmit(s), topic=all.filter(x=>/topic|Agenda/.test(x)), sum=['Wins & Highlights','Challenges & Areas for Improvement','Recommendations','Pending Actions'].filter(x=>all.includes(x)), l1=all.filter(x=>!topic.includes(x)&&!sum.includes(x));
   const topics=new Set(topic.map(x=>(x.match(/topic (\d+)/)||[,x])[1])).size;
   const groups=[l1.length&&['tdr-s1',`Learner Reaction: ${l1.join(', ')}`],topic.length&&['tdr-s2',topic.every(x=>x==='Agenda confirmation')?'Agenda: confirm the topics':`Agenda: ${topics} topic${topics===1?'':'s'}`],sum.length&&['tdr-s3',`Summary: ${sum.join(', ')}`]].filter(Boolean);
-  return groups.length?`${_tdHeadIcon('list','amber',true)}<div class="td-finish-t"><strong>Still needed before Ready to Email</strong><span class="td-need">${groups.map(g=>`<button type="button" onclick="${g[0]==='tdr-s2'&&_tdTopicsHere(s)?`_tdGoPart('attendance','td-sec-topics')`:`if(!_tdrEditMode)_tdrToggleEditMode(true);_tdShowPart('${g[0]}')`}">${Utils.esc(g[1])}</button>`).join('')}</span></div>`
+  return groups.length?`${_tdHeadIcon('list','amber',true)}<div class="td-finish-t"><strong>Still needed before Ready to Email</strong><ul class="td-need-list">${groups.map(g=>`<li><button type="button" onclick="${g[0]==='tdr-s2'&&_tdTopicsHere(s)?`_tdGoPart('attendance','td-sec-topics')`:`if(!_tdrEditMode)_tdrToggleEditMode(true);_tdShowPart('${g[0]}')`}">${Utils.esc(g[1])}</button></li>`).join('')}</ul></div>`
     :`${_tdHeadIcon('status','green',true)}<div class="td-finish-t"><strong>Everything is filled in</strong><span>Choose ${_tdReportWaived(s)?'Submit Survey Results':'Ready to Email'} when you are done.</span></div>`;
 }
 function _tdrRefreshMissing(){ const el=document.getElementById('tdr-missing'), s=TrSessionDB.byId(_tdDetailId); if(el&&s) el.innerHTML=_tdrMissingHtml(s); }
