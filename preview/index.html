@@ -2573,14 +2573,17 @@ button.lp-published-metric:focus-visible{outline:2px solid var(--pri);outline-of
 .tdr-send .td-bulk-steps{gap:14px 24px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}.tdr-send .td-bulk-steps p{margin-bottom:8px}.tdr-send .td-bulk-steps li:nth-child(2) p{margin:0}.tdr-send-date{display:flex;flex-wrap:wrap;gap:8px}.tdr-send-date input{width:170px}
 /* v5.121 scores */
 .td-pct{position:relative;display:block;width:88px}.td-pct .form-control,.td-session .eval-tbl .td-pct .form-control{width:100%;padding-right:24px!important;text-align:right}.td-pct>span{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:12px;color:#64748b;pointer-events:none}
-.td-lp .td-pct{width:100%}.td-pct[data-tone=bad] .form-control{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+.td-pct[data-tone=bad] .form-control{border-color:#dc2626;background:#fef2f2;color:#991b1b}
 .td-score-note:empty{display:none}.td-score-note{margin-top:10px;font-size:12.5px;line-height:1.5;color:#7c4a03}.td-score-note p{margin:0 0 4px}.td-score-note .is-bad{color:#b91c1c}
 .td-session table.td-scores td{height:30px}
-/* v5.122 alignment: text left, numbers right, row numbers and tick boxes centered; a heading always matches its column */
-.td-session table.td-scores :is(thead tr:first-child th:first-child,td:first-child){text-align:center}
-.td-session table.td-scores :is(thead tr:nth-child(2) th,thead tr:first-child th:nth-child(n+5),td:nth-child(n+5)){text-align:right}
-.td-session table.td-scores thead th.is-group{text-align:center}.td-scores .td-pct{margin-left:auto}.td-scores td>.form-control{width:88px!important;text-align:right}
-.td-lp :is(th,td).is-num,.td-lp .is-num .form-control{text-align:right}.td-lp .is-num input[type=number]{appearance:textfield}.td-lp .is-num input::-webkit-inner-spin-button{appearance:none}
+/* v5.124 alignment, chosen by Sandra (24 Dec 2026): short columns (row number, ID, attendance, scores, status, date) are centered,
+   heading and data; names, departments and longer text stay left, heading and data. Score boxes share one width, so digits line up. */
+.td-session table.td-scores :is(thead tr:first-child th:is(:first-child,:nth-child(2),:nth-child(n+5)),thead tr:nth-child(2) th,td:is(:first-child,:nth-child(2),:nth-child(n+5))){text-align:center}
+.td-scores .td-pct{margin-inline:auto}.td-scores td>.form-control{width:88px!important;text-align:center}
+.td-att .is-mid input.form-control{text-align:center}.td-session .eval-tbl.td-att .is-mid select.form-control{text-align-last:center;padding-left:22px!important}
+.td-lp :is(th,td).is-mid{text-align:center}.td-lp .is-mid select{text-align-last:center;padding-left:22px}.td-lp .is-mid input[type=date]{text-align:center}.td-lp .td-pct,.td-lp .is-mid .is-rate{width:88px;margin-inline:auto}.td-lp .is-mid .is-rate{display:block;text-align:center}
+.td-lp .is-mid input[type=number]{appearance:textfield}.td-lp .is-mid input::-webkit-inner-spin-button{appearance:none}
+.td-top-row .is-mid{text-align:center}.td-cover{justify-content:center}
 #tdr-missing{align-items:flex-start}#tdr-missing .td-finish-t strong{line-height:26px}#tdr-missing .td-need-list{margin-top:0}
 .td-need-list{margin:4px 0 0;padding-left:18px;list-style:disc;font-size:13px;line-height:1.6;color:var(--text2)}
 .td-need-list button{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
@@ -20868,8 +20871,8 @@ function _tdaRenderAttendanceTab(s){
   // "Attendance Status" column single-day sessions keep.
   // External Sessions (2026-08-19, per Sandra): External no longer tracks attendance at all --
   // no day/status columns, no Attendance Score column -- only the 4-item checklist applies.
-  const cols=[...(locked?[]:[[`<input type="checkbox" aria-label="Select all" onclick="_tdaToggleSelectAll(this.checked)" ${rows.length&&rows.every(r=>_tdPartSelected.has(r.id))?'checked':''}>`,36,1]]),['#',36,1],['Employee ID',108],['Participant',200],['Department',_tdaDeptWidth()],
-    ...(isExternal?[['Training Bond Signed',96,1],['Proof of Completion',96,1],['Post Training Survey',96,1],['Proof of Knowledge Transfer',110,1]]:isMultiDay?[...dayList.map((d,k)=>[`Day ${k+1}<small>${Utils.esc(Utils.formatDate(d).replace(/, \d{4}$/,''))}</small>`,128]),['<span title="Points across all days ÷ total days. Late and Left Early earn part of a point, set in Settings.">Attendance Score</span>',92,1]]:[['Attendance',130]]),['Remarks',0],...(locked?[]:[['<span class="lp-sr">Remove</span>',44,1]])];
+  const cols=[...(locked?[]:[[`<input type="checkbox" aria-label="Select all" onclick="_tdaToggleSelectAll(this.checked)" ${rows.length&&rows.every(r=>_tdPartSelected.has(r.id))?'checked':''}>`,36,1]]),['#',36,1],['Employee ID',108,1],['Participant',200],['Department',_tdaDeptWidth()],
+    ...(isExternal?[['Training Bond Signed',96,1],['Proof of Completion',96,1],['Post Training Survey',96,1],['Proof of Knowledge Transfer',110,1]]:isMultiDay?[...dayList.map((d,k)=>[`Day ${k+1}<small>${Utils.esc(Utils.formatDate(d).replace(/, \d{4}$/,''))}</small>`,128,1]),['<span title="Points across all days ÷ total days. Late and Left Early earn part of a point, set in Settings.">Attendance Score</span>',92,1]]:[['Attendance',130,1]]),['Remarks',0],...(locked?[]:[['<span class="lp-sr">Remove</span>',44,1]])];
   const wide=cols.reduce((n,c)=>n+(c[1]||200),0);
   const table=rows.length?`<div class="eval-tbl-wrap"><table class="eval-tbl td-att" style="min-width:${wide}px"><colgroup>${cols.map(c=>`<col${c[1]?` style="width:${c[1]}px"`:''}>`).join('')}</colgroup><thead><tr>${cols.map(c=>`<th${c[2]?' class="is-mid"':''}>${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>_tdaRowHtml(r,i,locked,dayList,isExternal)).join('')}</tbody></table></div>`:'<p class="td-page-sub" style="margin:0">No participants added.</p>';
 
@@ -21194,12 +21197,12 @@ function _tdaRowHtml(r,i,locked,dayList,isExternal){
   const esc=Utils.esc, p=_tdaPersonInfo(r), multi=(dayList||[]).length>1, dis=locked?'disabled':'', n=i+1;
   const text=(f,v,ph,max,label)=>locked?esc(v||'—'):`<input type="text" class="form-control" data-f="${f}" aria-label="${label}, row ${n}" value="${esc(v||'')}" placeholder="${ph}" maxlength="${max}" oninput="_tdaType('${r.id}','${f}',this.value)" onkeydown="_tdaRowKey(event,'${r.id}')">`;
   const chk=(f,l)=>`<td class="is-mid"><input type="checkbox" aria-label="${l}, row ${n}" ${dis} ${r[f]?'checked':''} onchange="_tdaSetField('${r.id}','${f}',this.checked)"></td>`;
-  const status=isExternal?'':multi?dayList.map((d,k)=>`<td>${_tdaStatusSelectHtml(_tdaGetDayStatus(r,d),`_tdaSetDayField('${r.id}','${d}',this.value)`,dis,'day'+k,`Day ${k+1} attendance, row ${n}`)}</td>`).join('')+`<td class="is-mid"><b>${_tdaAttendanceScore(r,dayList).label}</b></td>`
-    :`<td>${_tdaStatusSelectHtml(r.attendanceStatus||'pending',`_tdaSetField('${r.id}','attendanceStatus',this.value)`,dis,'status','Attendance, row '+n)}</td>`;
+  const status=isExternal?'':multi?dayList.map((d,k)=>`<td class="is-mid">${_tdaStatusSelectHtml(_tdaGetDayStatus(r,d),`_tdaSetDayField('${r.id}','${d}',this.value)`,dis,'day'+k,`Day ${k+1} attendance, row ${n}`)}</td>`).join('')+`<td class="is-mid"><b>${_tdaAttendanceScore(r,dayList).label}</b></td>`
+    :`<td class="is-mid">${_tdaStatusSelectHtml(r.attendanceStatus||'pending',`_tdaSetField('${r.id}','attendanceStatus',this.value)`,dis,'status','Attendance, row '+n)}</td>`;
   return `<tr data-row-id="${r.id}">
     ${locked?'':`<td class="is-mid"><input type="checkbox" aria-label="Select row ${n}" onclick="_tdaToggleSelectRow('${r.id}',this.checked)" ${_tdPartSelected.has(r.id)?'checked':''}></td>`}
     <td class="is-mid">${n}</td>
-    <td>${r.profileId?esc(p.employeeId):text('employeeId',r.employeeId,'ID',40,'Employee ID')}</td>
+    <td class="is-mid">${r.profileId?esc(p.employeeId):text('employeeId',r.employeeId,'ID',40,'Employee ID')}</td>
     <td>${r.profileId?`${esc(p.name)}${p.inactive?' <span class="lp-muted">(inactive)</span>':''}`:text('externalName',r.externalName,'Full name',120,'Participant name')}</td>
     <td>${locked?esc(p.department):_tdaDeptSelectHtml(r,dis)}</td>
     ${status}${isExternal?chk('bondSigned','Training Bond Signed')+chk('proofOfCompletion','Proof of Completion')+chk('postTrainingSurvey','Post Training Survey')+chk('proofOfKnowledgeTransfer','Proof of Knowledge Transfer'):''}
@@ -21721,14 +21724,14 @@ function _tdLearnerTable(s,r){
   if(!list.length) return '<p class="lp-muted" style="margin:0">Nobody on the roster attended this training.</p>';
   const rating=a&&_lpL2IsRating(a);
   const cols=[['p','Learner',24],['st','Status',14],...(r.src==='l2'?[['v',rating?'Rating (1–5)':'Score',11],['res','Result',12]]:r.src==='l3'?TD_L3_FIVE?[['v','Rating (1–5)',11],['res','Result',14]]:[['v','Rating',18]]:[]),['on','Date',15],['n',r.src==='l3'?'Evidence':r.src==='act'?'Note or Link':'Note',r.src==='act'?47:r.src==='l3'?(TD_L3_FIVE?22:29):24]];
-  const num=x=>x[0]==='v'&&(r.src==='l2'||TD_L3_FIVE)?' class="is-num"':'';
+  const num=x=>['st','v','res','on'].includes(x[0])?' class="is-mid"':'';
   const body=list.map(p=>{
     const v=d[key+'|'+p.id]||_tdLpSaved(s,r,p), who=_tdaPersonInfo(p), off=v.state==='inactive', dis=can?'':'disabled', at=f=>`data-f="${f}" aria-label="${esc({state:'Status',score:'Score',rating:'Rating',doneOn:'Date',note:'Note'}[f]+' for '+who.name)}" onchange="_tdLpSet('${esc(key)}','${esc(p.id)}','${f}',this.value)"`;
     const link=!can&&_lpSafeResourceUrl(v.note);
     const c={p:`<strong>${esc(who.name)}</strong><small>${esc(who.department)}</small>`,
       st:`<select class="form-control td-lp-st" ${at('state')} ${dis}><option value="open"${v.state==='open'?' selected':''}>Pending</option><option value="done"${v.state==='done'?' selected':''}${early?' disabled':''}>Complete</option><option value="inactive"${off?' selected':''}>Inactive</option></select>`,
-      v:r.src==='l2'?_tdaScoreBox(`<input class="form-control" type="text" inputmode="decimal" autocomplete="off" title="${rating?'Rating from 1 to 5':'Percent from 0 to 100, or points like 12/15'}" value="${esc(String(v.score??''))}" ${at('score')} ${off?'disabled':dis}>`,can?_tdaScoreTone(v.score,rating):'',rating)
-        :TD_L3_FIVE?`<input class="form-control" type="number" min="1" max="${LP_L3_MAX}" step="any" value="${esc(String(v.rating||''))}" ${at('rating')} ${off||early?'disabled':dis} title="${early?'Ratings open on the due date':LP_L3_SCALE_NOTE}">`
+      v:r.src==='l2'?_tdaScoreBox(`<input class="form-control${rating?' is-rate':''}" type="text" inputmode="decimal" autocomplete="off" title="${rating?'Rating from 1 to 5':'Percent from 0 to 100, or points like 12/15'}" value="${esc(String(v.score??''))}" ${at('score')} ${off?'disabled':dis}>`,can?_tdaScoreTone(v.score,rating):'',rating)
+        :TD_L3_FIVE?`<input class="form-control is-rate" type="number" min="1" max="${LP_L3_MAX}" step="any" value="${esc(String(v.rating||''))}" ${at('rating')} ${off||early?'disabled':dis} title="${early?'Ratings open on the due date':LP_L3_SCALE_NOTE}">`
         :`<select class="form-control" ${at('rating')} ${off||early?'disabled':dis} ${early?'title="Ratings open on the due date"':''}><option value="">Select</option>${TD_L3_RATINGS.map(x=>`<option${v.rating===x?' selected':''}>${x}</option>`).join('')}</select>`,
       res:`<span data-result>${_tdLpVerdict(s,r,v)||'<span class="lp-muted">&mdash;</span>'}</span>`,
       on:`<input class="form-control" type="date" max="${_todayStr()}" value="${esc(v.doneOn||'')}" ${at('doneOn')} ${v.state==='open'?'disabled':dis}>`,
@@ -22136,7 +22139,7 @@ function _tdTopicsForm(s,c){
   const left=_tdTopicsLeft(s), sign=c.topicsConfirmed;
   return `<div class="td-top${many?' is-many':''}"><div class="td-top-bar"><label><input type="checkbox" aria-label="Select all topics" ${rows.length&&sel===rows.length?'checked':''} onchange="_tdTopicAll(this.checked)"><b>${sel?`${sel} selected`:'Select all'}</b></label>
       ${sel?`<span class="td-top-bulk">${TD_COVER.map(([k,l,d])=>`<button type="button" class="btn btn-secondary btn-sm is-${k}" onclick="_tdTopicBulk('${k}')">${ic(d,14)} ${l}</button>`).join('')}</span>`:`<span class="td-top-key">${TD_COVER.map(([k,l,d])=>`<span class="is-${k}">${ic(d,14)} ${l}</span>`).join('')}</span>`}</div>
-    <div class="td-top-row is-head" aria-hidden="true"><span></span><span>Topic</span><span>Facilitator</span>${many?'<span>Part</span>':''}<span>Coverage</span><span>Reason, if not fully covered</span></div>
+    <div class="td-top-row is-head" aria-hidden="true"><span></span><span>Topic</span><span>Facilitator</span>${many?'<span>Part</span>':''}<span class="is-mid">Coverage</span><span>Reason, if not fully covered</span></div>
     ${body}
     <div class="td-top-more"><button type="button" class="btn btn-ghost btn-sm" onclick="_tdTopicAdd()">+ Add Topic</button></div>
     <label class="td-top-sign${left?' is-off':''}"><input type="checkbox" id="td-top-sign" ${sign?.at?'checked':''} ${left?'disabled':''} onchange="_tdTopicSign(this.checked)"><span>I confirm that this shows what was actually delivered.<small id="td-top-signed">${sign?.at?`${esc(sign.name||'')}, ${esc(new Date(sign.at).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'}))}`:left?'Available once every topic is reviewed.':'Your name and the time are recorded in the training report.'}</small></span></label></div>`;
@@ -23502,11 +23505,11 @@ function _tdrAgendaInnerHtml(report){
     return `<tr>
       <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${Utils.esc(a.item||'—')}${a.remarks?`<div style="font-size:12px;color:#64748b;margin-top:2px">${Utils.esc(a.remarks)}</div>`:''}</td>
       <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${Utils.esc(a.facilitator||'—')}</td>
-      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><span style="background:${st.bg};color:${st.fg};font-weight:600;border-radius:5px;padding:2px 8px;font-size:12px">${st.label}</span></td>
+      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center"><span style="background:${st.bg};color:${st.fg};font-weight:600;border-radius:5px;padding:2px 8px;font-size:12px">${st.label}</span></td>
     </tr>`;
   }).join('');
   return `<table style="width:100%;border-collapse:collapse;font-size:13px">
-    <tr><th style="text-align:left;padding:6px 8px;border-bottom:2px solid #cbd5e1;font-size:11.5px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">Topics</th><th style="text-align:left;padding:6px 8px;border-bottom:2px solid #cbd5e1;font-size:11.5px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">Facilitator</th><th style="text-align:left;padding:6px 8px;border-bottom:2px solid #cbd5e1;font-size:11.5px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">Delivery Status</th></tr>
+    <tr><th style="text-align:left;padding:6px 8px;border-bottom:2px solid #cbd5e1;font-size:11.5px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">Topics</th><th style="text-align:left;width:260px;padding:6px 8px;border-bottom:2px solid #cbd5e1;font-size:11.5px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">Facilitator</th><th style="text-align:center;width:150px;padding:6px 8px;border-bottom:2px solid #cbd5e1;font-size:11.5px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">Delivery Status</th></tr>
     ${trs}
   </table>`;
 }
@@ -24831,39 +24834,27 @@ function _tdaAttendanceListExportHtml(s){
   const rows=_tdPartRows;
   if(!rows.length) return '<div style="font-size:12.5px;color:var(--text3)">No participants recorded.</div>';
   const dayList=_tdaDayList(s), isMultiDay=dayList.length>1;
-  const th=(t)=>`<th style="text-align:left;padding:6px 8px;border-bottom:2px solid #cbd5e1;font-size:11.5px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">${Utils.esc(t)}</th>`;
-  // Per-assessment table (2026-09-14): one Pre/Post/Gain column per assessment's own checkboxes
-  // in the exported snapshot too, so it matches whatever's live on the Attendance/Assessments
-  // tabs -- this is the one place that intentionally keeps the OLD combined layout (per Sandra:
-  // "for the report output, retain the same format") even though the live tabs are now split.
-  const _tdaExpAssessments=_tdaGetAssessments(s);
-  const _tdaExpMulti=_tdaExpAssessments.length>1;
-  const scoreHeadCells=_tdaExpAssessments.map(a=>_tdaAssessSlots(a).map(slot=>th(_tdaAssessColLabel(a,slot,_tdaExpMulti)).replace('text-align:left','text-align:right')).join('')).join('');
-  const td=(v)=>`<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right">${v}</td>`;
-  const trs=rows.map(r=>{
+  const th=(t,w,sub='')=>`<th style="text-align:${w?'center':'left'};${w?`width:${w}px;`:''}vertical-align:bottom;padding:6px 8px;border-bottom:2px solid #cbd5e1;font-size:11.5px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">${sub?`<div style="text-transform:none;letter-spacing:0;font-weight:500">${Utils.esc(sub)}</div>`:''}${Utils.esc(t)}</th>`;
+  const td=(v,mid)=>`<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0${mid?';text-align:center':''}">${v}</td>`;
+  /* v5.124: one column per score. The heading is Pre-Test, Post-Test or Normalized Gain; the test's name is added above it only
+     when two tests share the same heading. Scores are centered as a block, so 60% and 100% still line up on the right. */
+  const score=(r,a,slot)=>{
+    const rate=_lpL2IsRating(a), pre=_tdaGetNamedScore(r,'pre',a.name), post=_tdaGetNamedScore(r,'post',a.name), u=rate?'':'%';
+    if(slot!=='gain'){ const v=slot==='pre'?pre:post; return v==null?'':v+u; }
+    if(pre==null||post==null||!rate&&Number(pre)>=100) return '';
+    const g=rate?Math.round((post-pre)*10)/10:Math.round((post-pre)/(100-pre)*100); return (g>0?'+':'')+g+u;
+  };
+  const cols=_tdaGetAssessments(s).flatMap(a=>_tdaAssessSlots(a).map(slot=>({a,slot,label:_tdaAssessColLabel(a,slot,false),vals:rows.map(r=>score(r,a,slot))})));
+  cols.forEach(c=>{ c.name=cols.filter(x=>x.label===c.label).length>1?c.a.name:''; c.w=Math.max(0,...c.vals.map(v=>v.length))+.5; });
+  const trs=rows.map((r,i)=>{
     const p=_tdaPersonInfo(r);
     const attendanceCell=isMultiDay
       ?`<span style="font-weight:600">${_tdaAttendanceScore(r,dayList).label}</span>`
       :(()=>{ const st=_TDA_STATUS_STYLE[r.attendanceStatus]||_TDA_STATUS_STYLE.pending; return `<span style="background:${st.bg};color:${st.fg};font-weight:600;border-radius:5px;padding:2px 8px;font-size:12px">${st.label}</span>`; })();
-    const scoreCells=_tdaExpAssessments.map(a=>_tdaAssessSlots(a).map(slot=>{
-      const rate=_lpL2IsRating(a), sc=v=>v==null?'—':v+(rate?'':'%');
-      if(slot==='pre') return td(sc(_tdaGetNamedScore(r,'pre',a.name)));
-      if(slot==='post') return td(sc(_tdaGetNamedScore(r,'post',a.name)));
-      const preNum=_tdaGetNamedScore(r,'pre',a.name), postNum=_tdaGetNamedScore(r,'post',a.name);
-      const g=preNum==null||postNum==null||!rate&&Number(preNum)>=100?null:rate?Math.round((postNum-preNum)*10)/10:Math.round((postNum-preNum)/(100-preNum)*100);   // v5.123: same formula as the session page
-      return td(g===null?'—':`${g>0?'+':''}${g}${rate?'':'%'}`);
-    }).join('')).join('');
-    return `<tr>
-      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${Utils.esc(p.employeeId)}</td>
-      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${Utils.esc(p.name)}</td>
-      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${Utils.esc(p.department)}</td>
-      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${attendanceCell}</td>
-      ${scoreCells}
-    </tr>`;
+    return `<tr>${td(Utils.esc(p.employeeId),1)}${td(Utils.esc(p.name))}${td(Utils.esc(p.department))}${td(attendanceCell,1)}${cols.map(c=>td(c.vals[i]?`<span style="display:inline-block;min-width:${c.w}ch;text-align:right">${c.vals[i]}</span>`:'—',1)).join('')}</tr>`;
   }).join('');
-  // Phase38 item 4: Employee ID added as the first column (matching the live roster table order).
   return `<table style="width:100%;border-collapse:collapse;font-size:13px">
-    <tr>${th('Employee ID')}${th('Participant')}${th('Department')}${th(isMultiDay?'Attendance Score':'Attendance Status')}${scoreHeadCells}</tr>
+    <tr>${th('Employee ID',110)}${th('Participant')}${th('Department')}${th(isMultiDay?'Attendance Score':'Attendance',120)}${cols.map(c=>th(c.label,c.name?130:100,c.name)).join('')}</tr>
     ${trs}
   </table>`;
 }
