@@ -20468,7 +20468,7 @@ function _tdaPutScore(r,kind,name,raw,rating){
   r._bad={...(r._bad||{})}; if(q.bad) r._bad[k]=String(raw).trim(); else delete r._bad[k];
   return q;
 }
-function _tdaScoreTone(v,rating){ return v==null||v===''||rating?'':!Number.isFinite(Number(v))?'bad':Number(v)<TDA_SCORE_LOW?'low':''; }
+function _tdaScoreTone(v,rating){ return v==null||v===''||rating?'':_tdaScoreParse(v).bad?'bad':Number(v)<TDA_SCORE_LOW?'low':''; }
 function _tdaScoreBox(input,tone,rating){ return rating?input:`<span class="td-pct" data-tone="${tone}">${input}<span aria-hidden="true">%</span></span>`; }
 function _tdaBadScoreStop(){
   const r=_tdPartRows.find(x=>x._bad&&Object.keys(x._bad).length); if(!r) return false;
@@ -20487,7 +20487,7 @@ function _tdaScoreIssues(s){
 function _tdaScoreNote(s){
   if(s.status==='completed') return ''; const {bad,low}=_tdaScoreIssues(s), show=x=>x.slice(0,5).map(Utils.esc).join('; ')+(x.length>5?`; and ${x.length-5} more`:'');
   return (bad.length?`<p class="is-bad"><b>Fix before saving:</b> ${show(bad)}. Enter a percent from 0 to 100, or points like 12/15.</p>`:'')
-    +(low.length?`<p><b>Please check:</b> ${show(low)}. If ${low.length===1?'this is':'these are'} points, type them over the total, like 12/15, and LEAP works out the percent.</p>`:'');
+    +(low.length?`<p><b>Please check:</b> ${show(low)}. If ${low.length===1?'this is':'these are'} in points, type the points over the total, like 12/15, and LEAP works out the percent.</p>`:'');
 }
 // Updates the one box; the gain, counts and notes follow without a redraw, so moving to the next box keeps the cursor.
 function _tdaScoreSet(el){
@@ -21642,7 +21642,7 @@ function _tdLpSaved(s,r,p){
     :{state:'open',score:null,rating:rec?.rating||'',doneOn:'',note:rec?.note||''};
 }
 function _tdLpRow(s,key,pid){ const r=_tdActList(s,'post').find(x=>_tdLrnKey(x.r)===key)?.r, p=SessionParticipantsDB.byId(pid); return r&&p?{r,p}:null; }
-function _tdLpResult(a,v){ return v.state!=='done'||v.score==null||v.score===''?'':!Number.isFinite(Number(v.score))?'<span class="td-act is-over">Check score</span>':_lpL2IsRating(a)?'Recorded':a.passingScore==null?'Recorded':Number(v.score)>=Number(a.passingScore)?'<span class="td-act is-done">Passed</span>':'<span class="td-act is-over">Not passed</span>'; }
+function _tdLpResult(a,v){ return v.state!=='done'||v.score==null||v.score===''?'':_tdaScoreParse(v.score,_lpL2IsRating(a)).bad?'<span class="td-act is-over">Check score</span>':_lpL2IsRating(a)?'Recorded':a.passingScore==null?'Recorded':Number(v.score)>=Number(a.passingScore)?'<span class="td-act is-done">Passed</span>':'<span class="td-act is-over">Not passed</span>'; }
 function _tdLpSet(key,pid,field,value){
   const s=TrSessionDB.byId(_tdDetailId), o=_tdLpRow(s,key,pid); if(!o) return;
   const d=_tdLpDraft(s), id=key+'|'+pid, saved=_tdLpSaved(s,o.r,o.p), v={...(d[id]||saved)};
