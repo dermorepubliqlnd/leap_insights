@@ -53,6 +53,7 @@ The owner maintains a formal UI/UX standard. What follows is the part that binds
 - **Colour is never the only indicator.** Pair it with an icon or a word.
 - **Use the existing CSS custom properties** (`--pri`, `--border`, `--text3`, `--blue-lt`, and the rest). Do not introduce parallel colour or spacing values; measure the tokens that exist rather than inventing new ones.
 - **Color hierarchy (Sandra, 24 Dec 2026), every page:** navy navigation, blue-gray title header (`--head`), white workspace (`--bg`), white cards with a thin `--border` and light shadow, pastel only on section headers and small icon tiles, strong color only for statuses and actions. Summary tiles are white with a colored icon tile, never a pastel fill. Use `--inset` for hover and small recessed areas, not `--bg`; `--border-lt` is only for divider lines inside a card. Muted text is `--text3`; do not hard-code a lighter gray for text, except on dark surfaces.
+- **Status text contrast (Sandra, 24 Dec 2026):** at least 4.5:1. Use the `--green`, `--amber`, `--orange`, `--sky`, `--teal` tokens for text; #b91c1c for red on light red. On a solid amber fill use dark text (#1f1300), not white. The brighter tones are for chart marks, dots and plain bars only.
 - **8-point spacing:** 8 within a group, 16 within a component, 24 between sections, 32 between major regions.
 
 ### Forms and data
