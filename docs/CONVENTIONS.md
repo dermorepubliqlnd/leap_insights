@@ -61,7 +61,7 @@ The owner maintains a formal UI/UX standard. What follows is the part that binds
 - **Searchable dropdowns**, not native selects, for lists over about seven options or any list of people or records. Store the ID, never the display text.
 - Required markers visible, validation specific and placed above the action.
 - Placeholders show examples, not instructions.
-- Page actions (Sandra, 24 Dec 2026): on a page where work is saved or moved forward, the actions sit in one bar at the bottom (`td-finish is-bar`), in a fixed order with the next step last. They do not move when the page changes between view, edit and later states. Actions for one section stay in that section's header.
+- Page actions (Sandra, 24 Dec 2026): on a page where work is saved or moved forward, the actions sit in one bar that stays in view (`td-finish is-bar`), in a fixed order with the next step last. It is at the bottom on Delivery, where completing comes last, and at the top on the Training Report, where sending it must be seen first. They do not move when the page changes between view, edit and later states. Actions for one section stay in that section's header.
 - Table alignment (Sandra, 24 Dec 2026): short columns (row number, ID, attendance, scores, status, date, tick boxes) are centered; names, departments and longer text are left. A heading always matches its column. Digits must still line up: give score boxes one width, or center the scores as a right-aligned block. Tabular figures where numbers are compared.
 
 ### View and edit modes
