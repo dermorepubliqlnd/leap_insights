@@ -2565,6 +2565,11 @@ button.lp-published-metric:focus-visible{outline:2px solid var(--pri);outline-of
 .td-finish-t>.td-need{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .td-need button{border:1px solid #f6dfae;background:#fff8ea;color:#6b3f06;border-radius:6px;padding:3px 9px;font:600 12px/1.5 var(--font);cursor:pointer;text-align:left}
 .td-need button:hover{border-color:#d9a441}
+/* v5.121 scores */
+.td-pct{position:relative;display:block;width:88px}.td-pct .form-control,.td-session .eval-tbl .td-pct .form-control{width:100%;padding-right:24px!important;text-align:right}.td-pct>span{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:12px;color:#64748b;pointer-events:none}
+.td-lp .td-pct{width:100%}.td-pct[data-tone=bad] .form-control{border-color:#dc2626;background:#fef2f2;color:#991b1b}.td-pct[data-tone=low] .form-control{border-color:#d97706;background:#fffbeb}
+.td-score-note:empty{display:none}.td-score-note{margin-top:10px;font-size:12.5px;line-height:1.5;color:#7c4a03}.td-score-note p{margin:0 0 4px}.td-score-note .is-bad{color:#b91c1c}
+.td-session table.td-scores td{height:30px}.td-session table.td-scores thead tr:first-child th[colspan]{text-align:left!important}
 .td-need-list{margin:4px 0 0;padding-left:18px;list-style:disc;font-size:13px;line-height:1.6;color:var(--text2)}
 .td-need-list button{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .td-need-list button:hover,.td-need-list button:focus-visible{color:var(--text);text-decoration:underline}
@@ -20448,6 +20453,51 @@ function _tdaSetNamedScore(r,kind,name,value){
   r[field]=r[field]?{...r[field]}:{};
   r[field][name]=(value===''||value===null||value===undefined)?null:Number(value);
 }
+/* v5.121 (2026-12-24, per Sandra: "there are instances they encode the points, not %"). Scores are percents. Points typed
+   as 12/15 are converted, anything outside 0 to 100 is refused, and a score under TDA_SCORE_LOW is pointed out but allowed:
+   LEAP cannot tell 12 points from 12%. A refused entry stays in the box (r._bad) and stops the save until it is fixed. */
+const TDA_SCORE_LOW=50;
+function _tdaScoreParse(raw,rating){
+  const t=String(raw??'').replace(/\s+/g,''); if(!t) return {v:null};
+  const pts=rating?null:t.match(/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);
+  const v=pts?(Number(pts[2])>0?Math.round(pts[1]/pts[2]*10000)/100:NaN):(rating?/^\d+(\.\d+)?$/:/^\d+(\.\d+)?%?$/).test(t)?parseFloat(t):NaN;
+  return v>=(rating?1:0)&&v<=(rating?5:100)?{v}:{bad:true};
+}
+function _tdaPutScore(r,kind,name,raw,rating){
+  const q=_tdaScoreParse(raw,rating), k=kind+'|'+name; _tdaSetNamedScore(r,kind,name,q.bad?null:q.v);
+  r._bad={...(r._bad||{})}; if(q.bad) r._bad[k]=String(raw).trim(); else delete r._bad[k];
+  return q;
+}
+function _tdaScoreTone(v,rating){ return v==null||v===''||rating?'':!Number.isFinite(Number(v))?'bad':Number(v)<TDA_SCORE_LOW?'low':''; }
+function _tdaScoreBox(input,tone,rating){ return rating?input:`<span class="td-pct" data-tone="${tone}">${input}<span aria-hidden="true">%</span></span>`; }
+function _tdaBadScoreStop(){
+  const r=_tdPartRows.find(x=>x._bad&&Object.keys(x._bad).length); if(!r) return false;
+  const [k,raw]=Object.entries(r._bad)[0]; toast(`${_tdaPersonInfo(r).name}: "${raw}" is not a valid score. Enter a percent from 0 to 100, or points like 12/15.`,'error');
+  _tdSecOpen[_tdDetailId+'td-sec-scores']=true; renderTrainingDetail(); _tdaFocus(r.id,_tdaScoreF(k)); return true;
+}
+function _tdaScoreF(k){ return 's-'+k.replace(/[^A-Za-z0-9]/g,'-'); }
+function _tdaScoreIssues(s){
+  const days=_tdaDayList(s), bad=[], low=[];
+  _tdaNamed().forEach(r=>{ if(_tdaIsFullyAbsent(r,days,days.length>1)) return; const who=_tdaPersonInfo(r).name;
+    _tdaDayItems(s).forEach(a=>['pre','post'].forEach(k=>{ if(k==='pre'?!a.pre:!_tdaPostOnDay(a)) return;
+      const raw=r._bad?.[k+'|'+a.name], v=_tdaGetNamedScore(r,k,a.name), what=k==='pre'?'pre-test':'post-test';
+      if(raw) bad.push(`${who}, ${what}: ${raw}`); else if(_tdaScoreTone(v,_lpL2IsRating(a))==='low') low.push(`${who}, ${what}: ${v}%`); })); });
+  return {bad,low};
+}
+function _tdaScoreNote(s){
+  if(s.status==='completed') return ''; const {bad,low}=_tdaScoreIssues(s), show=x=>x.slice(0,5).map(Utils.esc).join('; ')+(x.length>5?`; and ${x.length-5} more`:'');
+  return (bad.length?`<p class="is-bad"><b>Fix before saving:</b> ${show(bad)}. Enter a percent from 0 to 100, or points like 12/15.</p>`:'')
+    +(low.length?`<p><b>Please check:</b> ${show(low)}. If ${low.length===1?'this is':'these are'} points, type them over the total, like 12/15, and LEAP works out the percent.</p>`:'');
+}
+// Updates the one box; the gain, counts and notes follow without a redraw, so moving to the next box keeps the cursor.
+function _tdaScoreSet(el){
+  const r=_tdPartRows.find(x=>x.id===el.closest('tr')?.dataset.rowId); if(!r) return;
+  const {k,a}=el.dataset, rating=el.dataset.rating==='1', q=_tdaPutScore(r,k,a,el.value,rating);
+  if(k==='ret'||!document.getElementById('td-sec-scores')){ _tdaRedraw(); return; }
+  if(!q.bad) el.value=q.v??''; const box=el.closest('.td-pct'); if(box) box.dataset.tone=q.bad?'bad':_tdaScoreTone(q.v,rating);
+  clearTimeout(_tdaTypeTimer); _tdaTypeTimer=setTimeout(_tdaPatch,200);
+}
+function _tdaScoreKey(e){ if(e.key!=='Enter') return; e.preventDefault(); const el=e.target, tr=el.closest('tr').nextElementSibling; (tr?.querySelector(`[data-f="${el.dataset.f}"]`)||el).focus(); if(!tr) el.blur(); }
 // Average of whichever named scores are actually entered; null when none are (never divides by
 // the full name count, so a partially-filled multi-assessment session still yields a sensible
 // average instead of appearing to fail everyone).
@@ -20572,7 +20622,7 @@ function _tdaClearAssessmentIfAbsent(r,s){
   const dayList=_tdaDayList(s), isMultiDay=dayList.length>1;
   if(!_tdaIsFullyAbsent(r,dayList,isMultiDay)) return false;
   const hadScore=Object.values(r.preTestScores||{}).some(v=>v!=null)||Object.values(r.postTestScores||{}).some(v=>v!=null)||r.preTestScore!=null||r.postTestScore!=null;
-  r.preTestScore=null; r.postTestScore=null; r.preTestScores={}; r.postTestScores={}; if(r.retentionTestScores) r.retentionTestScores={};
+  r.preTestScore=null; r.postTestScore=null; r.preTestScores={}; r.postTestScores={}; if(r.retentionTestScores) r.retentionTestScores={}; delete r._bad;
   return hadScore;
 }
 // Point value for one day's status -- Present=1, Absent/Pending=0, Late/Left Early get the
@@ -20883,9 +20933,9 @@ function _tdaRenderAssessmentsTab(s,part=''){   // v5.69: part 'day' or 'later' 
     return `<tr data-row-id="${r.id}">
       <td style="color:var(--text3)">${i+1}</td>
       <td><span style="font-size:12.5px">${Utils.esc(p.employeeId)}</span></td>
-      <td><div class="tbl-user"><div class="tbl-ava" style="${p.avaStyle}">${p.initials}</div><div><div class="td-name">${Utils.esc(p.name)}${p.inactive?' <span class="txt-muted" style="font-size:11px">(inactive)</span>':''}</div></div></div></td>
+      <td>${Utils.esc(p.name)}${p.inactive?' <span class="lp-muted">(inactive)</span>':''}</td>
       <td>${Utils.esc(p.department)}</td>
-      ${scoreCells}
+      ${scoreCells}${part==='day'?'<td></td>':''}
     </tr>`;
   }).join('');
   const tbody=bodyRows;
@@ -20911,7 +20961,12 @@ function _tdaRenderAssessmentsTab(s,part=''){   // v5.69: part 'day' or 'later' 
       <button class="btn btn-secondary" onclick="_tdaSaveDraft()">Save Draft</button>
     </div>`;
 
-  if(part) return `<div class="eval-tbl-wrap"><table class="eval-tbl" style="min-width:700px">${thead}<tbody>${tbody}</tbody></table></div>${part==='day'?legend:''}`;
+  if(part==='day'){   // v5.121, per Sandra: same compact columns as Attendance, no initials; the last column takes the spare width
+    const cw=[36,108,200,_tdaDeptWidth(),..._tdaAssessments.flatMap(a=>{ const n=_tdaAssessSlots(a,true); return n.map(()=>n.length===1?150:112); })];
+    thead=thead.replace('</tr>',_tdaMultiAssess?'<th rowspan="2"></th></tr>':'<th></th></tr>');
+    return `<div class="eval-tbl-wrap"><table class="eval-tbl td-att td-scores" style="min-width:${cw.reduce((n,c)=>n+c,0)}px"><colgroup>${cw.map(c=>`<col style="width:${c}px">`).join('')}<col></colgroup><thead>${thead}</thead><tbody>${tbody}</tbody></table></div><div class="td-score-note" aria-live="polite">${_tdaScoreNote(s)}</div>`;
+  }
+  if(part) return `<div class="eval-tbl-wrap"><table class="eval-tbl" style="min-width:700px">${thead}<tbody>${tbody}</tbody></table></div>`;
   return `
     ${_tdManualOverrideBanner(s)}
     ${kpiColumns}
@@ -21106,8 +21161,8 @@ function _tdaAssessCellsHtml(r,a,dis,fullyAbsent,bg,retOpts=null){
   const tdStyle=bg?` style="background:${bg}"`:'';
   const absentCell='<input type="text" class="form-control" disabled style="width:70px;padding:5px 8px;font-size:12.5px;color:var(--text3)" value="Absent" title="No score entered — participant was absent">';
   const scoreInput=(kind,disAttr=cellDis)=>{
-    const val=_tdaGetNamedScore(r,kind,a.name);
-    return fullyAbsent?absentCell:`<input type="number" class="form-control" ${disAttr} style="width:70px;padding:5px 8px;font-size:12.5px" value="${val??''}" placeholder="${_lpL2IsRating(a)?'1–5':'—'}" ${_lpL2IsRating(a)?'min="1" max="5" step="0.5"':'min="0" max="100"'} onblur="_tdaSetNamedField('${r.id}','${kind}','${Utils.esc(a.name)}',this.value)">`;
+    const rating=_lpL2IsRating(a), bad=r._bad?.[kind+'|'+a.name], val=bad??_tdaGetNamedScore(r,kind,a.name), what=kind==='pre'?'pre-test':kind==='post'?'post-test':'retention';
+    return fullyAbsent?absentCell:_tdaScoreBox(`<input type="text" inputmode="decimal" autocomplete="off" class="form-control" ${disAttr} ${rating?'style="width:70px;padding:5px 8px;font-size:12.5px"':''} data-f="${_tdaScoreF(kind+'|'+a.name)}" data-k="${kind}" data-a="${Utils.esc(a.name)}" data-rating="${rating?1:0}" value="${Utils.esc(String(val??''))}" placeholder="${rating?'1–5':'0–100'}" title="${rating?'Rating from 1 to 5':'Percent from 0 to 100, or points like 12/15'}" aria-label="${Utils.esc(`${_tdaPersonInfo(r).name}, ${a.name}, ${what}${rating?' rating':' percent'}`)}" onchange="_tdaScoreSet(this)" onkeydown="_tdaScoreKey(event)">`,bad?'bad':disAttr?'':_tdaScoreTone(val,rating),rating);
   };
   return _tdaAssessSlots(a,!!retOpts).map(slot=>{
     if(slot==='pre') return `<td${tdStyle}>${scoreInput('pre')}</td>`;
@@ -21119,7 +21174,7 @@ function _tdaAssessCellsHtml(r,a,dis,fullyAbsent,bg,retOpts=null){
     const preVal=_tdaGetNamedScore(r,'pre',a.name), postVal=_tdaGetNamedScore(r,'post',a.name);
     const rating=_lpL2IsRating(a), full=!rating&&preVal!=null&&Number(preVal)>=100, gain=(preVal!=null&&postVal!=null&&!full)?(rating?Math.round((Number(postVal)-Number(preVal))*10)/10:Math.round((Number(postVal)-Number(preVal))/(100-Number(preVal))*100)):null;   // v5.78
     const gainHtml=gain===null?`<span style="color:var(--text3)"${full?' title="Scored 100% on the pre-test, so there was no room to improve. Left out of the average."':''}>—</span>`:`<span style="color:${gain>0?'var(--green)':gain<0?'var(--red)':'var(--text2)'};font-weight:600">${gain>0?'+':''}${gain}${rating?'':'%'}</span>`;
-    return `<td${tdStyle}>${gainHtml}</td>`;
+    return `<td${tdStyle} data-gain>${gainHtml}</td>`;
   }).join('');
 }
 
@@ -21160,7 +21215,8 @@ function _tdaPatch(){
   const s=TrSessionDB.byId(_tdDetailId), live=document.querySelector('.td-session-body'); if(!s||_tdDetailTab!=='attendance'||!live) return;
   const t=document.createElement('template'); t.innerHTML=_tdaRenderAttendanceTab(s);
   const swap=q=>{ const a=live.querySelector(q), b=t.content.querySelector(q); if(a&&b&&a.outerHTML!==b.outerHTML) a.replaceWith(b); };
-  (_tdaPatch.all?['#td-sec-topics','#td-sec-scores']:[]).concat('#td-sec-att>summary','.td-page .td-tint','.td-finish').forEach(swap); _tdaPatch.all=false;
+  (_tdaPatch.all?['#td-sec-topics','#td-sec-scores']:[]).concat('#td-sec-att>summary','.td-page .td-tint','.td-finish','#td-sec-scores>summary','#td-sec-scores .td-score-note','#td-sec-scores .td-sum').forEach(swap); _tdaPatch.all=false;
+  const g=t.content.querySelectorAll('#td-sec-scores [data-gain]'); live.querySelectorAll('#td-sec-scores [data-gain]').forEach((x,i)=>{ if(g[i]&&x.innerHTML!==g[i].innerHTML) x.innerHTML=g[i].innerHTML; });
 }
 
 function _tdaRedraw(){ const el=document.activeElement, f=el?.dataset?.f, id=el?.closest?.('tr[data-row-id]')?.dataset.rowId; renderTrainingDetail(); if(f&&id) _tdaFocus(id,f); }
@@ -21180,12 +21236,6 @@ function _tdaSetField(rowId,field,value){
 
 // Multiple named assessments (2026-09-14): writes into the pre/post scores JSON object for one
 // assessment name, mirroring _tdaSetDayField's per-day pattern below.
-function _tdaSetNamedField(rowId,kind,name,value){
-  const r=_tdPartRows.find(x=>x.id===rowId); if(!r) return;
-  _tdaSetNamedScore(r,kind,name,value);
-  renderTrainingDetail();
-}
-
 function _tdaSetDayField(rowId,date,value){
   const r=_tdPartRows.find(x=>x.id===rowId); if(!r) return;
   _tdaSetDayStatus(r,date,value);
@@ -21274,7 +21324,7 @@ function _tdaParseCSV(text){
    file goes straight to step 2. Used by the roster and the session-day scores. */
 const TDA_BULK={
   roster:{title:'Bulk Upload Participants',input:'tda-csv-input',tpl:'_tdaDownloadCSVTemplate()',fill:'An Excel file with one row per person. Department is a dropdown of the current list in LEAP.',after:'New people are added to the roster. Anyone already on it is skipped.',run:f=>_tdaHandleCSVFile(f)},
-  scores:{title:'Bulk Upload Scores',input:'tda-assess-csv-input',tpl:'_tdaAssessDownloadCSVTemplate()',fill:'Fill in the scores, one person per row. Employee IDs must match the roster.',after:'Scores are filled in for people on the roster. Blank cells change nothing.',run:f=>_tdaAssessHandleCSVFile(f)}};
+  scores:{title:'Bulk Upload Scores',input:'tda-assess-csv-input',tpl:'_tdaAssessDownloadCSVTemplate()',fill:'Fill in the scores as percents, one person per row. Employee IDs must match the roster.',after:'Scores are filled in for people on the roster. Blank cells change nothing.',run:f=>_tdaAssessHandleCSVFile(f)}};
 let _tdaBulkKind='roster';
 function _tdaBulkOpen(kind){
   _tdaBulkKind=kind; _tdaBulkRows=null; const b=TDA_BULK[kind];
@@ -21389,8 +21439,9 @@ function _tdaAssessDownloadCSVTemplate(){
   const multi=assessments.length>1;
   const cols=assessments.flatMap(a=>{
     const c=[];
-    if(a.pre) c.push({label:multi?`Pre-Test (${a.name})`:'Pre-Test', sample:80});
-    if(_tdaPostOnDay(a)) c.push({label:multi?`Post-Test (${a.name})`:'Post-Test', sample:95});
+    const u=_lpL2IsRating(a)?'1-5':'%';
+    if(a.pre) c.push({label:multi?`Pre-Test ${u} (${a.name})`:`Pre-Test ${u}`, sample:u==='%'?'80%':3});
+    if(_tdaPostOnDay(a)) c.push({label:multi?`Post-Test ${u} (${a.name})`:`Post-Test ${u}`, sample:u==='%'?'95%':4});
     return c;
   });
   const sampleRow=_tdPartRows[0];
@@ -21423,20 +21474,20 @@ function _tdaAssessHandleCSVFile(file){
         postIdx:_tdaPostOnDay(a)?header.findIndex(h=>h.includes('post')&&(!multi||h.includes(nl))):-1};
     });
     const byEmpId=new Map(_tdPartRows.filter(r=>r.employeeId).map(r=>[r.employeeId.trim().toLowerCase(),r]));
-    let updated=0, skippedBlank=0, skippedNoMatch=0;
+    let updated=0, skippedBlank=0, skippedNoMatch=0, bad=0;
     for(const cols of rows){
       const empId=(cols[empIdIdx]||'').trim();
       if(!empId){ skippedBlank++; continue; }
       const r=byEmpId.get(empId.toLowerCase());
       if(!r){ skippedNoMatch++; continue; }
       colIdx.forEach(({a,preIdx,postIdx})=>{
-        if(preIdx>=0){ const raw=(cols[preIdx]||'').trim(); if(raw!=='') _tdaSetNamedScore(r,'pre',a.name,raw); }
-        if(postIdx>=0){ const raw=(cols[postIdx]||'').trim(); if(raw!=='') _tdaSetNamedScore(r,'post',a.name,raw); }
+        if(preIdx>=0){ const raw=(cols[preIdx]||'').trim(); if(raw!==''&&_tdaPutScore(r,'pre',a.name,raw,_lpL2IsRating(a)).bad) bad++; }
+        if(postIdx>=0){ const raw=(cols[postIdx]||'').trim(); if(raw!==''&&_tdaPutScore(r,'post',a.name,raw,_lpL2IsRating(a)).bad) bad++; }
       });
       updated++;
     }
     closeModal('tda-bulk'); renderTrainingDetail();
-    toast(`${updated} participant(s) updated${skippedNoMatch?`, ${skippedNoMatch} row(s) skipped (Employee ID not found on Attendance roster)`:''}${skippedBlank?`, ${skippedBlank} row(s) skipped (blank Employee ID)`:''}.`, updated?'success':'warning');
+    toast(`${updated} participant(s) updated${skippedNoMatch?`, ${skippedNoMatch} row(s) skipped (Employee ID not found on Attendance roster)`:''}${skippedBlank?`, ${skippedBlank} row(s) skipped (blank Employee ID)`:''}.${bad?` ${bad} score${bad===1?' is':'s are'} not valid and marked in red.`:''}`, updated&&!bad?'success':'warning');
   };
   reader.readAsText(file);
   document.getElementById('tda-assess-csv-input').value='';
@@ -21445,6 +21496,7 @@ function _tdaAssessHandleCSVFile(file){
 async function _tdaPersistRows(){
   _tdPartRows=_tdPartRows.filter(r=>!_tdaUntouched(r));
   const bad=_tdPartRows.find(_tdaNoName); if(bad){ toast('Enter the name of every participant, or remove the row.','error'); renderTrainingDetail(); _tdaFocus(bad.id,'externalName'); throw new Error('Participant name missing'); }
+  if(_tdaBadScoreStop()) throw new Error('Score not valid');
   const _tdaSessForPersist=TrSessionDB.byId(_tdDetailId);
   const _tdaDaysForPersist=_tdaSessForPersist?_tdaDayList(_tdaSessForPersist):[];
   const _tdaMultiForPersist=_tdaDaysForPersist.length>1;
@@ -21479,7 +21531,7 @@ async function _tdaPersistRows(){
 
 // v5.10 (2026-10-16, per Sandra): retention scores arrive after the session is tagged Complete -- save only that field.
 async function _tdaSaveRetention(){
-  const s=TrSessionDB.byId(_tdDetailId); if(!s||!_tdaRetentionItems(s).length) return;
+  const s=TrSessionDB.byId(_tdDetailId); if(!s||!_tdaRetentionItems(s).length||_tdaBadScoreStop()) return;
   try{
     for(const r of _tdPartRows){ if(r._isNew) continue; const saved=await SessionParticipantsDB.update(r.id,{retentionTestScores:r.retentionTestScores||{}}); Object.assign(r,saved); }
     renderTrainingDetail(); if(typeof renderTrainingDelivery==='function'&&document.getElementById('view-training-delivery')?.classList.contains('active')) renderTrainingDelivery();
@@ -21555,7 +21607,7 @@ function _tdClean(v){
 }
 function _tdRosterDirty(){
   if(!_tdDetailId||_tdPartLoadedFor!==_tdDetailId) return false;
-  const pick=x=>JSON.stringify(_tdClean({n:x.externalName,d:x.departmentId,e:x.employeeId,a:x.attendanceStatus||'pending',y:x.attendanceByDay,p:x.preTestScores,q:x.postTestScores,t:x.retentionTestScores,m:x.remarks,b:x.bondSigned||null,c:x.proofOfCompletion||null,v:x.postTrainingSurvey||null,k:x.proofOfKnowledgeTransfer||null}));
+  const pick=x=>JSON.stringify(_tdClean({n:x.externalName,d:x.departmentId,e:x.employeeId,a:x.attendanceStatus||'pending',y:x.attendanceByDay,p:x.preTestScores,q:x.postTestScores,t:x.retentionTestScores,m:x.remarks,b:x.bondSigned||null,c:x.proofOfCompletion||null,v:x.postTrainingSurvey||null,k:x.proofOfKnowledgeTransfer||null,z:x._bad}));
   return _tdPartRows.some(x=>x._isNew&&!_tdaUntouched(x)||!x._isNew&&(b=>b&&pick(x)!==pick(b))(SessionParticipantsDB.byId(x.id)));
 }
 let _tdrBase='';
@@ -21590,17 +21642,19 @@ function _tdLpSaved(s,r,p){
     :{state:'open',score:null,rating:rec?.rating||'',doneOn:'',note:rec?.note||''};
 }
 function _tdLpRow(s,key,pid){ const r=_tdActList(s,'post').find(x=>_tdLrnKey(x.r)===key)?.r, p=SessionParticipantsDB.byId(pid); return r&&p?{r,p}:null; }
-function _tdLpResult(a,v){ return v.state!=='done'||v.score==null||v.score===''?'':_lpL2IsRating(a)?'Recorded':a.passingScore==null?'Recorded':Number(v.score)>=Number(a.passingScore)?'<span class="td-act is-done">Passed</span>':'<span class="td-act is-over">Not passed</span>'; }
+function _tdLpResult(a,v){ return v.state!=='done'||v.score==null||v.score===''?'':!Number.isFinite(Number(v.score))?'<span class="td-act is-over">Check score</span>':_lpL2IsRating(a)?'Recorded':a.passingScore==null?'Recorded':Number(v.score)>=Number(a.passingScore)?'<span class="td-act is-done">Passed</span>':'<span class="td-act is-over">Not passed</span>'; }
 function _tdLpSet(key,pid,field,value){
   const s=TrSessionDB.byId(_tdDetailId), o=_tdLpRow(s,key,pid); if(!o) return;
   const d=_tdLpDraft(s), id=key+'|'+pid, saved=_tdLpSaved(s,o.r,o.p), v={...(d[id]||saved)};
-  const today=_todayStr();
+  const today=_todayStr(), isRating=o.r.src==='l2'&&_lpL2IsRating(_tdLrnL2(s,o.r)||{});
   if(field==='state'){ const was=v.state; v.state=value; if(value==='open'){ v.doneOn=''; v.score=null; if(!_tdL3Early(s,key)) v.rating=''; } else if(was!==value||!v.doneOn) v.doneOn=today; if(value==='inactive'){ v.score=null; v.rating=''; } if((was==='inactive')!==(value==='inactive')) v.note=''; }
-  else if(field==='score'){ v.score=value===''?null:value; if(v.score!=null){ if(v.state!=='done') v.doneOn=today; v.state='done'; } else { v.state='open'; v.doneOn=''; } }
+  else if(field==='score'){ const q=_tdaScoreParse(value,isRating); v.score=q.bad?value.trim():q.v; if(v.score!=null){ if(v.state!=='done') v.doneOn=today; v.state='done'; } else { v.state='open'; v.doneOn=''; } }
   else if(field==='rating'){ v.rating=value; if(value){ if(v.state!=='done') v.doneOn=today; v.state='done'; } else { v.state='open'; v.doneOn=''; } }
   else v[field]=value;
   if(JSON.stringify(_tdClean(v))===JSON.stringify(_tdClean(saved))) delete d[id]; else d[id]=v;
   _tdLpSync(s,key,pid,v,o);
+  const el=field==='score'||field==='state'?document.querySelector(`[data-lp-row="${CSS.escape(id)}"] [data-f="score"]`):null;
+  if(el){ el.value=v.score??''; const box=el.closest('.td-pct'); if(box) box.dataset.tone=_tdaScoreTone(v.score,isRating); }
 }
 // Updates one row in place: redrawing the page here would drop the focus and the click on Save.
 function _tdLpSync(s,key,pid,v,o){
@@ -21654,13 +21708,13 @@ function _tdLearnerTable(s,r){
   if(s.status!=='completed') return '<p class="lp-muted" style="margin:0">The learner list opens once delivery is complete.</p>';
   if(!list.length) return '<p class="lp-muted" style="margin:0">Nobody on the roster attended this training.</p>';
   const rating=a&&_lpL2IsRating(a);
-  const cols=[['p','Learner',24],['st','Status',14],...(r.src==='l2'?[['v',rating?'Rating (1–5)':'Score (%)',11],['res','Result',12]]:r.src==='l3'?TD_L3_FIVE?[['v','Rating (1–5)',11],['res','Result',14]]:[['v','Rating',18]]:[]),['on','Date',15],['n',r.src==='l3'?'Evidence':r.src==='act'?'Note or Link':'Note',r.src==='act'?47:r.src==='l3'?(TD_L3_FIVE?22:29):24]];
+  const cols=[['p','Learner',24],['st','Status',14],...(r.src==='l2'?[['v',rating?'Rating (1–5)':'Score',11],['res','Result',12]]:r.src==='l3'?TD_L3_FIVE?[['v','Rating (1–5)',11],['res','Result',14]]:[['v','Rating',18]]:[]),['on','Date',15],['n',r.src==='l3'?'Evidence':r.src==='act'?'Note or Link':'Note',r.src==='act'?47:r.src==='l3'?(TD_L3_FIVE?22:29):24]];
   const body=list.map(p=>{
     const v=d[key+'|'+p.id]||_tdLpSaved(s,r,p), who=_tdaPersonInfo(p), off=v.state==='inactive', dis=can?'':'disabled', at=f=>`data-f="${f}" aria-label="${esc({state:'Status',score:'Score',rating:'Rating',doneOn:'Date',note:'Note'}[f]+' for '+who.name)}" onchange="_tdLpSet('${esc(key)}','${esc(p.id)}','${f}',this.value)"`;
     const link=!can&&_lpSafeResourceUrl(v.note);
     const c={p:`<strong>${esc(who.name)}</strong><small>${esc(who.department)}</small>`,
       st:`<select class="form-control td-lp-st" ${at('state')} ${dis}><option value="open"${v.state==='open'?' selected':''}>Pending</option><option value="done"${v.state==='done'?' selected':''}${early?' disabled':''}>Complete</option><option value="inactive"${off?' selected':''}>Inactive</option></select>`,
-      v:r.src==='l2'?`<input class="form-control" type="number" ${rating?'min="1" max="5" step="0.5"':'min="0" max="100" step="any"'} value="${esc(String(v.score??''))}" ${at('score')} ${off?'disabled':dis}>`
+      v:r.src==='l2'?_tdaScoreBox(`<input class="form-control" type="text" inputmode="decimal" autocomplete="off" title="${rating?'Rating from 1 to 5':'Percent from 0 to 100, or points like 12/15'}" value="${esc(String(v.score??''))}" ${at('score')} ${off?'disabled':dis}>`,can?_tdaScoreTone(v.score,rating):'',rating)
         :TD_L3_FIVE?`<input class="form-control" type="number" min="1" max="${LP_L3_MAX}" step="any" value="${esc(String(v.rating||''))}" ${at('rating')} ${off||early?'disabled':dis} title="${early?'Ratings open on the due date':LP_L3_SCALE_NOTE}">`
         :`<select class="form-control" ${at('rating')} ${off||early?'disabled':dis} ${early?'title="Ratings open on the due date"':''}><option value="">Select</option>${TD_L3_RATINGS.map(x=>`<option${v.rating===x?' selected':''}>${x}</option>`).join('')}</select>`,
       res:`<span data-result>${_tdLpVerdict(s,r,v)||'<span class="lp-muted">&mdash;</span>'}</span>`,
@@ -21684,7 +21738,7 @@ async function _tdLpSave(key,btn){
   const a=r.src==='l2'?_tdLrnL2(s,r):null, hi=a&&_lpL2IsRating(a)?5:100, lo=hi===5?1:0, title=_lpDesignRowTitle(r)||'Activity';
   for(const id of ids){
     const v=d[id], name=_tdaPersonInfo(SessionParticipantsDB.byId(id.slice(key.length+1))||{}).name;
-    const bad=v.state==='done'&&a&&(v.score==null||v.score==='')?'enter a score':v.state==='done'&&a&&!(Number(v.score)>=lo&&Number(v.score)<=hi)?`enter a ${hi===5?'rating':'score'} from ${lo} to ${hi}`:v.state==='done'&&r.src==='l3'&&TD_L3_FIVE&&_tdL3Num(v.rating)==null?`enter a rating from 1 to ${LP_L3_MAX}`:v.state==='done'&&r.src==='l3'&&!v.rating?'choose a rating':v.state!=='open'&&!v.doneOn?'enter the date':v.doneOn>_todayStr()?'the date cannot be in the future':'';
+    const bad=v.state==='done'&&a&&(v.score==null||v.score==='')?'enter a score':v.state==='done'&&a&&!(Number(v.score)>=lo&&Number(v.score)<=hi)?`enter a ${hi===5?'rating from 1 to 5':'percent from 0 to 100, or points like 12/15'}`:v.state==='done'&&r.src==='l3'&&TD_L3_FIVE&&_tdL3Num(v.rating)==null?`enter a rating from 1 to ${LP_L3_MAX}`:v.state==='done'&&r.src==='l3'&&!v.rating?'choose a rating':v.state!=='open'&&!v.doneOn?'enter the date':v.doneOn>_todayStr()?'the date cannot be in the future':'';
     if(bad){ toast(`${name}: ${bad}.`,'error'); document.querySelector(`[data-lp-row="${CSS.escape(id)}"] [data-f="${/date/.test(bad)?'doneOn':a?'score':'rating'}"]`)?.focus(); return; }
   }
   btn.disabled=true; let n=0;
@@ -21818,7 +21872,8 @@ async function _tdaMarkCompleted(){
   const gateText=readiness.l2Required
     ?'Attendance and required L2 Assessments are complete.'
     :'Attendance is complete. This program has no required L2 Assessments.';
-  confirm$('Mark Delivery Complete',`${gateText}${readiness.recordingRequired?(sess.recordingLink?'<br>The recording link is saved.':'<br>A recording exemption is approved.'):''}<br><br>This will lock Attendance${readiness.l2Required?' and L2 Assessments':''}, mark the ILT delivery as complete, and unlock the Training Report. L3, L4 and Trainer Evaluation can continue afterward as applicable.${readiness.checklistLeft?`<br><br><strong>${readiness.checklistLeft} pre-training checklist item${readiness.checklistLeft===1?' is':'s are'} not ticked.</strong> You can still continue. The checklist will show ${readiness.checklistLeft===1?'it':'them'} as not done.`:''}`,'Mark Delivery Complete',async()=>{
+  const low=_tdaScoreIssues(sess).low;
+  confirm$('Mark Delivery Complete',`${low.length?`<strong>Please check ${low.length} low score${low.length===1?'':'s'}:</strong> ${low.slice(0,5).map(Utils.esc).join('; ')}${low.length>5?`; and ${low.length-5} more`:''}. Make sure ${low.length===1?'it is a percent':'they are percents'}, not points.<br><br>`:''}${gateText}${readiness.recordingRequired?(sess.recordingLink?'<br>The recording link is saved.':'<br>A recording exemption is approved.'):''}<br><br>This will lock Attendance${readiness.l2Required?' and L2 Assessments':''}, mark the ILT delivery as complete, and unlock the Training Report. L3, L4 and Trainer Evaluation can continue afterward as applicable.${readiness.checklistLeft?`<br><br><strong>${readiness.checklistLeft} pre-training checklist item${readiness.checklistLeft===1?' is':'s are'} not ticked.</strong> You can still continue. The checklist will show ${readiness.checklistLeft===1?'it':'them'} as not done.`:''}`,'Mark Delivery Complete',async()=>{
     try{
       await _tdaPersistRows();
       if(_tdMergedFlow(TrSessionDB.byId(_tdDetailId))) await _tdSaveReportWork();
