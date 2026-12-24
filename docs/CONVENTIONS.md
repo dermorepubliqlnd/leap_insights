@@ -61,7 +61,7 @@ The owner maintains a formal UI/UX standard. What follows is the part that binds
 - **Searchable dropdowns**, not native selects, for lists over about seven options or any list of people or records. Store the ID, never the display text.
 - Required markers visible, validation specific and placed above the action.
 - Placeholders show examples, not instructions.
-- Table alignment: text left, numbers right (the box too, when it is an input), row numbers and tick boxes centered. A heading always matches its column. Tabular figures where numbers are compared.
+- Table alignment (Sandra, 24 Dec 2026): short columns (row number, ID, attendance, scores, status, date, tick boxes) are centered; names, departments and longer text are left. A heading always matches its column. Digits must still line up: give score boxes one width, or center the scores as a right-aligned block. Tabular figures where numbers are compared.
 
 ### View and edit modes
 
