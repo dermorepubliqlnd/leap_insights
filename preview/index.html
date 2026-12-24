@@ -2570,6 +2570,7 @@ button.lp-published-metric:focus-visible{outline:2px solid var(--pri);outline-of
 #modal-pdf-preview.is-report>.modal{width:min(1000px,96vw)!important;max-width:none}#modal-pdf-preview.is-report .modal-body>div{max-width:912px!important;padding:24px!important}
 .tdr-paper{width:1200px;zoom:.72;font-family:Poppins,sans-serif;color:#1e293b;background:#fff}
 #pdf-note{margin-right:auto;font-size:12.5px;line-height:1.4;color:var(--text2);max-width:440px}#pdf-note:empty{display:none}
+.td-links small{font-size:12px;font-weight:400;color:var(--text2);white-space:nowrap}.td-back{display:block;margin:0 0 8px}.td-session>.leap-stepper{margin:0 0 6px}
 /* v5.130: title and status in one card. The title scrolls away under the top bar and the action row stays. */
 .tdr-bar{position:sticky;top:calc(var(--topbar-height) - var(--tdr-hd-h,45px));z-index:8;margin:0 0 12px!important;padding:0!important;overflow:visible!important}
 .tdr-hd{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--border-lt)}.tdr-hd>div{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;font-size:12.5px;color:var(--text2)}
@@ -12006,9 +12007,9 @@ function leapStepper(label,steps,{wide=false,vertical=false}={}){
   const esc=Utils.esc;
   const check='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   const statuses={completed:'Completed',upcoming:'Upcoming',attention:'Requires attention'};
-  const rows=steps.map(({name,state='upcoming',current=false,detail='',action='',labelId='',initialMode=''},i)=>{
+  const rows=steps.map(({name,state='upcoming',current=false,detail='',action='',labelId='',initialMode='',glyph='',num=0},i)=>{
     const tag=action?'button':'div';
-    const icon=state==='completed'?check:state==='attention'&&!current?'!':i+1;
+    const icon=glyph||(state==='completed'?check:state==='attention'&&!current?'!':num||i+1);
     const warning=current&&state==='attention'?'<span class="leap-stepper-alert">!</span>':'';
     const status=current&&state==='upcoming'?'':statuses[state];
     const labelAttrs=labelId?` id="${esc(labelId)}" data-initial-mode="${esc(initialMode)}"`:'';
@@ -23274,6 +23275,8 @@ function renderTrainingDetail(){
     tabBody=_tdAuditRenderTab(s);
   }
 
+  if(TD_REF_TABS.includes(_tdDetailTab)) tabBody=`<button type="button" class="lp-link-btn td-back" onclick="tdDetailSwitchTab('overview')">← Back to Overview</button>${tabBody}`;
+  else if(_tdDetailTab==='overview'&&!_tdDetailEditing&&!tabBody.includes('data-td-records')) tabBody+=`<div style="margin-top:12px">${_tdRecordsCard(s)}</div>`;   // older layouts
   const newLook=_tdNewLook(s), wizard=iltSetup&&_tdDetailEditing;
   _tdWorkspaceHeader(s);
   wrap.innerHTML=`<div class="lp-published td-session">${wizard?'':_tdSessionTiles(s)+_tdSessionTabs(s,visibleTabs)}<div class="td-session-body">${tabBody}</div></div>`;
@@ -24639,11 +24642,34 @@ function _tdTabState(s,id){
   if(id==='follow'){ const l=_tdActList(s,'post').filter(x=>x.r.src!=='l1'), n=l.filter(x=>x.done).length; return l.length?{done:n===l.length,text:s.status==='completed'?`${n}/${l.length}`:''}:null; }
   return null;
 }
+/* v5.131 (2026-12-24, per Sandra: "same as how creating a training works"). The session uses the same stepper as Create Training: Overview,
+   then the work in the order it happens. Training Design, Trainer Evaluation and Audit History are for reference, so they open from
+   Overview and have no step of their own; there is no More menu. Amber means overdue, or left open after its time has passed. */
+const TD_REF_TABS=['design','trainer-eval','audit'];
 function _tdSessionTabs(s,tabs){
-  const more=tabs.filter(t=>t.id==='trainer-eval'||t.id==='audit'), on=more.find(t=>t.id===_tdDetailTab);
-  const btn=t=>{ const st=_tdTabState(s,t.id), act=t.id===_tdDetailTab;
-    return `<button type="button" class="eval-tab${act?' active':''}"${act?' aria-current="page"':''} onclick="tdDetailSwitchTab('${t.id}')">${Utils.esc(t.id==='attendance'&&s.deliveryType==='External'?'Checklist':t.label)}${st?.done?`<span class="td-tab-ok" role="img" aria-label="Done">${_lpIc('<path d="m5 12.5 4.5 4.5L19 7.5"/>',13)}</span>`:st?.text?`<span class="td-tab-n${st.over?' is-over':''}">${st.text}</span>`:''}</button>`; };
-  return `<nav class="lp-published-tabs" aria-label="Session">${tabs.filter(t=>!more.includes(t)).map(btn).join('')}${more.length>1?`<details class="td-more" onfocusout="if(!this.contains(event.relatedTarget)) this.open=false"><summary class="eval-tab${on?' active':''}">${on?Utils.esc(on.label):'More'} ${_lpIc('<path d="m6 9 6 6 6-6"/>',13)}</summary><div>${more.map(t=>`<button type="button" onclick="tdDetailSwitchTab('${t.id}')">${Utils.esc(t.label)}</button>`).join('')}</div></details>`:more.map(btn).join('')}</nav>`;
+  const steps=tabs.filter(t=>!TD_REF_TABS.includes(t.id)); if(steps.length<2) return '';
+  const today=_todayStr(), live=s.status!=='tentative'&&s.status!=='cancelled', done=s.status==='completed', refs=TD_REF_TABS.includes(_tdDetailTab);
+  const info=id=>{
+    const st=_tdTabState(s,id); if(!live||!st&&!['report','follow'].includes(id)) return {};
+    if(st?.done) return {state:'completed',detail:{report:_tdReportWaived(s)?'Submitted':'Sent',attendance:'Complete'}[id]||'Done'};
+    if(['report','follow','sme-obs','l3eval','l4eval'].includes(id)&&!done&&_tdFieldGroup(s.deliveryType)==='trainer') return {detail:'After delivery'};
+    if(id==='checklist'){ const row=SessionChecklistDB.all().find(x=>x.sessionId===s.id), left=done&&row&&_tdcklItemsWithStatus(s,row).some(x=>!x._kind&&x._status==='not_started'&&(x.phase==='pre'||x._target&&x._target<today)); return {detail:st.text.replace('/',' of '),state:left?'attention':undefined}; }
+    if(id==='report') return {detail:st.text,state:st.over?'attention':undefined};
+    if(id==='follow'){ const late=_tdActList(s,'post').some(x=>{ const d=x.r.src!=='l1'&&!x.done&&_tdPlanDate(s,'post',x.r); return d&&d<today; }); return {detail:st?.text?st.text.replace('/',' of '):'',state:late?'attention':undefined}; }
+    return {detail:st?.text||''};
+  };
+  let n=0;
+  return leapStepper('Session steps',steps.map(t=>({name:t.id==='attendance'&&s.deliveryType==='External'?'Checklist':t.label,current:t.id===_tdDetailTab||refs&&t.id==='overview',action:`tdDetailSwitchTab('${t.id}')`,
+    ...(t.id==='overview'?{state:'',glyph:_lpIc(LP_IC.grid,14)}:{num:++n,...info(t.id)})})),{wide:steps.length>6});
+}
+// What used to sit under More, as links on Overview. Each says where it stands before it is opened.
+function _tdRecordsCard(s){
+  const tabs=_tdVisibleDetailTabs(s,!!_tdManualOverrideReport(s),_tdFieldGroup(s.deliveryType)).map(t=>t.id), e=_tdSessionEval(s), esc=Utils.esc;
+  const ids=new Set([s.id,...SessionParticipantsDB.all().filter(r=>r.sessionId===s.id).map(r=>r.id)]); [TrainingReportsDB,SessionChecklistDB].forEach(d=>{ const r=d.all().find(x=>x.sessionId===s.id); if(r) ids.add(r.id); });
+  const last=AuditLog.all().filter(x=>ids.has(x.entityId)).map(x=>x.ts||'').sort().pop();
+  const link=(id,icon,t,sub)=>tabs.includes(id)?`<button type="button" onclick="tdDetailSwitchTab('${id}')">${_lpIc(icon,17)}<span>${t}</span>${sub?`<small>${esc(sub)}</small>`:''}${_lpIc(LP_IC.next,14)}</button>`:'';
+  const body=link('trainer-eval',LP_IC.accreditation,'Trainer Evaluation',e.key==='na'?'':e.label+(e.key==='done'&&e.date?', '+Utils.formatDate(e.date):''))+link('audit',LP_IC.list,'Audit History',last?'Last change '+Utils.formatDate(_mnlDateOf(last)):'');
+  return body?`<div data-td-records>${_tdCard('Evaluation and History',LP_IC.accreditation,'amber',`<div class="td-links">${body}</div>`)}</div>`:'';
 }
 function _tdCard(title,icon,tone,body,meta=''){ return `<section class="card lp-wiz-section lp-wiz-tone-${tone}"><div class="lp-wiz-section-hd"><span class="lp-wiz-icon" aria-hidden="true">${_lpIc(icon,18)}</span><h3>${title}</h3>${meta?`<div class="lp-wiz-section-actions">${meta}</div>`:''}</div><div class="lp-wiz-section-body">${body}</div></section>`; }
 /* What the person should do now, then what comes after it with its date. v5.126 (2026-12-24, per Sandra: "action required from the
@@ -24716,7 +24742,7 @@ function _tdSessionOverview(s){
   const links=`<div class="td-links">${_tdPlanProgram(s)?`<button type="button" onclick="tdDetailSwitchTab('design')">${_lpIc(LP_IC.list,17)}<span>Training Design${res?` and ${res} resource${res===1?'':'s'}`:''}</span>${_lpIc(LP_IC.next,14)}</button>`:''}${ext(rec,'Session Recording',LP_IC.screen)}${ext(folder,'Project Folder',LP_IC.folder)}${ext(lms,'DermoU Course',LP_IC.layers)}</div>`;
   return `<div class="lp-wiz-heading"><h2 class="lp-wz-t">Overview</h2></div><div class="td-ov">
     ${_tdCard('Next Steps',LP_IC.checks,'blue',steps,n.items.length&&!n.quiet?`<span class="td-chip">${n.items.length} pending</span>`:'')}
-    <div class="td-ov-side">${_tdCard('Session Details',LP_IC.info,'purple',details)}${_tdCard('Training Resources',LP_IC.folder,'pink',links)}</div></div>`;
+    <div class="td-ov-side">${_tdCard('Session Details',LP_IC.info,'purple',details)}${_tdCard('Training Resources',LP_IC.folder,'pink',links)}${_tdRecordsCard(s)}</div></div>`;
 }
 let _tdPlanPlain=false;   // the Training Design tab shows dates as text; they are changed where the work is done
 function _tdDesignPage(s){
@@ -24801,7 +24827,7 @@ function _tdSimpleOverviewHtml(s){
   const links=[p?.id?`<button type="button" onclick="guardedLeave(()=>{showView('learning-programs');lpOpen('${esc(p.id)}');})">${_lpIc(LP_IC.list,17)}<span>Learning Program</span>${_lpIc(LP_IC.next,14)}</button>`:'',link(p?.resourceUrl,'Project Folder'),link(p?.lmsCourseUrl,'DermoU Course'),link(s.recordingLink,ext?'Training Bond Document':'Report Link')].join('');
   const {completion,cluster,survey}=ext||!s.isMandatory?{}:_tdOverviewSltBlocks(s);
   return `${_tdHead('Overview')}<div class="td-ov">${_tdCard('Next Steps',LP_IC.checks,'blue',steps,n.items.length?`<span class="td-chip">${n.items.length} pending</span>`:'')}
-    <div class="td-ov-side">${_tdCard('Session Details',LP_IC.info,'purple',`${_tdMappedProgramRef(s)}<div class="td-kv">${rows.join('')}${s.description?kv('Description',esc(s.description),true):''}</div>${_tdLockNote(s)}`)}${links?_tdCard('Training Resources',LP_IC.folder,'pink',`<div class="td-links">${links}</div>`):''}</div></div>${completion?`<div class="td-page" style="margin-top:12px">${completion}${cluster}${survey}</div>`:''}`;
+    <div class="td-ov-side">${_tdCard('Session Details',LP_IC.info,'purple',`${_tdMappedProgramRef(s)}<div class="td-kv">${rows.join('')}${s.description?kv('Description',esc(s.description),true):''}</div>${_tdLockNote(s)}`)}${links?_tdCard('Training Resources',LP_IC.folder,'pink',`<div class="td-links">${links}</div>`):''}${_tdRecordsCard(s)}</div></div>${completion?`<div class="td-page" style="margin-top:12px">${completion}${cluster}${survey}</div>`:''}`;
 }
 function _tddOverviewView(s,ownerType,personLabel,personName){
   // Ad-hoc Task Overview (2026-08-13, per Sandra: "remove these sections" -- flagged the Progress
