@@ -24974,9 +24974,11 @@ function _tdReportPreview(id){
   document.getElementById('pdf-dl-pdf').onclick=()=>_tdReportPdf(id); document.getElementById('pdf-dl-img').onclick=()=>{ dl.open=false; _tdExportSummaryImage(id); };
   openModal('pdf-preview'); document.querySelector('#modal-pdf-preview .modal-body').scrollTop=0;
 }
+// v5.129, per Sandra: session title, then session ID, for both the PDF and the image. Characters Windows refuses in a file name become spaces.
+function _tdReportFileName(s){ return [s.trainingProgram||'Training Session',s.code].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim(); }
 function _tdReportPdf(id){
   const s=TrSessionDB.byId(id), was=document.title, html=_tdReportExportHtml(s); closeModal('pdf-preview');
-  document.title=`${s.code||'Session'} Training Report - ${s.trainingProgram||''}`.replace(/[\\/:*?"<>|]+/g,' ').trim();   // becomes the file name
+  document.title=_tdReportFileName(s);   // the print window uses it as the file name
   window.addEventListener('afterprint',()=>{ document.title=was; },{once:true});
   _printOverlay('@page{size:A4 portrait;margin:10mm}@media print{html,body{height:auto!important;overflow:visible!important;background:#fff!important}#_leap_print_ov>div{padding:0!important}#_leap_print_ov *{-webkit-print-color-adjust:exact;print-color-adjust:exact}#_leap_print_ov .tdr-paper{zoom:.595}#_leap_print_ov :is(tr,.card,.tdr-rt-view,.tdr-keep){break-inside:avoid}}',`<div class="tdr-paper">${html}</div>`);
 }
@@ -25016,7 +25018,7 @@ async function _tdExportSummaryImage(sessionId){
     const dataUrl=canvas.toDataURL('image/png');
     const a=document.createElement('a');
     a.href=dataUrl;
-    a.download=`${(s.code||s.id||'Session')}_Summary.png`;
+    a.download=_tdReportFileName(s)+'.png';
     document.body.appendChild(a);
     a.click();
     a.remove();
