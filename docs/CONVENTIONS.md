@@ -52,6 +52,7 @@ The owner maintains a formal UI/UX standard. What follows is the part that binds
 - **Six-tone status palette:** green done, amber waiting, red blocked, blue in progress, purple specialized, gray not started. Small rounded rectangles, light tint, darker text. No saturated fills, no pills.
 - **Colour is never the only indicator.** Pair it with an icon or a word.
 - **Use the existing CSS custom properties** (`--pri`, `--border`, `--text3`, `--blue-lt`, and the rest). Do not introduce parallel colour or spacing values; measure the tokens that exist rather than inventing new ones.
+- **Color hierarchy (Sandra, 24 Dec 2026), every page:** navy navigation, blue-gray title header (`--head`), white workspace (`--bg`), white cards with a thin `--border` and light shadow, pastel only on section headers and small icon tiles, strong color only for statuses and actions. Summary tiles are white with a colored icon tile, never a pastel fill. Use `--inset` for hover and small recessed areas, not `--bg`; `--border-lt` is only for divider lines inside a card. Muted text is `--text3`; do not hard-code a lighter gray for text, except on dark surfaces.
 - **8-point spacing:** 8 within a group, 16 within a component, 24 between sections, 32 between major regions.
 
 ### Forms and data
