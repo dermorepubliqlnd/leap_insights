@@ -2553,7 +2553,7 @@ button.lp-published-metric:focus-visible{outline:2px solid var(--pri);outline-of
 .td-ns li>div{flex:1;min-width:180px}.td-ns strong{display:block;font-size:14px;font-weight:600;color:var(--text)}.td-ns li span{font-size:12.5px;color:var(--text2)}
 .td-ns .form-control{width:158px;height:36px}.td-ns .btn{min-width:104px;justify-content:center}
 .td-ns li.is-wait strong,.td-sec-wait,.td-sec-wait h3,.td-sec-wait p{color:#64748b}.td-sec-wait{display:flex;align-items:center;gap:8px;padding:6px 12px;min-height:42px;background:#f8fafc;border-radius:var(--r-lg)}.td-sec-wait p{margin:0 0 0 2px;font-size:12.5px}
-.td-ns-later{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--border-lt);font-size:12.5px;color:var(--text2)}
+.td-ns-h{font-size:12.5px;font-weight:600;color:var(--text2)}.td-ns-h.is-soon{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--border)}.td-ns-soon{list-style:none;margin:4px 0 0;padding:0;font-size:13px}.td-ns-soon li{display:flex;justify-content:space-between;gap:16px;padding:4px 0;color:var(--text)}.td-ns-soon span{color:var(--text2);white-space:nowrap}
 .td-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}.td-kv .is-wide{grid-column:1/-1}
 .td-links{display:grid}.td-links>*{display:flex;align-items:center;gap:10px;padding:9px 2px;border:0;border-top:1px solid var(--border-lt);background:none;font:500 13.5px var(--font);color:var(--pri);text-decoration:none;cursor:pointer;text-align:left}.td-links>*:first-child{border-top:0}.td-links span{flex:1}.td-links>*:hover span{text-decoration:underline}
 .td-plan.is-page{padding:0;margin-top:10px;gap:12px}.td-plan.is-page .td-plan-sum{background:#fff}
@@ -2569,8 +2569,9 @@ button.lp-published-metric:focus-visible{outline:2px solid var(--pri);outline-of
 #modal-pdf-preview.is-report>.modal{width:min(1000px,96vw)!important;max-width:none}#modal-pdf-preview.is-report .modal-body>div{max-width:912px!important;padding:24px!important}
 .tdr-paper{width:1200px;zoom:.72;font-family:Poppins,sans-serif;color:#1e293b;background:#fff}
 #pdf-note{margin-right:auto;font-size:12.5px;line-height:1.4;color:var(--text2);max-width:440px}#pdf-note:empty{display:none}
-.tdr-send{padding:16px 18px;margin-bottom:16px}.tdr-send-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;font-size:14px;font-weight:600}
-.tdr-send .td-bulk-steps{gap:14px 24px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}.tdr-send .td-bulk-steps p{margin-bottom:8px}.tdr-send .td-bulk-steps li:nth-child(2) p{margin:0}.tdr-send-date{display:flex;flex-wrap:wrap;gap:8px}.tdr-send-date input{width:170px}
+.tdr-bar{margin-top:16px}.tdr-bar .btn{min-width:116px;justify-content:center}.tdr-bar .btn:last-child{min-width:176px}.tdr-bar-st{display:flex;align-items:center;gap:12px;flex:1;min-width:260px}
+.tdr-steps{list-style:none;display:flex;flex-wrap:wrap;gap:2px 16px;margin:2px 0 0;padding:0;font-size:12.5px;line-height:1.5;color:var(--text2)}.tdr-steps b{color:var(--pri);margin-right:4px}
+#tdr-sent-sla{margin:12px 0 0;font-size:13px;line-height:1.5}#tdr-sent-sla b.is-ok{color:#166534}#tdr-sent-sla b.is-late{color:#b91c1c}
 /* v5.121 scores */
 .td-pct{position:relative;display:block;width:88px}.td-pct .form-control,.td-session .eval-tbl .td-pct .form-control{width:100%;padding-right:24px!important;text-align:right}.td-pct>span{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:12px;color:#64748b;pointer-events:none}
 .td-pct[data-tone=bad] .form-control{border-color:#dc2626;background:#fef2f2;color:#991b1b}
@@ -4549,6 +4550,19 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
   <div class="modal modal-sm">
     <div class="modal-hdr"><span class="modal-title" id="tda-bulk-title">Bulk Upload</span><button type="button" class="modal-close" aria-label="Close" onclick="closeModal('tda-bulk')">✕</button></div>
     <div class="modal-body" id="tda-bulk-body"></div>
+  </div>
+</div>
+<div id="modal-tdr-sent" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="tdr-sent-title" onclick="if(event.target===this)closeModal('tdr-sent')" onkeydown="if(event.key==='Escape')closeModal('tdr-sent')">
+  <div class="modal modal-sm">
+    <div class="modal-hdr"><span class="modal-title" id="tdr-sent-title">Confirm Email Sent</span><button type="button" class="modal-close" aria-label="Close" onclick="closeModal('tdr-sent')">✕</button></div>
+    <div class="modal-body">
+      <label class="form-label" for="tdr-email-sent-date">Date sent</label>
+      <input id="tdr-email-sent-date" type="date" class="form-control" style="max-width:190px" required oninput="_tdrSentSla()">
+      <p style="margin:6px 0 0;font-size:12.5px;color:var(--text2)">Use the date shown in Outlook Sent Items.</p>
+      <p id="tdr-sent-sla" aria-live="polite"></p>
+      <p style="margin:12px 0 0;font-size:13px;color:var(--text2)">This submits the report and locks it.</p>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="closeModal('tdr-sent')">Cancel</button><button type="button" class="btn btn-primary" onclick="_tdrConfirmEmailSent(this)">Confirm Email Sent</button></div>
   </div>
 </div>
 <div id="modal-recording-exemption" class="modal-overlay" onclick="if(event.target===this)closeModal('recording-exemption')">
@@ -18854,7 +18868,7 @@ function _tdrMissingHtml(s){
   return groups.length?`${_tdHeadIcon('list','amber',true)}<div class="td-finish-t"><strong>Still needed before Ready to Email</strong><ul class="td-need-list">${groups.map(g=>`<li><button type="button" onclick="${g[0]==='tdr-s2'&&_tdTopicsHere(s)?`_tdGoPart('attendance','td-sec-topics')`:`if(!_tdrEditMode)_tdrToggleEditMode(true);_tdShowPart('${g[0]}')`}">${Utils.esc(g[1])}</button></li>`).join('')}</ul></div>`
     :`${_tdHeadIcon('status','green',true)}<div class="td-finish-t"><strong>Everything is filled in</strong><span>Choose ${_tdReportWaived(s)?'Submit Survey Results':'Ready to Email'} when you are done.</span></div>`;
 }
-function _tdrRefreshMissing(){ const el=document.getElementById('tdr-missing'), s=TrSessionDB.byId(_tdDetailId); if(el&&s) el.innerHTML=_tdrMissingHtml(s); }
+function _tdrRefreshMissing(){ const el=document.getElementById('tdr-missing'), s=TrSessionDB.byId(_tdDetailId); if(el&&s) el.innerHTML=_tdrMissingHtml(s); const b=document.getElementById('tdr-bar-st'); if(b&&s) b.innerHTML=_tdrBarStatus(s); }
 function _tdrDeliveredAsPlanned(){
   (_tdrReport.content.agendaDelivery||[]).forEach(a=>{ if(a.programTopicIndex==null||(a.status&&a.status!=='planned')) return; a.status='covered'; a.actualPart=a.actualPart||a.plannedPart||1; });
   renderTrainingDetail(); toast('Open topics are set to Covered as planned. Change any that went differently.');
@@ -22056,29 +22070,44 @@ function _tdrCanDecide(requesterId){
     (me.isAdmin||_tdIsAboveInChain(requesterId,me.id)));
 }
 
-function _tdrEmailControls(s,canEdit,awaitingEmail){
-  const report=_tdrReport;
-  if(_tdReportWaived(s)||report.content.manualOverride) return '';
-  const legacy=report.status==='submitted'&&!report.emailSentOn;
-  if(!awaitingEmail&&!legacy) return '';
-  const heading=awaitingEmail?'Awaiting Email Confirmation':'Email sent date unconfirmed';
-  if(!canEdit) return `<p role="status">${heading}</p>`;
-  const min=[_tdSessionEndDate(s),report.emailLastSentOn].filter(Boolean).sort().pop()||'';
-  /* v5.123 (2026-12-24, per Sandra: "I don't see the option to export the PDF or view before export"). The export used to
-     appear only after the email was confirmed. The three steps now follow the order the work is done in. */
-  if(awaitingEmail) return `<div class="card tdr-send"><div class="tdr-send-h"><span>Email the Training Report</span><button type="button" class="btn btn-sm btn-ghost" onclick="_tdrReturnToDraft(this)">Edit Report</button></div>
-    <ol class="td-bulk-steps"><li><b>1</b><div><strong>View and download the report</strong><p>Check it first, then save it as a PDF.</p><button type="button" class="btn btn-sm btn-primary" onclick="_tdReportPreview('${s.id}')">View Report</button></div></li>
-    <li><b>2</b><div><strong>Send it from Outlook</strong><p>LEAP does not send the email. Attach the PDF to your message.</p></div></li>
-    <li><b>3</b><div><strong>Record the date sent</strong><p>Use the date shown in Outlook Sent Items. This submits the report and locks it.</p><div class="tdr-send-date"><input id="tdr-email-sent-date" type="date" class="form-control" aria-label="Date sent" min="${Utils.esc(min)}" max="${_todayStr()}" required><button type="button" class="btn btn-sm btn-secondary" onclick="_tdrConfirmEmailSent(this)">Confirm Email Sent</button></div></div></li></ol>
-  </div>`;
-  return `<div class="card" style="padding:14px 16px;margin-bottom:16px">
-    <div style="font-weight:600;margin-bottom:8px">${heading}</div>
-    <div style="display:flex;flex-wrap:wrap;align-items:end;gap:8px">
-      <label style="font-size:12px">Sent Date<input id="tdr-email-sent-date" type="date" class="form-control" min="${Utils.esc(min)}" max="${_todayStr()}" required></label>
-      <button type="button" class="btn btn-sm btn-primary" onclick="_tdrConfirmEmailSent(this)">Confirm Email Sent</button>
-    </div>
-    <div style="font-size:12px;color:var(--text3);margin-top:6px">Use the date shown in Outlook Sent Items.</div>
-  </div>`;
+/* v5.125 (2026-12-24, per Sandra: "buttons are outside, then edit, then moves in"). Every report action sits in one bar at the
+   bottom, as on Delivery, always in this order: View Report, Edit or Save Changes, then the next step. It stays in view while
+   scrolling. Only the words on the left follow the typing, so a button is never replaced under the mouse. */
+function _tdrHasView(s){ return _tdFieldGroup(s.deliveryType)!=='owner'&&!_tdReportWaived(s)&&!_tdrReport.content.manualOverride; }
+function _tdrSlaDue(s){
+  if(_tdSlaExempt(s)||_tdSlaSubmittedAt(s)) return ''; const d=_tdAddWorkingDays(_tdSessionEndDate(s),2); if(!d) return '';
+  const iso=_isoLocal(d), day=Utils.formatDate(iso), act=_tdReportWaived(s)?'Submit':'Send'; return iso<_todayStr()?`<b style="color:#b91c1c">Past the Report SLA date, ${day}</b>`:`${act} by ${day} to meet the Report SLA`;
+}
+function _tdrBarStatus(s){
+  const r=_tdrReport, can=_tdrCanEdit(s), done=['submitted','approved'].includes(r.status), due=_tdrSlaDue(s), out=(icon,tone,t,sub)=>`${_tdHeadIcon(icon,tone)}<div class="td-finish-t"><strong>${t}</strong>${sub}</div>`, line=x=>x?`<span>${x}</span>`:'';
+  if(done) return out('status','green','Submitted',line(r.content.manualOverride?'Logged manually':_tdReportWaived(s)?_tdReportSLA(s):r.emailSentOn?`Emailed ${Utils.formatDate(r.emailSentOn)} &nbsp;${_tdSlaExempt(s)?'':_tdReportSLA(s)}`:'The email date is not recorded'));
+  if(r.status==='awaiting_email') return out('status','amber','Send the report',can?`<ol class="tdr-steps">${[_tdrHasView(s)?'View the report and save the PDF':'','Send it from Outlook','Confirm the date sent'].filter(Boolean).map((x,i)=>`<li><b>${i+1}</b>${x}</li>`).join('')}</ol>${line(due)}`:line(due));
+  if(!can) return out('list','amber','Report in progress',line(due));
+  const left=_tdrValidateForSubmit(s).length; return out(left?'list':'status',left?'amber':'green',left?'Not complete yet':'Everything is filled in',line(due));
+}
+function _tdrBar(s){
+  const r=_tdrReport, can=_tdrCanEdit(s), done=['submitted','approved'].includes(r.status), wait=r.status==='awaiting_email', b=(t,go,k='secondary')=>`<button type="button" class="btn btn-${k}" onclick="${go}">${t}</button>`, x=[];
+  if(_tdrHasView(s)) x.push(b('View Report',`_tdReportPreview('${s.id}')`));
+  if(!done&&can){
+    x.push(_tdrEditMode&&!wait?b('Save Changes','_tdrSaveDraft()'):b('Edit',wait?'_tdrReturnToDraft(this)':'_tdrToggleEditMode(true)'));
+    x.push(wait?b('Confirm Email Sent','_tdrOpenSent()','primary'):b(_tdReportWaived(s)?'Submit Survey Results':'Ready to Email','_tdrSubmitReport(this)','primary'));
+  }else if(done&&can&&!r._isNew){
+    if(!r.emailSentOn&&!_tdReportWaived(s)&&!r.content.manualOverride&&r.status==='submitted') x.push(b('Confirm Email Sent','_tdrOpenSent()'));
+    if(r.reopenStatus==='pending'){ if(_tdrCanDecide(r.reopenRequestedBy)) x.push(b('Deny Reopen','_tdrDenyReopen()'),b('Approve Reopen','_tdrApproveReopen()','primary')); }
+    else if(r.status==='submitted') x.push(b('Request Reopen','_tdrRequestReopen()'));
+  }
+  return `<div class="card td-finish is-bar tdr-bar"><div class="tdr-bar-st" id="tdr-bar-st">${_tdrBarStatus(s)}</div>${!done&&!wait&&can&&_tdReportDirty()?'<span class="td-act is-need">Unsaved changes</span>':''}${x.join('')}</div>`;
+}
+function _tdrOpenSent(){
+  const s=TrSessionDB.byId(_tdDetailId), f=document.getElementById('tdr-email-sent-date'), t=_todayStr();
+  f.min=[_tdSessionEndDate(s),_tdrReport.emailLastSentOn].filter(Boolean).sort().pop()||''; f.max=t; f.value=t; _tdrSentSla(); openModal('tdr-sent'); f.focus();
+}
+// Says what the date does to the Report SLA before it is saved. The first sent date is the one that counts.
+function _tdrSentSla(){
+  const s=TrSessionDB.byId(_tdDetailId), v=document.getElementById('tdr-email-sent-date').value, el=document.getElementById('tdr-sent-sla'), first=_tdrReport.emailSentOn;
+  if(_tdSlaExempt(s)||!first&&!v){ el.innerHTML=''; return; }
+  const n=_tdBusinessDaysBetween(_tdSessionEndDate(s),first||v), days=`${n} working day${n===1?'':'s'}`;
+  el.innerHTML=`<b class="${n<=2?'is-ok':'is-late'}">Report SLA: ${n<=2?'On time':'Late'}</b>, ${days} after the session (target: 2). ${first?`It uses the first sent date, ${Utils.formatDate(first)}.`:'It uses this date, not the time you click.'}`;
 }
 
 /* v5.72: planned topics are confirmed once, on the Delivery page. They are saved in the training report, which
@@ -22249,15 +22278,12 @@ function _tdrRenderTab(s){
         ${locked?`<span class="td-act is-done">Submitted</span> Read-only${c.manualOverride?` <span style="color:var(--text3)">(logged manually — submitted via email on ${Utils.esc(c.manualSubmittedDate||'—')}, <a href="${Utils.esc(_lpSafeResourceUrl(c.manualReportLink)||'#')}" target="_blank" rel="noopener">report link</a>)</span>`:''}`:_tdrEditMode?`<b style="color:var(--pri)">Editing</b>${savedNote?' · '+savedNote:''}`:savedNote}
       </p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${_tdrGrpEarly==='owner'||_tdReportWaived(s)||c.manualOverride||awaitingEmail&&canEdit?'':`<button type="button" class="btn btn-sm btn-secondary" onclick="_tdReportPreview('${s.id}')">${locked||awaitingEmail?'View Report':'Preview'}</button>`}
         ${readOnly?'':`
-          ${_tdrEditMode?`<button class="btn btn-sm btn-secondary" onclick="_tdrSaveDraft()">Save</button>`:`<button class="btn btn-sm btn-secondary" onclick="_tdrToggleEditMode(true)">${_tdIconSvg('edit3','currentColor',13)} Edit</button>`}
           ${_tdrRecEx.requestBtn}
           ${(Auth.user&&(Auth.user.isAdmin||Auth.formAccess(Auth.user).trainerEval)&&_tdrManualOverrideEligible(s))?`<button class="btn btn-sm btn-secondary" onclick="_tdrOpenManualOverride()">Log as Already Submitted</button>`:''}
-          <button class="btn btn-sm btn-primary" onclick="_tdrSubmitReport(this)">${_tdReportWaived(s)?'Submit Survey Results':'Ready to Email'}</button>
         `}
       </div>
-    </div>${_tdrEmailControls(s,canEdit,awaitingEmail)}${_tdrReport.emailSentOn?`<div class="mp-sub" style="margin-bottom:12px">First email sent ${Utils.formatDate(_tdrReport.emailSentOn)} · self-reported</div>`:''}`;
+    </div>`;
 
   const l1Editing=!readOnly && _tdrEditMode;
   const _tdrRatingBox=(field,val,max)=>l1Editing
@@ -22373,7 +22399,7 @@ function _tdrRenderTab(s){
           <tr><th>Department</th><th ${centerTh}>Completion Rate</th><th ${centerTh}>Required</th><th ${centerTh}>Completed</th><th ${centerTh}>In Progress</th><th ${centerTh}>Not Started</th><th></th></tr>${clusterRowsHtml}</table></div>`:'<div style="font-size:12.5px;color:var(--text3)">No departments added.</div>'}
       </div>`;
 
-    return `${toolbar}${locked?_tdrReopenBlock():''}${l1CardSlt}${completionCard}${clusterCard}${locked?_tdrReopenActionsBar(s):''}`;
+    return `${toolbar}${locked?_tdrReopenBlock():''}${l1CardSlt}${completionCard}${clusterCard}${_tdrBar(s)}`;
   }
 
   const l1Metrics=`
@@ -22423,12 +22449,12 @@ function _tdrRenderTab(s){
       ${summaryField('additionalRemarks','Additional Remarks (Optional)','edit3','#e4eaf1','#64748b','Anything else worth noting... (optional)')}
     </div>`;
 
-  const missingBar=!readOnly?`<div class="card td-finish" id="tdr-missing" style="margin-bottom:16px" aria-live="polite">${_tdrMissingHtml(s)}</div>`:'';
+  const missingBar=!readOnly&&_tdrValidateForSubmit(s).length?`<div class="card td-finish" id="tdr-missing" style="margin-bottom:16px" aria-live="polite">${_tdrMissingHtml(s)}</div>`:'';
   if(_tdReportWaived(s)){ // v5.14d: survey results only
     const note=`<div style="background:#fef3c7;color:#92400e;border-radius:8px;padding:10px 14px;font-size:12.5px;margin-bottom:14px">Training Report not required for this session (${Utils.esc(TD_REPORT_WAIVER_REASONS[s.reportWaiverReason]||'not required')}). Enter the L1 survey results only. No recording link or session summary needed.</div>`;
-    return `${toolbar}${missingBar}${note}${locked?_tdrReopenBlock():''}${l1Card}${locked?_tdrReopenActionsBar(s):''}`;
+    return `${toolbar}${missingBar}${note}${locked?_tdrReopenBlock():''}${l1Card}${_tdrBar(s)}`;
   }
-  return `${toolbar}${missingBar}${_tdrRecEx.banner}${_tdrRecEx.approveBtns}${locked?_tdrReopenBlock():''}${l1Card}${agendaCard}${summaryCard}${locked?_tdrReopenActionsBar(s):''}`;
+  return `${toolbar}${missingBar}${_tdrRecEx.banner}${_tdrRecEx.approveBtns}${locked?_tdrReopenBlock():''}${l1Card}${agendaCard}${summaryCard}${_tdrBar(s)}`;
 }
 
 /* v5.77 (2026-12-22, per Sandra): survey responses cannot be more than the participants. Flagged as it is typed, and
@@ -22843,13 +22869,15 @@ async function _tdrConfirmEmailSent(button){
   if(!field?.reportValidity()) return;
   const patch={emailLastSentOn:field.value};
   if(report.status==='awaiting_email') patch.status='submitted';
-  await _tdrWriteEmailStep(patch,button,'Email sent date recorded.');
+  await _tdrWriteEmailStep(patch,button,'Email sent date recorded. The report is submitted.');
+  if(_tdrReport?.id===report.id&&_tdrReport.emailLastSentOn===field.value) closeModal('tdr-sent');
 }
 
 async function _tdrReturnToDraft(button){
   const s=TrSessionDB.byId(_tdrReport.sessionId);
   if(!_tdrCanEdit(s)||_tdrReport.status!=='awaiting_email') return;
-  await _tdrWriteEmailStep({status:'draft'},button,'Report returned to draft.');
+  await _tdrWriteEmailStep({status:'draft'},button,'The report is open for editing. Choose Ready to Email again when you are done.');
+  if(_tdrReport?.status==='draft') _tdrToggleEditMode(true);
 }
 
 // MANUAL REPORT OVERRIDE (2026-08-10, per Sandra; opened up to Trainers 2026-08-11): for past
@@ -23144,23 +23172,6 @@ function _tdSessionOwnerId(s){ return s.ownerId||s.trainerId||null; }
 // dropdown entirely, keep the Training Report tab's own standalone Export Summary button (see
 // exportBarReport in _tdrRenderTab) as the only Export Summary entry point, and move
 // Request/Approve/Deny Reopen down to the bottom of the tab instead.
-function _tdrReopenActionsBar(s){
-  const rep=_tdrReport;
-  if(!rep||rep._isNew||rep.status!=='submitted') return '';
-  if(rep.reopenStatus==='pending'){
-    const canApprove=_tdrCanEdit(s)&&_tdrCanDecide(rep.reopenRequestedBy);
-    if(!canApprove) return '';
-    return `<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">
-      <button class="btn btn-primary" onclick="_tdrApproveReopen()">Approve Reopen</button>
-      <button class="btn btn-ghost" style="color:var(--red)" onclick="_tdrDenyReopen()">Deny Reopen</button>
-    </div>`;
-  }
-  const canRequest=_tdrCanEdit(s);
-  if(!canRequest) return '';
-  return `<div style="display:flex;justify-content:flex-end;margin-top:16px">
-    <button class="btn btn-secondary" onclick="_tdrRequestReopen()">Request Reopen</button>
-  </div>`;
-}
 
 function renderTrainingDetail(){
   const s=TrSessionDB.byId(_tdDetailId);
@@ -24590,7 +24601,11 @@ function _tdSessionTabs(s,tabs){
   return `<nav class="lp-published-tabs" aria-label="Session">${tabs.filter(t=>!more.includes(t)).map(btn).join('')}${more.length>1?`<details class="td-more" onfocusout="if(!this.contains(event.relatedTarget)) this.open=false"><summary class="eval-tab${on?' active':''}">${on?Utils.esc(on.label):'More'} ${_lpIc('<path d="m6 9 6 6 6-6"/>',13)}</summary><div>${more.map(t=>`<button type="button" onclick="tdDetailSwitchTab('${t.id}')">${Utils.esc(t.label)}</button>`).join('')}</div></details>`:more.map(btn).join('')}</nav>`;
 }
 function _tdCard(title,icon,tone,body,meta=''){ return `<section class="card lp-wiz-section lp-wiz-tone-${tone}"><div class="lp-wiz-section-hd"><span class="lp-wiz-icon" aria-hidden="true">${_lpIc(icon,18)}</span><h3>${title}</h3>${meta?`<div class="lp-wiz-section-actions">${meta}</div>`:''}</div><div class="lp-wiz-section-body">${body}</div></section>`; }
-/* What the person should do now. Only the current stage is listed; later stages get one line. */
+/* What the person should do now, then what comes after it with its date. v5.126 (2026-12-24, per Sandra: "action required from the
+   user based on the phase, and what else they need to see"): anything left from before the training stays listed after delivery,
+   and Coming Up shows the next three items instead of one line. */
+function _tdSoonReport(s){ const due=_tdSlaExempt(s)?'':_tdAddWorkingDays(_tdSessionEndDate(s),2); return {title:_tdReportWaived(s)?'Submit the survey results':'Send the training report',when:due?'By '+Utils.formatDate(_isoLocal(due)):'After delivery'}; }
+function _tdSoonPost(s){ return _tdActList(s,'post').filter(x=>x.r.src!=='l1'&&!x.done).map(x=>({title:x.title,d:_tdPlanDate(s,'post',x.r)||''})).sort((a,b)=>(a.d||'9').localeCompare(b.d||'9')).slice(0,1).map(x=>({title:x.title,when:x.d?Utils.formatDate(x.d):'No date set'})); }
 function _tdNextSteps(s){
   const esc=Utils.esc, can=_tdCanEditSession(s), today=_todayStr(), end=_tdSessionEndDate(s)||'', start=s.trainingDate||'';
   const item=(title,sub,btn,go,o={})=>({title,sub,btn,go,...o}), tab=(t,label='Open')=>[label,`tdDetailSwitchTab('${t}')`];
@@ -24611,7 +24626,7 @@ function _tdNextSteps(s){
   const byDate=l=>l.sort((a,b)=>(a.d||'9').localeCompare(b.d||'9'));
   if(s.status==='scheduled'){
     const prep=byDate([...ckl('pre'),...pre]);
-    if(!start||today<start) return {lead:prep.length?`Get ready for ${start?Utils.formatDate(start):'the training'}.`:`You are ready. Delivery opens on ${Utils.formatDate(start)}.`,items:prep,all:hasCkl?'checklist':'',later:'Delivery, the training report and follow-through come after the training.'};
+    if(!start||today<start) return {lead:prep.length?`Get ready for ${start?Utils.formatDate(start):'the training'}.`:`You are ready. Delivery opens on ${Utils.formatDate(start)}.`,items:prep,all:hasCkl?'checklist':'',soon:[{title:'Deliver the training',when:start?Utils.formatDate(start):'Date not set'},...(start?[_tdSoonReport(s),..._tdSoonPost(s)]:[])]};
     const rows=SessionParticipantsDB.all().filter(x=>x.sessionId===s.id), rd=_tdaDeliveryCompletionReadiness(s,rows), topics=_tdTopicsNeed(s);
     if(!rows.length||rd.pendingCount||rd.missingDept) items.push(item('Record attendance',rows.length?`${rows.length} on the roster${rd.pendingCount?` · ${rd.pendingCount} pending`:''}`:'Add the participants first',...tab('attendance')));
     if(topics) items.push(rows.length?item('Confirm the topics covered',`${topics} · fills in the training report`,'Open',"_tdGoPart('attendance','td-sec-topics')"):item('Confirm the topics covered','Add participants first','','',{wait:true}));
@@ -24620,17 +24635,21 @@ function _tdNextSteps(s){
     if(!items.length) items.push(today<end?item('Continue delivery',`Delivery can be completed on ${Utils.formatDate(end)}`,...tab('attendance')):item('Mark delivery complete','Everything needed is in',...tab('attendance'),{main:true}));
     // v5.85 (2026-12-23, per Sandra): open preparation is one row at the top. It used to sit behind "View more", as if the checklist had been skipped.
     const first=hasCkl&&prep.length?[item('Finish the pre-training checklist',`${prep.length} item${prep.length===1?'':'s'} still open. This does not stop delivery.`,...tab('checklist','Open Checklist'))]:prep;
-    return {lead:today<=end?'This is what is left before delivery is complete.':'The training date has passed. This is what is left before delivery is complete.',items:[...first,...items],max:5,all:'checklist',later:'The training report opens once delivery is complete.'};
+    return {lead:today<=end?'This is what is left before delivery is complete.':'The training date has passed. This is what is left before delivery is complete.',items:[...first,...items],max:5,all:'checklist',soon:[_tdSoonReport(s),..._tdSoonPost(s)]};
   }
   const rep=TrainingReportsDB.all().find(x=>x.sessionId===s.id), waived=_tdReportWaived(s);
-  if(!['submitted','approved'].includes(rep?.status)) items.push(rep?.status==='awaiting_email'?item('Confirm the report email','Enter the date it was sent in Outlook','Confirm',"tdDetailSwitchTab('report')",{main:true}):item(waived?'Submit the survey results':'Complete the training report',rep?.status==='returned'?'Returned for changes':'Learner reaction, summary and next actions',...tab('report'),{main:true}));
+  const sla=_tdrSlaDue(s).replace(/<[^>]+>/g,''), autoCk=hasCkl&&row&&_tdcklItemsWithStatus(s,row).some(x=>x._kind==='report'&&x._status!=='completed'&&x._status!=='na');
+  if(!['submitted','approved'].includes(rep?.status)) items.push(rep?.status==='awaiting_email'?item('Send the report and confirm the date',[sla,autoCk?'Also ticks its checklist item':''].filter(Boolean).join(' · '),'Open',"tdDetailSwitchTab('report')",{main:true}):item(waived?'Submit the survey results':'Complete the training report',[rep?.status==='returned'?'Returned for changes':'',sla,autoCk?'Also ticks its checklist item':''].filter(Boolean).join(' · '),...tab('report'),{main:true}));
   if(_tdSmeObsRequired(s)&&!_smeObsDone(s)) items.push(item('Complete the SME observation','Needed to close this session',...tab('sme-obs')));
   const post=_tdActList(s,'post').filter(x=>x.r.src!=='l1'&&!x.done).map(x=>{ const d=_tdPlanDate(s,'post',x.r), n=x.r.src==='l4'||!_tdLearnerMode(s)?null:_tdLrnStat(s,x.r);
     return item(x.title,[d?(d<=today?'Due ':'')+Utils.formatDate(d):'No date set',n?`${n.have} of ${n.total} learners`:''].filter(Boolean).join(' · '),'Open',x.r.src!=='l4'&&_tdLrnKey(x.r)&&_tdLearnerMode(s)?`_tdGoLearners('${esc(_tdLrnKey(x.r))}')`:`tdDetailSwitchTab('${x.r.src==='l4'?'l4eval':'follow'}')`,{d}); });
   if(!_tdActList(s,'post').length&&_tdL3Applicable(s)&&!_tdL3Complete(s)) post.push(item('L3 evaluation',s.l3DueDate?'Due '+Utils.formatDate(s.l3DueDate):'',...tab('l3eval'),{d:s.l3DueDate||''}));
   byDate(post); const due=post.filter(x=>x.d&&x.d<=today), next=post.filter(x=>!(x.d&&x.d<=today));
-  const now=[...items,...due,...ckl('post')];
-  if(now.length) return {lead:'Finish these next.',items:now,all:due.length?'follow':'',later:next.length?`Coming up: ${next[0].title}${next[0].d?', '+Utils.formatDate(next[0].d):''}.`:''};
+  // Left over from before the training: still open in the Checklist tab, so still a reminder here.
+  const missed=_tdcklUsesVerifiedWorkflow(s)?ckl('pre'):[], early=_tdActList(s,'pre').length&&_tdActCanEdit(s)?pre.filter(x=>x.btn==='Mark Done').map(x=>({...x,sub:'Pre-training · '+(x.sub==='Pre-training'?'not marked done':'was planned for '+x.sub)})):[];
+  const left=missed.length>1?[item('Finish the pre-training checklist',`${missed.length} items still open`,...tab('checklist','Open Checklist'))]:missed.map(x=>({...x,sub:'Pre-training checklist'}));
+  const now=[...items,...due,...ckl('post'),...left,...early];
+  if(now.length) return {lead:'Finish these next.',items:now,all:due.length?'follow':'',soon:next.slice(0,3).map(x=>({title:x.title,when:x.d?Utils.formatDate(x.d):'No date set'})),soonAll:next.length};
   if(next.length) return {lead:'Nothing is due now. These are coming up.',items:next,quiet:true,all:'follow'};
   return {lead:_tdSessionFullyClosed(s)?'All done. This session is fully closed.':'There is nothing left for you to do here.',items:[]};
 }
@@ -24641,7 +24660,7 @@ function _tdSessionOverview(s){
   const esc=Utils.esc, n=_tdNextSteps(s), can=_tdCanEditSession(s), max=_tdIltChecklistLike(s)?n.max||6:99, shown=n.items.slice(0,max), over=n.items.length-shown.length;
   const act=x=>!x.btn||(!can&&/Mark Done|Confirm|Add/.test(x.btn))?'':`<button type="button" class="btn ${x.main?'btn-primary':'btn-secondary'}" onclick="${esc(x.go)}">${x.btn}</button>`;
   const steps=`${n.items.length&&!n.quiet&&s.status!=='tentative'?'':`<p class="td-ns-lead">${n.items.length?'':_lpIc(LP_IC.status,18)}${esc(n.lead)}</p>`}${shown.length?`<ol class="td-ns">${shown.map(x=>`<li${x.wait?' class="is-wait"':''}><div><strong${x.help?` title="${esc(x.help)}"`:''}>${esc(x.title)}</strong>${x.sub?`<span>${esc(x.sub)}</span>`:''}</div>${act(x)}</li>`).join('')}</ol>`:''}
-    ${over>0?`<button type="button" class="lp-link-btn" onclick="tdDetailSwitchTab('${n.all||'checklist'}')">${s.status==='completed'?'View all pending tasks':n.all==='checklist'?`View all pending tasks (${n.items.length})`:`View ${over} more`} →</button>`:n.quiet?`<button type="button" class="lp-link-btn" onclick="tdDetailSwitchTab('follow')">View all follow-through →</button>`:''}${/^Coming up/.test(n.later||'')?`<p class="td-ns-later">${esc(n.later)}</p>`:''}`;
+    ${over>0?`<button type="button" class="lp-link-btn" onclick="tdDetailSwitchTab('${n.all||'checklist'}')">${s.status==='completed'?'View all pending tasks':n.all==='checklist'?`View all pending tasks (${n.items.length})`:`View ${over} more`} →</button>`:n.quiet?`<button type="button" class="lp-link-btn" onclick="tdDetailSwitchTab('follow')">View all follow-through →</button>`:''}${n.soon?.length?`<p class="td-ns-h is-soon">Coming Up</p><ul class="td-ns-soon">${n.soon.map(x=>`<li>${esc(x.title)}<span>${esc(x.when)}</span></li>`).join('')}</ul>${n.soonAll>n.soon.length?`<button type="button" class="lp-link-btn" onclick="tdDetailSwitchTab('follow')">View all follow-through (${n.soonAll}) →</button>`:''}`:''}`;
   const kv=(l,v)=>`<div><div class="lp-detail-label">${l}</div><div class="lp-detail-value">${v||'Not set'}</div></div>`;
   const parts=(s.deliveryPartDates||[]).filter(x=>x?.date);
   const old=!_tdUsesLinkedProgramOverview(s), details=`${_tdMappedProgramRef(s)}<div class="td-kv">${old?kv('Duration',_tdDurationLabel(s))+kv('Category',esc(s.category||'')):''}${kv('Venue',esc(_venueDisplayName(s)||''))}${kv('Delivery Method',esc(Sel.nameOf(Store.MODALS,s.modalityId)||''))}${parts.length>1?`<div class="is-wide"><div class="lp-detail-label">Schedule</div>${parts.map((x,i)=>`<div class="lp-detail-value">Part ${i+1}: ${esc(Utils.formatDate(x.date))}${x.startTime?`, ${_tdTimeText(x.startTime)}${x.endTime?' to '+_tdTimeText(x.endTime):''}`:''}</div>`).join('')}</div>`:''}${s.sessionNotes?`<div class="is-wide"><div class="lp-detail-label">Session Notes</div><div class="lp-detail-value" style="white-space:pre-wrap;font-weight:400">${esc(s.sessionNotes)}</div></div>`:''}${old&&s.description?`<div class="is-wide"><div class="lp-detail-label">Description</div><div class="lp-detail-value" style="white-space:pre-wrap;font-weight:400">${esc(s.description)}</div></div>`:''}</div>${_tdEnrollNote(s)}`;
