@@ -6756,6 +6756,7 @@ let _lpMapQuery='', _lpMapSelected=new Set();
 
 const _lpIc=(d,size=18)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:${size}px;height:${size}px">${d}</svg>`;
 const LP_IC={
+  save:'<path d="M5 3.5h11L20.5 8v11a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5Z"/><path d="M7.5 3.5V8h7V3.5M7 20.5V13h10v7.5"/>',
   send:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>', doc:'<path d="M7 3.5h7l4 4V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M9 12.5h6M9 16h6"/>',
   target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
   folder:'<path d="M3 18V6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v2M3 18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-1.5l1.5-6A1.2 1.2 0 0 0 20.3 11H7a2 2 0 0 0-2 1.5L3 18Z"/>',
@@ -22138,11 +22139,11 @@ function _tdrBarStatus(s){
 }
 function _tdrBar(s){
   const r=_tdrReport, can=_tdrCanEdit(s), done=['submitted','approved'].includes(r.status), wait=r.status==='awaiting_email', ic=(n,z=15)=>_lpIc(LP_IC[n],z), b=(t,go,k='secondary',i='')=>`<button type="button" class="btn btn-${k}" onclick="${go}">${i?ic(i):''}${t}</button>`, x=[], menu=[];
-  if(!done&&can) x.push(_tdrEditMode&&!wait?b('Save Changes','_tdrSaveDraft()'):b('Edit',wait?'_tdrReturnToDraft(this)':'_tdrToggleEditMode(true)','secondary','edit'));
+  if(!done&&can) x.push(_tdrEditMode&&!wait?b('Save Changes','_tdrSaveDraft()','secondary','save'):b('Edit',wait?'_tdrReturnToDraft(this)':'_tdrToggleEditMode(true)','secondary','edit'));
   if(_tdrHasView(s)) x.push(b('View Report',`_tdReportPreview('${s.id}')`,'secondary','doc'));
-  if(!done&&can) x.push(wait?b('Confirm Email Sent','_tdrOpenSent()','primary','status'):b(_tdReportWaived(s)?'Submit Survey Results':'Ready to Email','_tdrSubmitReport(this)','primary'));
+  if(!done&&can) x.push(wait?b('Confirm Email Sent','_tdrOpenSent()','primary','status'):b(_tdReportWaived(s)?'Submit Survey Results':'Ready to Email','_tdrSubmitReport(this)','primary',_tdReportWaived(s)?'status':'send'));
   if(done&&can&&!r._isNew){
-    if(!r.emailSentOn&&!_tdReportWaived(s)&&!r.content.manualOverride&&r.status==='submitted') x.push(b('Confirm Email Sent','_tdrOpenSent()'));
+    if(!r.emailSentOn&&!_tdReportWaived(s)&&!r.content.manualOverride&&r.status==='submitted') x.push(b('Confirm Email Sent','_tdrOpenSent()','secondary','status'));
     if(r.reopenStatus==='pending'){ if(_tdrCanDecide(r.reopenRequestedBy)) x.push(b('Deny Reopen','_tdrDenyReopen()'),b('Approve Reopen','_tdrApproveReopen()','primary')); }
     else if(r.status==='submitted') menu.push(['Request Reopen','_tdrRequestReopen()']);
   }
