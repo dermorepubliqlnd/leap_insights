@@ -31410,7 +31410,7 @@ function wsTab(t){ _wsTab=t; renderMyPerformance(); _syncHashForCurrentView(); d
 function wsFilter(k){ _wsF=_wsF===k?'':k; renderMyPerformance(); document.getElementById('ws-c-'+k)?.focus({preventScroll:true}); }
 function wsMore(){ _wsAll=!_wsAll; renderMyPerformance(); }
 function wsGo(i){ _wsList[i]?.go(); }
-function _wsHop(view,open){ const was=_routingRestore; _routingRestore=true; try{ showView(view); } finally{ _routingRestore=was; } open(); }   // one step in the history, so one Back returns here
+function _wsHop(view,open){ const was=_routingRestore; _routingRestore=true; try{ showView(view); open(); } finally{ _routingRestore=was; } _syncHashForCurrentView(); }   // one step in the history, so one Back returns here
 function wsPdps(){ _mpAllPdp=true; wsTab('performance'); document.getElementById('mp-pdp-box')?.scrollIntoView({behavior:'smooth',block:'center'}); }
 function wsTeam(id){ showView('team-performance'); if(id) tpOpenPerson(id); }
 function _wsSession(id,tab){ _ftFrom=''; _tdDetailId=id; showView('training-delivery'); openTrainingDetail(id); if(tab) tdDetailSwitchTab(tab); }   // the id first, so Back returns here
@@ -31436,8 +31436,8 @@ function _wsItems(u){
   EvalDB.all().filter(x=>x.trainerId===me&&x.status==='pending_ack').forEach(x=>ack(x,'Acknowledge trainer evaluation',x.trainingProgram||x.code||'',x.finalizedAt?_mnlDateOf(x.finalizedAt):x.evaluationDate||x.trainingDate,()=>_wsHop('evaluations',()=>openEvalView(x.id))));
   IDQADB.all().filter(x=>x.designerId===me&&x.status==='pending_ack').forEach(x=>ack(x,'Acknowledge ID QA review',x.projectTitle||x.code||'',x.finalizedAt?_mnlDateOf(x.finalizedAt):x.reviewDate,()=>_wsHop('id-qa',()=>openIDQA(x.id))));
   ContentQADB.all().filter(x=>x.authorId===me&&x.status==='pending_ack').forEach(x=>ack(x,'Acknowledge CD QA review',x.projectTitle||x.code||'',x.finalizedAt?_mnlDateOf(x.finalizedAt):x.reviewDate,()=>_wsHop('content-qa',()=>openCQA(x.id))));
-  _lpToApprove(u).forEach(p=>add('review',LP_IC.layers,`Approve training: ${p.title}`,p.reviewSubmittedBy?`Submitted by ${_lpName(p.reviewSubmittedBy)}`:'',p.reviewSubmittedAt?'Sent '+fmt(_mnlDateOf(p.reviewSubmittedAt)):'',p.reviewSubmittedAt?_mnlDateOf(p.reviewSubmittedAt):'',()=>lpOpenReview(p.id)));
-  _lpReturnedTo(u).forEach(p=>add('review',LP_IC.layers,`Update returned training: ${p.title}`,p.reviewNote||'Make the changes, then submit it again.','','',()=>lpOpenReview(p.id),'Returned'));
+  _lpToApprove(u).forEach(p=>add('review',LP_IC.layers,`Approve training: ${p.title}`,p.reviewSubmittedBy?`Submitted by ${_lpName(p.reviewSubmittedBy)}`:'',p.reviewSubmittedAt?'Sent '+fmt(_mnlDateOf(p.reviewSubmittedAt)):'',p.reviewSubmittedAt?_mnlDateOf(p.reviewSubmittedAt):'',()=>_wsHop('learning-programs',()=>lpOpenReview(p.id))));
+  _lpReturnedTo(u).forEach(p=>add('review',LP_IC.layers,`Update returned training: ${p.title}`,p.reviewNote||'Make the changes, then submit it again.','','',()=>_wsHop('learning-programs',()=>lpOpenReview(p.id)),'Returned'));
   _scPdps(me).filter(_scPdpActive).forEach(x=>{ const b=k(x.targetDate), work=['planned','ongoing','returned'].includes(x.status);
     if(x.status==='returned'||x.status==='draft'&&x.approvalNote) add('review',WS_CAP,`Revise PDP: ${x.title}`,(x.status==='returned'?x.returnReason:x.approvalNote)||'Make the changes, then submit it again.',x.targetDate?'Target '+fmt(x.targetDate):'',x.targetDate,()=>pdpOpen(x.id),'Returned');
     else if(x.status==='draft') add('todo',WS_CAP,`Submit PDP for approval: ${x.title}`,'Still a draft',x.targetDate?'Target '+fmt(x.targetDate):'',x.targetDate,()=>pdpOpen(x.id));
