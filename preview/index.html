@@ -2965,6 +2965,7 @@ button.td-act:not(:disabled):hover{box-shadow:0 0 0 1px currentColor}
             .mp-att{padding:9px 10px;margin-bottom:6px;align-items:center}.mp-att:hover{background:#f8fafc}.mp-att .t{font-weight:600;font-size:13px}.mp-att .d{font-size:12px;color:var(--text3)}
             .mp-empty{padding:10px 8px}.mp-empty .ic{width:40px;height:40px;border-radius:10px;background:#f1f5f9;color:#64748b;display:inline-flex;align-items:center;justify-content:center}
             .mp-qa{padding:8px 10px;margin-bottom:6px}.mp-qa svg{width:16px;height:16px;color:#475569;flex-shrink:0}
+            body:not(.mp-printing) .ws-print{display:none}.ws-side a.btn{text-decoration:none}
             .mp-r3.is-one{grid-template-columns:minmax(0,1fr)}.ws-tabs{align-items:center}.ws-who{font-size:12.5px;line-height:1.4;color:var(--text2);text-align:right;padding-bottom:6px}.ws-who b{font-weight:600;color:var(--text)}
             .td-kpi-summary-card:disabled{cursor:default}.lp-library-summary .td-kpi-summary-card:disabled:hover{border-color:var(--border)}
             .lp-library-summary .ws-c-over .td-kpi-summary-icon{color:#dc2626}.lp-library-summary .ws-c-today .td-kpi-summary-icon{color:#b45309}.lp-library-summary .ws-c-week .td-kpi-summary-icon{color:var(--pri)}.lp-library-summary .ws-c-review .td-kpi-summary-icon{color:#6d28d9}
@@ -31409,6 +31410,7 @@ function wsTab(t){ _wsTab=t; renderMyPerformance(); _syncHashForCurrentView(); d
 function wsFilter(k){ _wsF=_wsF===k?'':k; renderMyPerformance(); document.getElementById('ws-c-'+k)?.focus({preventScroll:true}); }
 function wsMore(){ _wsAll=!_wsAll; renderMyPerformance(); }
 function wsGo(i){ _wsList[i]?.go(); }
+function _wsHop(view,open){ const was=_routingRestore; _routingRestore=true; try{ showView(view); } finally{ _routingRestore=was; } open(); }   // one step in the history, so one Back returns here
 function wsPdps(){ _mpAllPdp=true; wsTab('performance'); document.getElementById('mp-pdp-box')?.scrollIntoView({behavior:'smooth',block:'center'}); }
 function wsTeam(id){ showView('team-performance'); if(id) tpOpenPerson(id); }
 function _wsSession(id,tab){ _ftFrom=''; _tdDetailId=id; showView('training-delivery'); openTrainingDetail(id); if(tab) tdDetailSwitchTab(tab); }   // the id first, so Back returns here
@@ -31431,9 +31433,9 @@ function _wsItems(u){
   fts.forEach(o=>{ const b=k(o.d), self=(o.who||'')===`${u.firstName} ${u.lastName}`; if(!b){ later++; return; }
     add(b,LP_IC.checks,`${o.src==='l2'?'Record scores':o.src==='l3'&&self?'Rate':'Follow up'}: ${o.title}`,[o.s.trainingProgram,Number(o.day)>0&&'Day '+Number(o.day)].filter(Boolean).join(', ')+(o.n?`. ${o.n.have} of ${o.n.total} learners done`:''),'Due '+fmt(o.d),o.d,()=>{ _ftNow=_ftAll(u); ftOpen(o.id); }); });
   const ack=(x,t,sub,d,go)=>add('review',LP_IC.status,t,sub,d?'Received '+fmt(d):'',d,go);
-  EvalDB.all().filter(x=>x.trainerId===me&&x.status==='pending_ack').forEach(x=>ack(x,'Acknowledge trainer evaluation',x.trainingProgram||x.code||'',x.finalizedAt?_mnlDateOf(x.finalizedAt):x.evaluationDate||x.trainingDate,()=>{ showView('evaluations'); openEvalView(x.id); }));
-  IDQADB.all().filter(x=>x.designerId===me&&x.status==='pending_ack').forEach(x=>ack(x,'Acknowledge ID QA review',x.projectTitle||x.code||'',x.finalizedAt?_mnlDateOf(x.finalizedAt):x.reviewDate,()=>{ showView('id-qa'); openIDQA(x.id); }));
-  ContentQADB.all().filter(x=>x.authorId===me&&x.status==='pending_ack').forEach(x=>ack(x,'Acknowledge CD QA review',x.projectTitle||x.code||'',x.finalizedAt?_mnlDateOf(x.finalizedAt):x.reviewDate,()=>{ showView('content-qa'); openCQA(x.id); }));
+  EvalDB.all().filter(x=>x.trainerId===me&&x.status==='pending_ack').forEach(x=>ack(x,'Acknowledge trainer evaluation',x.trainingProgram||x.code||'',x.finalizedAt?_mnlDateOf(x.finalizedAt):x.evaluationDate||x.trainingDate,()=>_wsHop('evaluations',()=>openEvalView(x.id))));
+  IDQADB.all().filter(x=>x.designerId===me&&x.status==='pending_ack').forEach(x=>ack(x,'Acknowledge ID QA review',x.projectTitle||x.code||'',x.finalizedAt?_mnlDateOf(x.finalizedAt):x.reviewDate,()=>_wsHop('id-qa',()=>openIDQA(x.id))));
+  ContentQADB.all().filter(x=>x.authorId===me&&x.status==='pending_ack').forEach(x=>ack(x,'Acknowledge CD QA review',x.projectTitle||x.code||'',x.finalizedAt?_mnlDateOf(x.finalizedAt):x.reviewDate,()=>_wsHop('content-qa',()=>openCQA(x.id))));
   _lpToApprove(u).forEach(p=>add('review',LP_IC.layers,`Approve training: ${p.title}`,p.reviewSubmittedBy?`Submitted by ${_lpName(p.reviewSubmittedBy)}`:'',p.reviewSubmittedAt?'Sent '+fmt(_mnlDateOf(p.reviewSubmittedAt)):'',p.reviewSubmittedAt?_mnlDateOf(p.reviewSubmittedAt):'',()=>lpOpenReview(p.id)));
   _lpReturnedTo(u).forEach(p=>add('review',LP_IC.layers,`Update returned training: ${p.title}`,p.reviewNote||'Make the changes, then submit it again.','','',()=>lpOpenReview(p.id),'Returned'));
   _scPdps(me).filter(_scPdpActive).forEach(x=>{ const b=k(x.targetDate), work=['planned','ongoing','returned'].includes(x.status);
@@ -31446,7 +31448,7 @@ function _wsItems(u){
     if(x.status==='submitted') add('review',WS_CAP,`Verify PDP: ${x.title}`,`Submitted by ${nm(p)}`,sent(x.submittedAt),x.submittedAt?_mnlDateOf(x.submittedAt):'',()=>pdpOpen(x.id,'verify'));
     else if(x.status==='pending_approval') add('review',WS_CAP,`Approve PDP: ${x.title}`,`Submitted by ${nm(p)}`,sent(x.approvalRequestedAt),x.approvalRequestedAt?_mnlDateOf(x.approvalRequestedAt):'',()=>pdpOpen(x.id));
     const q=_pdpReq(x.id); if(q) add('review',WS_CAP,`Decide PDP date change: ${x.title}`,`Requested by ${nm(p)}`,'','',()=>pdpOpen(x.id)); }));
-  EvalDB.all().filter(x=>x.evaluatorId===me&&x.status==='draft').forEach(x=>add('todo',LP_IC.edit,'Finish trainer evaluation draft',[x.trainingProgram,x.trainerId&&_lpName(x.trainerId)].filter(Boolean).join(', '),'','',()=>{ showView('evaluations'); openEvalForm(x.id); }));
+  EvalDB.all().filter(x=>x.evaluatorId===me&&x.status==='draft').forEach(x=>add('todo',LP_IC.edit,'Finish trainer evaluation draft',[x.trainingProgram,x.trainerId&&_lpName(x.trainerId)].filter(Boolean).join(', '),'','',()=>_wsHop('evaluations',()=>openEvalForm(x.id))));
   _wsSessions(u).forEach(({s,d})=>{ const c=_tcSessionChecklistStats(s), n=c.applicable?c.pre.total-c.pre.done:0; if(n>0&&_ftOwnerId(s)===me) add('todo',LP_IC.list,'Complete pre-training checklist',`${s.trainingProgram||s.code}. ${n} item${n===1?'':'s'} left`,'Session '+fmt(d),d,()=>_wsSession(s.id,'checklist')); });
   const rank={over:0,today:1,review:2,week:3,todo:4};
   return {items:out.sort((a,b)=>rank[a.b]-rank[b.b]||a.date.localeCompare(b.date)),later,team};
@@ -31497,7 +31499,7 @@ function renderMyPerformance(){
     :(Auth.isAdmin?`<div class="mp-as"><label>Preview as</label><select onchange="mpSet('as',this.value)"><option value="">Myself (admin)</option>${DB.all().filter(u=>u.isActive!==false&&u.id!==Auth.user.id&&(_scRoleOf(u)||Perms.isSupervisor(u))).sort((a,b)=>name(a).localeCompare(name(b))).map(u=>`<option value="${u.id}"${_mpAs===u.id?' selected':''}>${esc(name(u))} — ${esc(SC_ROLES[_scRoleOf(u)]?.label||Sel.nameOf(Store.POS,u.positionId)||'')}</option>`).join('')}</select>${_mpAs?'<span>View-only — you see exactly what this person sees.</span>':''}</div>`:'');
   const back=inTp?`<a class="mp-link" style="font-size:12.5px;display:inline-block;margin-bottom:4px" onclick="tpBack()">← Back to Team Performance</a>`:'';
   const sup=_supOn(_mpPerson,_scAsOf(_scPeriodRange(_mpKind,_mpKey)));
-  const head=`${asBar}${inTp?'':_wsTabs(viewer)}<div class="mp-head"><div>${back}<div class="mp-title" style="font-size:18px">${esc(name(subject))}${subject&&subject.id===viewer.id?' <span class="mp-sub" style="font-size:12px;font-weight:400">(you)</span>':''}</div><div class="mp-sub" style="font-size:13px">${role?esc(SC_ROLES[role].label):''}${sup?' · reports to '+esc(name(DB.byId(sup))):''}</div></div>
+  const head=`${asBar}${inTp?'':_wsTabs(viewer)}<div class="mp-head"><div>${back}<div class="mp-title${inTp?'':' ws-print'}" style="font-size:18px">${esc(name(subject))}${subject&&subject.id===viewer.id?' <span class="mp-sub" style="font-size:12px;font-weight:400">(you)</span>':''}</div><div class="mp-sub" style="font-size:13px">${role?esc(SC_ROLES[role].label):''}${sup?' · reports to '+esc(name(DB.byId(sup))):''}</div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><div class="mp-seg">${['month','quarter'].map(k=>`<button class="${_mpKind===k?'on':''}" onclick="mpSet('kind','${k}')">${k==='month'?'Month':'Quarter'}</button>`).join('')}</div><select class="mp-sel" onchange="mpSet('key',this.value)">${periods.map(p=>`<option value="${p}"${p===_mpKey?' selected':''}>${esc(_scPeriodRange(_mpKind,p).label)}</option>`).join('')}</select></div></div>`;
   if(!role){ root.innerHTML=head+`<div class="mp-c" style="text-align:center;color:var(--text3);padding:28px">There's no scorecard for ${inTp?'this role':'your role'} yet. Scorecards cover the L&D Director, Supervisors, Instructional Designers, Content Developers and Trainers.</div>`; return; }
   const sc=_scScorecard(_mpPerson,_mpKind,_mpKey);
