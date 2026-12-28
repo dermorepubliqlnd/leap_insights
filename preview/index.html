@@ -15981,7 +15981,7 @@ function _tdMsOptions(kind){
   return [...[...m].map(([k,p])=>[k,p.title||p.code||'Untitled']).sort(byName),...(none?[['none','Not linked to a program']]:[])];
 }
 const TD_MS={program:'Training Title',type:'Type',person:'Facilitator',status:'Status'};
-const FT_MS={ftProgram:'Training',ftOwner:'Accountable',ftEval:'Evaluator'};   // the Follow-Through page uses the same dropdown
+const FT_MS={ftProgram:'Training',ftOwner:'Owner',ftEval:'Evaluator'};   // the Follow-Through page uses the same dropdown
 const _msName=k=>TD_MS[k]||FT_MS[k], _msF=k=>FT_MS[k]?ftF:tdF;
 function _tdMsLabel(kind){
   const v=_msF(kind)[kind]==='all'?[]:String(_msF(kind)[kind]).split(',').filter(Boolean);
@@ -18399,16 +18399,18 @@ function _tdUndatedNote(rows){
    day: activity, training, batch, facilitator, and how far along it is. The color is the urgency, never the level.
    Every open post-training activity shows, as on the Follow-Through page: L2, L3, L4 and general activities. */
 function _tdFuOn(){ return tdF.type==='all'||tdF.type.split(',').includes('follow'); }
+// An L2 test or general activity with no evaluator falls to the session's owner. L3 and L4 judge work on the job, so theirs must be assigned.
+function _tdFwWho(s,src,name){ if((name||'').trim()) return name.trim(); const id=['l2','act'].includes(src)?_ftOwnerId(s):'', u=id?DB.byId(id):null; return u?`${u.firstName} ${u.lastName}`:''; }
 function _tdFollowThroughs(s,undated){   // [{d,title,level,who,state,n,key,src,day,on}], done ones included; undated: also those with no due date
   if(!s||s.status==='cancelled') return [];
   const delivered=s.status==='completed';
   if(_tdActTracked(s)) return _tdActList(s,'post').filter(x=>x.r.src!=='l1').map(x=>{
     const d=_tdPlanDate(s,'post',x.r), key=_tdLrnKey(x.r);
-    return {d,title:x.title,level:_lpDesignRowLevel(x.r),who:x.r.item.responsible||'',state:_tdFwState(x,d,delivered),n:delivered&&x.r.src!=='l4'&&key?_tdLrnStat(s,x.r):null,key,src:x.r.src,day:_lpDesignDueValue('post',x.r),
+    return {d,title:x.title,level:_lpDesignRowLevel(x.r),who:_tdFwWho(s,x.r.src,x.r.item.responsible),state:_tdFwState(x,d,delivered),n:delivered&&x.r.src!=='l4'&&key?_tdLrnStat(s,x.r):null,key,src:x.r.src,day:_lpDesignDueValue('post',x.r),
       on:!x.done?'':x.on||(key?Cache.data.session_activity_progress.filter(y=>y.sessionId===s.id&&y.activityKey===key&&y.participantId&&y.state==='done').map(y=>y.doneOn||'').sort().pop()||'':'')};
   }).filter(o=>o.d||undated===true);
   // Sessions without a full copy of the training design keep their own L2, L3 and L4 records.
-  const out=[], add=(src,title,d,done,who,n,at)=>{ if(d||undated===true) out.push({d:d||'',title,level:src,who:who||'',state:_tdFwState({done},d,delivered),n:n||null,key:'',src,day:'',on:done&&at?_mnlDateOf(new Date(at)):''}); };
+  const out=[], add=(src,title,d,done,who,n,at)=>{ if(d||undated===true) out.push({d:d||'',title,level:src,who:_tdFwWho(s,src,who),state:_tdFwState({done},d,delivered),n:n||null,key:'',src,day:'',on:done&&at?_mnlDateOf(new Date(at)):''}); };
   _tdaRetentionItems(s).forEach(a=>{ const p=delivered?_tdaRetentionPending(s,a):null; add('l2',a.name,_tdaRetentionDue(s,a),!!p&&p.total>0&&!p.missing,'',p&&p.total?{have:p.total-p.missing,total:p.total,off:0}:null); });
   const l3=(s.l3Followups||[]).filter(x=>!_lpL3IsBaseline(x));
   if(l3.length) l3.forEach(x=>add('l3',x.title||x.method||'L3 Evaluation',x.dueDate,!!x.completedAt,x.responsible,null,x.completedAt));
@@ -18461,13 +18463,13 @@ function _tdFuGo(id,key,src){
   _tdShowPart(key&&_tdLearnerMode(s)?_tdLpId(key):src==='l4'?'td-sec-l4':src==='l3'?'td-sec-l3':src==='l2'?'td-sec-ret':'');
 }
 /* ══ FOLLOW-THROUGH PAGE (v5.140, 2026-12-28, per Sandra) ══════════════════════════════════════════════════════
-   The calendar says when; this page says what is still open, who is accountable and who evaluates. It is a worklist:
+   The calendar says when; this page says what is still open, who owns it and who evaluates. It is a worklist:
    it reads the same activities as the calendar and the session page, stores nothing, and opens the activity on the
    session page, where results are entered. Sorted by urgency, which is simply the due date with completed ones last. */
 let ftF={tab:'all',quick:'',q:'',ftProgram:'all',ftOwner:'all',ftEval:'all'}, _ftFrom='', _ftNow=[];
 let _ftSort={col:'due',dir:'asc'};
 const FT_TABS=[['all','All Follow-Throughs'],['mine','My Assigned Activities'],['act','Action Required'],['done','Completed']];
-// Accountable is the L&D person responsible for the session: the one who owes its report, or its L&D owner.
+// v5.141 (2026-12-28, per Sandra): the owner is the facilitator in charge, or the L&D co-facilitator when an SME leads.
 function _ftOwnerId(s){ const g=_tdFieldGroup(s.deliveryType); return (g==='trainer'?_tdSlaOwnerId(s):g==='external'?s.ldOwnerId:s.ownerId)||''; }
 function _ftAll(){
   const today=_todayStr(), me=Auth.user, mine=me?`${me.firstName} ${me.lastName}`.toLowerCase():'';
@@ -18484,7 +18486,7 @@ function _ftRows(f=ftF){
 }
 const _ftEvalKey=o=>(o.who||'').trim().replace(/,/g,' ')||'none';   // the picked values are kept as a comma list
 function _ftOptions(kind){
-  const m=new Map(); _ftNow.forEach(o=>kind==='ftProgram'?m.set(o.prog,o.prog==='none'?'Not linked to a training':o.s.trainingProgram||o.s.code):kind==='ftOwner'?m.set(o.own||'none',o.owner||'Not assigned'):m.set(_ftEvalKey(o),(o.who||'').trim()||'Not set'));
+  const m=new Map(); _ftNow.forEach(o=>kind==='ftProgram'?m.set(o.prog,o.prog==='none'?'Not linked to a training':o.s.trainingProgram||o.s.code):kind==='ftOwner'?m.set(o.own||'none',o.owner||'Not assigned'):m.set(_ftEvalKey(o),(o.who||'').trim()||'No evaluator'));
   return [...m];
 }
 const FT_SORT={title:o=>o.title.toLowerCase(),level:o=>o.level||'zz',session:o=>o.s.trainingDate||'',due:o=>o.d,owner:o=>o.owner.toLowerCase(),who:o=>(o.who||'').toLowerCase(),
@@ -18510,7 +18512,7 @@ function ftOpen(id){
 function _ftTopbarHtml(){ return `<button type="button" class="btn btn-secondary" onclick="document.querySelector('.nav-item[data-view=training-delivery]').click()">${_lpIc(LP_IC.cal,16)} View Calendar</button>`; }
 function renderFollowThrough(){
   _ftNow=_ftAll();
-  document.getElementById('ft-tools').innerHTML=`<div class="card lp-toolbar"><div class="lp-search">${_lpIc(LP_IC.search)}<input type="search" id="ft-q" aria-label="Search follow-throughs" placeholder="Search follow-throughs…" title="Search activity, training, batch, accountable person or evaluator" value="${Utils.esc(ftF.q)}" oninput="ftSearch(this.value)"></div>
+  document.getElementById('ft-tools').innerHTML=`<div class="card lp-toolbar"><div class="lp-search">${_lpIc(LP_IC.search)}<input type="search" id="ft-q" aria-label="Search follow-throughs" placeholder="Search follow-throughs…" title="Search activity, training, batch, owner or evaluator" value="${Utils.esc(ftF.q)}" oninput="ftSearch(this.value)"></div>
     ${Object.keys(FT_MS).map(_tdMsHtml).join('')}<button type="button" class="btn btn-secondary btn-sm" onclick="ftReset()">Reset</button></div>`;
   _ftRefresh();
 }
@@ -18518,10 +18520,10 @@ function _ftRefresh(){
   const e=Utils.esc, count=x=>_ftRows({...ftF,...x}).length, base=ftF.tab==='mine'?'mine':'all';
   const cards=[['over','Overdue',LP_IC.info,'Past the due date and not completed'],['due','Due Today',LP_IC.clock,'Due today and not completed'],['week','Next 7 Days',LP_IC.cal,'Due in the next 7 days'],['month','Completed This Month',TD_IC.confirmed,'Completed this calendar month']];
   document.getElementById('ft-top').innerHTML=`<div class="lp-library-summary ft-quick" role="group" aria-label="Follow-through counts and quick filters">${cards.map(([k,l,ic,tip])=>`<button type="button" id="ft-q-${k}" class="td-kpi-summary-card ft-q-${k}${ftF.quick===k?' is-on':''}" aria-pressed="${ftF.quick===k}" title="${tip}" onclick="ftQuick('${k}')"><span class="td-kpi-summary-icon" aria-hidden="true">${_lpIc(ic)}</span><span><span class="td-kpi-summary-value" style="display:block">${count({tab:base,quick:k})}</span><span class="td-kpi-summary-label" style="display:block">${l}</span></span></button>`).join('')}</div>
-    <div class="td-fw-filters" role="group" aria-label="Show follow-throughs">${FT_TABS.map(([k,l])=>`<button type="button" id="ft-t-${k}" class="${ftF.tab===k?'on':''}" aria-pressed="${ftF.tab===k}"${k==='mine'?' title="Activities you are accountable for, or named as the evaluator"':''} onclick="ftTab('${k}')">${l} (${count({tab:k,quick:''})})</button>`).join('')}</div>`;
+    <div class="td-fw-filters" role="group" aria-label="Show follow-throughs">${FT_TABS.map(([k,l])=>`<button type="button" id="ft-t-${k}" class="${ftF.tab===k?'on':''}" aria-pressed="${ftF.tab===k}"${k==='mine'?' title="Activities you own or evaluate"':''} onclick="ftTab('${k}')">${l} (${count({tab:k,quick:''})})</button>`).join('')}</div>`;
   Object.keys(FT_MS).forEach(k=>{ const b=document.getElementById(`td-ms-${k}-btn`); if(b){ b.querySelector('span').textContent=_tdMsLabel(k); b.classList.toggle('active',ftF[k]!=='all'); } });
   const wrap=document.getElementById('ft-list'), rows=_ftRows().sort(_ftCompare), none=t=>`<span class="lp-muted">${t}</span>`, txt=(v,t)=>v?`<span title="${e(v)}">${e(v)}</span>`:none(t);
-  if(!rows.length){ const f=ftF, any=_ftNow.length, clean=!f.q&&!f.quick&&!Object.keys(FT_MS).some(k=>f[k]!=='all'), [t,sub]=!any?['No follow-throughs yet','They appear once a training with post-training activities is scheduled.']:clean&&f.tab==='act'?['Nothing needs action','Nothing is overdue or due in the next 14 days.']:clean&&f.tab==='mine'?['Nothing is assigned to you','Activities you are accountable for will show here.']:clean&&f.tab==='done'?['Nothing completed yet','']:['No follow-throughs match these filters','Try another filter, or use Reset.'];
+  if(!rows.length){ const f=ftF, any=_ftNow.length, clean=!f.q&&!f.quick&&!Object.keys(FT_MS).some(k=>f[k]!=='all'), [t,sub]=!any?['No follow-throughs yet','They appear once a training with post-training activities is scheduled.']:clean&&f.tab==='act'?['Nothing needs action','Nothing is overdue or due in the next 14 days.']:clean&&f.tab==='mine'?['Nothing is assigned to you','Activities you own or evaluate will show here.']:clean&&f.tab==='done'?['Nothing completed yet','']:['No follow-throughs match these filters','Try another filter, or use Reset.'];
     wrap.innerHTML=`<div class="card"><div class="empty-state"><div style="color:var(--text3);margin-bottom:10px">${_lpIc(LP_IC.checks)}</div><div class="empty-title">${t}</div>${sub?`<div class="lp-muted" style="font-size:13px;margin-top:4px">${sub}</div>`:''}</div></div>`; return; }
   const days=n=>`${n} day${n===1?'':'s'}`, open=o=>`ftOpen('${e(o.id)}')`, at=wrap.querySelector('.lt-wrap')?.scrollLeft||0;
   const wide=Math.max(1,(wrap.clientWidth-20)/1278);   // the columns share the width of the screen
@@ -18530,8 +18532,8 @@ function _ftRefresh(){
     {id:'level',label:'Level',w:Math.floor(84*wide),cls:'lt-c',sort:'level',render:o=>_lpDesignLevelBadge(o.level)||'<span class="td-act is-na">Activity</span>'},
     {id:'session',label:'Session',w:Math.floor(136*wide),sort:'session',render:o=>`${o.s.trainingDate?e(Utils.formatDate(o.s.trainingDate)):none('No date yet')}${o.s.batchNo?`<div class="td-sub">Batch ${e(o.s.batchNo)}</div>`:''}`},
     {id:'due',label:'Due Date',w:Math.floor(136*wide),sort:'due',render:o=>`${o.d?e(Utils.formatDate(o.d)):none('No due date')}${o.closed?(o.on?`<div class="td-sub">Completed ${e(Utils.formatDate(o.on))}</div>`:''):o.left==null?'':`<div class="td-sub ft-${o.state}">${o.state==='later'&&o.left<=0?'Waiting for delivery':o.left<0?days(-o.left)+' overdue':o.left===0?'Today':'In '+days(o.left)}</div>`}`},
-    {id:'owner',label:'Accountable',w:Math.floor(168*wide),sort:'owner',render:o=>txt(o.owner,'Not assigned')},
-    {id:'who',label:'Evaluator',w:Math.floor(160*wide),sort:'who',render:o=>txt(o.who,'Not set')},
+    {id:'owner',label:'Owner',w:Math.floor(168*wide),sort:'owner',render:o=>txt(o.owner,'Not assigned')},
+    {id:'who',label:'Evaluator',w:Math.floor(160*wide),sort:'who',render:o=>txt(o.who,'—')},
     {id:'prog',label:'Progress',w:Math.floor(156*wide),cls:'lt-c',sort:'prog',render:o=>o.s.status!=='completed'?none('After delivery'):o.n&&o.n.total+o.n.off&&o.state!=='na'?`<span class="td-fw-pg" title="${o.n.have} of ${o.n.total} learners${o.n.off?`, ${o.n.off} inactive`:''}"><b>${o.n.have}/${o.n.total}</b>${_tdFwBar(o.n.have,o.n.total,'Learners done')}</span>`:none('—')},
     {id:'status',label:'Status',w:Math.floor(118*wide),cls:'lt-c',sort:'status',render:o=>`<span class="td-act ${TD_FW_CHIPS[o.state][0]}">${TD_FW_CHIPS[o.state][1]}</span>`}]};
   wrap.innerHTML=`<div class="lt-card">${_ltTable(cfg,_ltSlice('ftlist',rows))}${_ltPagerNumbered('ftlist',rows.length,rows.length===1?'activity':'activities')}</div>`;
@@ -22115,7 +22117,7 @@ function _tdLearnerPage(s){
     const {x,d,n}=o, r=x.r, isL4=r.src==='l4', id=idOf(o), key=s.id+id;
     const level=_lpDesignLevelBadge(_lpDesignRowLevel(r))||'<span class="td-act is-na">Activity</span>';
     const tip=!n?'':[n.sample?`${n.total} of ${n.all} learners to be rated`:'',n.off?`${n.off} inactive`:''].filter(Boolean).join(', '), has=done&&n&&n.all+n.off;
-    return `<details class="td-fw-row" id="${id}" data-lp-kind="${r.src}" data-state="${o.state}" data-g="${_tdFwGroup(o.state)}"${hide(o)?' hidden':''}${_tdSecOpen[key]??o===act?' open':''} ontoggle="_tdSecOpen['${key}']=this.open"><summary class="td-fw-g"><span class="td-fw-t"><strong>${esc(x.title)}</strong>${x.note?`<small>${esc(x.note)}</small>`:''}</span><span class="is-mid">${level}</span><span class="td-fw-by"><span class="sr-only">Evaluator: </span>${esc(r.item.responsible||'')||'—'}</span><span class="is-mid td-fw-due${d&&date&&d!==date?' is-moved':''}"${d&&date&&d!==date?' title="Different from the milestone date"':''}><span class="sr-only">Due: </span>${d?fmt(d):'—'}</span><span class="td-fw-pg"${tip?` title="${esc(tip)}"`:''}><span class="sr-only">Progress: </span>${has?`<b>${n.have}/${n.total}</b>${_tdFwBar(n.have,n.total,'Learners done')}`:'—'}</span><span class="is-mid"><span class="td-act ${TD_FW_CHIPS[o.state][0]}">${TD_FW_CHIPS[o.state][1]}</span></span><span class="td-plan-chev" aria-hidden="true">${_lpIc(LP_IC.next,16)}</span></summary><div class="td-sec-body td-fw-body">${isL4?_tdl4ProgramTab(s,r.i):_tdLearnerTable(s,r)}</div></details>`;
+    return `<details class="td-fw-row" id="${id}" data-lp-kind="${r.src}" data-state="${o.state}" data-g="${_tdFwGroup(o.state)}"${hide(o)?' hidden':''}${_tdSecOpen[key]??o===act?' open':''} ontoggle="_tdSecOpen['${key}']=this.open"><summary class="td-fw-g"><span class="td-fw-t"><strong>${esc(x.title)}</strong>${x.note?`<small>${esc(x.note)}</small>`:''}</span><span class="is-mid">${level}</span><span class="td-fw-by"><span class="sr-only">Evaluator: </span>${esc(_tdFwWho(s,r.src,r.item.responsible))||'—'}</span><span class="is-mid td-fw-due${d&&date&&d!==date?' is-moved':''}"${d&&date&&d!==date?' title="Different from the milestone date"':''}><span class="sr-only">Due: </span>${d?fmt(d):'—'}</span><span class="td-fw-pg"${tip?` title="${esc(tip)}"`:''}><span class="sr-only">Progress: </span>${has?`<b>${n.have}/${n.total}</b>${_tdFwBar(n.have,n.total,'Learners done')}`:'—'}</span><span class="is-mid"><span class="td-act ${TD_FW_CHIPS[o.state][0]}">${TD_FW_CHIPS[o.state][1]}</span></span><span class="td-plan-chev" aria-hidden="true">${_lpIc(LP_IC.next,16)}</span></summary><div class="td-sec-body td-fw-body">${isL4?_tdl4ProgramTab(s,r.i):_tdLearnerTable(s,r)}</div></details>`;
   };
   const days=[...new Set(rows.map(o=>o.day))], stone=day=>{
     const g=rows.filter(o=>o.day===day), n=g.filter(o=>o.x.done).length, date=day==null||!end?'':_tdl3AddDays(end,day), st=n===g.length?'done':['over','due','soon'].find(k=>g.some(o=>o.state===k))||'later';
@@ -22150,7 +22152,7 @@ function _tdFollowPage(s){
   const rows=list.map(x=>({x,d:_tdPlanDate(s,'post',x.r)})).sort((a,b)=>(a.d||'9').localeCompare(b.d||'9'));
   const groups=[['Due now',rows.filter(o=>!o.x.done&&done&&o.d&&o.d<=today)],['Coming up',rows.filter(o=>!o.x.done&&!(done&&o.d&&o.d<=today))],['Done',rows.filter(o=>o.x.done)]];
   const cols=[['title','Activity',34],['level','Level',9],['who','Evaluator',17],['date','Date',18,'is-when'],['status','Status',22]];
-  const body=groups.filter(g=>g[1].length).map(([name,g])=>`<tr class="td-plan-part"><td colspan="5">${name} · ${g.length}</td></tr>${g.map(({x})=>_tdPlanRow(cols,{title:esc(x.title),level:_lpDesignLevelBadge(_lpDesignRowLevel(x.r)),who:esc(x.r.item.responsible||''),date:_tdPlanWhen(s,'post',x.r),status:_tdActCell(s,'post',x.r)})).join('')}`).join('');
+  const body=groups.filter(g=>g[1].length).map(([name,g])=>`<tr class="td-plan-part"><td colspan="5">${name} · ${g.length}</td></tr>${g.map(({x})=>_tdPlanRow(cols,{title:esc(x.title),level:_lpDesignLevelBadge(_lpDesignRowLevel(x.r)),who:esc(_tdFwWho(s,x.r.src,x.r.item.responsible)),date:_tdPlanWhen(s,'post',x.r),status:_tdActCell(s,'post',x.r)})).join('')}`).join('');
   const left=rows.filter(o=>!o.x.done), next=left[0];
   const lead=!list.length?'':`<section class="card td-plan" aria-labelledby="td-follow-h"><div class="td-plan-hd td-hh">${_tdHeadIcon('checks','purple')}<div><h3 id="td-follow-h">Follow-Through</h3><div class="td-plan-sub">${left.length?`${rows.length-left.length} of ${rows.length} done · Next: ${esc(next.x.title)}${next.d?', '+esc(Utils.formatDate(next.d)):''}`:'All follow-through is done.'}</div></div></div><div class="td-plan-box td-purple">${_tdPlanTable(cols,body)}</div></section>`;
   const state=(isDone,due,hard)=>isDone?'done':due&&due<=today?(hard&&due<today?'over':'due'):'later';
