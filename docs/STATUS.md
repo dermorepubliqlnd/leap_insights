@@ -187,6 +187,10 @@ Making Method drive Level needs one unified method list where each entry carries
 
 ---
 
+## 1i. Release to Live — v5.141 (28 Dec 2026)
+
+`preview/index.html` copied to root `index.html` unchanged, approved by the owner ("ok"). md5 `49324048…`. Previous Live file: v5.139, commit `603a765`, md5 `2bd2270f…`, also saved in the owner's project folder as `Back Up/index_LIVE_v5.139_pre_v5.141_2026-12-28.html`. Roll back with `git checkout 603a765 -- index.html`. **Live gains** v5.140 and v5.141; those rows below marked Preview only are now live. Knowledge Base: three articles (`20261228100000_kb_v5141_release`, **APPLIED 28 Dec**). Tested before release running as Live with saving off: 15 pages, 71 sessions on every step, every calendar view, no errors.
+
 ## 1h. Release to Live — v5.139 (28 Dec 2026)
 
 `preview/index.html` copied to root `index.html` unchanged, approved by the owner ("ok yes please"). md5 `2bd2270f…`, commit `603a765`. Previous Live file: v5.135, commit `9465b67`, md5 `46c8c3a2…`, also saved in the owner's project folder as `Back Up/index_LIVE_v5.135_pre_v5.139_2026-12-28.html`. Roll back with `git checkout 9465b67 -- index.html`. **Live gains** v5.136 to v5.139; rows below marked Preview only for these are now live. Knowledge Base: three articles (`20261228090000_kb_v5139_release`, **APPLIED 28 Dec**). Tested before release running as Live with saving off: 14 pages, 71 sessions on every step, no errors.
