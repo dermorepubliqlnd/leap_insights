@@ -5150,6 +5150,19 @@ function _surfaceDbError(err,action){
    call (create/update/delete/toggle) is async, hits Supabase first, and only updates the local
    cache after a successful write — so a failed write cannot leave the UI showing stale-looking
    "saved" data. ───────────────────────────────────────────────────────────────────────────── */
+/* v5.137 (2026-12-28, approved by Sandra): the database returns at most 1,000 rows per request, without saying so.
+   dbAll asks how many there are and keeps going until it has them all. `where` narrows the query. */
+async function dbAll(table,where=q=>q){
+  const first=await where(sb.from(table).select('*',{count:'exact'}));
+  if(first.error||first.count==null||(first.data||[]).length>=first.count) return first;
+  const rows=[]; let last=null;
+  for(;;){
+    let q=where(sb.from(table).select('*')).order('id'); if(last!=null) q=q.gt('id',last);
+    const r=await q.limit(1000); if(r.error) return r;
+    if(!r.data.length) return {data:rows,error:null,count:rows.length};
+    rows.push(...r.data); last=r.data[r.data.length-1].id;
+  }
+}
 const Cache = {
   data:{ profiles:[], positions:[], venues:[], modalities:[], deliverables:[], categories:[], audiences:[], departments:[], attendance_settings:[], workload_settings:[], ph_holidays:[], workload_pct_history:[], training_sessions:[], evaluations:[], idqa_reviews:[], cdqa_reviews:[], audit_log:[], session_participants:[], training_reports:[], agenda_templates:[], checklist_templates:[], session_checklists:[],  kpi_settings:[], kpi_monthly_snapshots:[], kpi_targets:[], learning_programs:[], program_types:[], app_flags:[], lp_prerequisites:[], lnd_contacts:[], learning_program_people:[], learning_methods:[], change_rules:[], l1_targets:[], session_activity_progress:[], sme_observations:[] , pdp_items:[], pdp_date_requests:[], scorecard_inputs:[], reporting_lines:[], department_kpi_snapshots:[], committed_projects:[], committed_project_events:[], kb_categories:[], kb_entries:[], lp_requirements:[], compliance_levels:[], lp_requirement_events:[], compliance_cycles:[], compliance_lines:[], compliance_updates:[], compliance_snapshots:[], compliance_adjustments:[], compliance_events:[] },
   // v5.02: tables added by a migration that may not be applied yet -- a load error here must not block the app.
@@ -5158,7 +5171,8 @@ const Cache = {
   loaded:false,
   async loadAll(){
     const tables=Object.keys(this.data);
-    const results=await Promise.all(tables.map(t=>sb.from(t).select('*')));
+    // The audit log is long and few screens need it: the newest entries come first, the rest follow in the background.
+    const results=await Promise.all(tables.map(t=>t==='audit_log'?sb.from(t).select('*',{count:'exact'}).order('ts',{ascending:false}).order('id',{ascending:false}):dbAll(t)));
     let firstErr=null; this.absent.clear();
     results.forEach((res,i)=>{
       if(res.error&&this.optional.has(tables[i])){ console.warn('Optional table not loaded:',tables[i],res.error.message); this.data[tables[i]]=[]; this.absent.add(tables[i]); }
@@ -5169,6 +5183,7 @@ const Cache = {
     this.data.session_participants.sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
     this.loaded=true;
     if(firstErr) throw firstErr;
+    AuditLog.loadRest(results[tables.indexOf('audit_log')].count);
   }
 };
 
@@ -9452,7 +9467,7 @@ function cmpDrawerClose(){ document.getElementById('cmp-drawer')?.remove(); if(_
 function _cmpErr(m){ const e=document.getElementById('cmp-dr-err'); if(e){ e.textContent=m; e.style.display=''; } else toast(m,'error'); }
 async function _cmpReload(cid){
   const tabs=['compliance_cycles','compliance_lines','compliance_updates','compliance_snapshots','compliance_adjustments','compliance_events'];
-  const res=await Promise.all(tabs.map(t=>t==='compliance_cycles'?sb.from(t).select('*'):sb.from(t).select('*').eq('cycle_id',cid)));
+  const res=await Promise.all(tabs.map(t=>t==='compliance_cycles'?dbAll(t):dbAll(t,q=>q.eq('cycle_id',cid))));
   res.forEach((r,i)=>{ if(r.error) return; const t=tabs[i], rows=rowsToCamel(t,r.data); Cache.data[t]=t==='compliance_cycles'?rows:(Cache.data[t]||[]).filter(x=>x.cycleId!==cid).concat(rows); });
 }
 function _cmpDbErr(error,what){ const m=(error&&error.message)||''; if(/raise|Give a reason|cannot|locked|only|before|more than|same|already|needs/i.test(m)&&error.code!=='42501') _cmpErr(m.replace(/^.*?: /,'')); else _surfaceDbError(error,what); }
@@ -19827,7 +19842,7 @@ function _tdAuditRenderTab(s){
   const ids=new Set([s.id,...SessionParticipantsDB.all().filter(r=>r.sessionId===s.id).map(r=>r.id)]);
   [TrainingReportsDB,SessionChecklistDB].forEach(d=>{ const r=d.all().find(x=>x.sessionId===s.id); if(r) ids.add(r.id); });
   const list=AuditLog.all().filter(e=>ids.has(e.entityId)).sort((a,b)=>(b.ts||'').localeCompare(a.ts||''));
-  return `<div class="td-page">${_tdHead('Audit History')}<div class="card" style="padding:18px 20px">${_tdTint('Changes','clock','blue',list.length?`${list.length} recorded`:'')}${list.length?`<div class="eval-tbl-wrap"><table class="eval-tbl"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Area</th><th>Details</th></tr></thead><tbody>${list.map(e=>`<tr><td style="white-space:nowrap">${Utils.esc(_tdcklWhen(e.ts))}</td><td>${Utils.esc(e.actorName)}</td><td>${_auditActionBadge(e.action)}</td><td>${Utils.esc(e.module)}</td><td>${Utils.esc(_auditText(e))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="td-empty-row"><span>No changes recorded yet.</span></div>'}</div></div>`;
+  return `<div class="td-page">${_tdHead('Audit History')}${AuditLog.note()}<div class="card" style="padding:18px 20px">${_tdTint('Changes','clock','blue',list.length?`${list.length} recorded`:'')}${list.length?`<div class="eval-tbl-wrap"><table class="eval-tbl"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Area</th><th>Details</th></tr></thead><tbody>${list.map(e=>`<tr><td style="white-space:nowrap">${Utils.esc(_tdcklWhen(e.ts))}</td><td>${Utils.esc(e.actorName)}</td><td>${_auditActionBadge(e.action)}</td><td>${Utils.esc(e.module)}</td><td>${Utils.esc(_auditText(e))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="td-empty-row"><span>No changes recorded yet.</span></div>'}</div></div>`;
 }
 
 /* ── CHECKLIST TAB (Phase D2, 2026-08-07, per Sandra) ─────────────────────────────────────
@@ -26066,13 +26081,43 @@ function _durationToMinutes(str){
 /* ── AUDIT LOG (Supabase `audit_log` table — id/ts are DB-generated; actorName is not a
    column, so it is computed at read-time by joining against Cache.data.profiles) ─────────── */
 const AuditLog={
+  state:'done', rest:Promise.resolve(), _memo:null,   // state: loading | done | partial (some older entries did not load)
   all(){
-    const users=Cache.data.profiles;
-    return Cache.data.audit_log.map(e=>{
-      const u=users.find(p=>p.id===e.actorId);
-      return {...e, actorName:u?`${u.firstName} ${u.lastName}`:(e.actorId?'Unknown user':'System')};
-    });
+    const src=Cache.data.audit_log, users=Cache.data.profiles, m=this._memo;
+    if(m&&m.src===src&&m.n===src.length&&m.users===users&&m.un===users.length) return m.rows.slice();
+    const names=new Map(users.map(u=>[u.id,`${u.firstName} ${u.lastName}`]));
+    const rows=src.map(e=>({...e, actorName:names.get(e.actorId)||(e.actorId?'Unknown user':'System')}));
+    this._memo={src,n:src.length,users,un:users.length,rows};
+    return rows.slice();
   },
+  // v5.137: everything older than the newest entries, page by page, without holding up sign-in.
+  loadRest(count){
+    const src=Cache.data.audit_log; this._memo=null;
+    if(count==null||src.length>=count){ this.state='done'; return this.rest=Promise.resolve(); }
+    this.state='loading';
+    return this.rest=(async()=>{
+      const seen=new Set(src.map(e=>e.id)); let last=src[src.length-1];   // entries can share a time, so the id breaks ties
+      try{
+        for(;;){
+          const {data,error}=await sb.from('audit_log').select('*').or(`ts.lt."${last.ts}",and(ts.eq."${last.ts}",id.lt."${last.id}")`).order('ts',{ascending:false}).order('id',{ascending:false}).limit(1000);
+          if(error) throw error;
+          if(Cache.data.audit_log!==src) return;   // signed out or loaded again meanwhile
+          if(!data.length) break;
+          const page=rowsToCamel('audit_log',data); last=page[page.length-1];
+          page.forEach(e=>{ if(!seen.has(e.id)){ seen.add(e.id); src.push(e); } });
+        }
+        this.state=src.length>=count?'done':'partial';
+      }catch(e){ this.state='partial'; console.warn('Older audit entries did not load:',e.message||e); }
+      this.refresh();
+    })();
+  },
+  refresh(){   // only screens that show the log itself; nothing with a form in it
+    try{
+      if(document.getElementById('rpt-audit-rows')) renderReports();
+      else if(_tdDetailId&&_tdDetailTab==='audit'&&!_tdDetailEditing&&!document.getElementById('td-detail-wrap')?.classList.contains('hidden')) renderTrainingDetail();
+    }catch(e){ console.warn(e); }
+  },
+  note(){ return this.state==='loading'?'<p class="lp-muted" role="status" style="margin:0 0 10px">Loading older entries…</p>':this.state==='partial'?'<p class="lp-muted" role="alert" style="margin:0 0 10px">Some older entries did not load. Refresh the page to try again.</p>':''; },
   async record(action,module,entityId,summary){
     const me=(typeof Auth!=='undefined'&&Auth.user)?Auth.user:null;
     const row={ ts:new Date().toISOString(), actorId:me?me.id:null, action, module, entityId:entityId||null, summary:summary||'' };
@@ -27357,8 +27402,9 @@ function renderAuditLog(body){
   const rows=_auditApplyFilters(AuditLog.all());
   const cntEl=document.getElementById('rpt-count');
   if(cntEl) cntEl.textContent=`${rows.length} log ${rows.length!==1?'entries':'entry'}`;
-  if(!rows.length){ body.innerHTML='<div class="rpt-empty">No audit log entries match your filters.</div>'; return; }
-  const trs=rows.map(e=>{
+  if(!rows.length){ body.innerHTML=`<div id="rpt-audit-rows">${AuditLog.note()}<div class="rpt-empty">No audit log entries match your filters.</div></div>`; return; }
+  const more=rows.length-_auditShown;   // v5.137: the newest 500 first; the count and the CSV always cover them all
+  const trs=rows.slice(0,_auditShown).map(e=>{
     const when=new Date(e.ts).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'});
     return `<tr>
       <td style="white-space:nowrap;font-size:12px;color:var(--text3)">${when}</td>
@@ -27368,12 +27414,15 @@ function renderAuditLog(body){
       <td style="font-size:13px">${Utils.esc(_auditText(e))}</td>
     </tr>`;
   }).join('');
-  body.innerHTML=`<div class="eval-tbl-wrap"><table class="eval-tbl">
+  body.innerHTML=`<div id="rpt-audit-rows">${AuditLog.note()}<div class="eval-tbl-wrap"><table class="eval-tbl">
     <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Module</th><th>Details</th></tr></thead>
     <tbody>${trs}</tbody>
-  </table></div>`;
+  </table></div>${more>0?`<div style="display:flex;align-items:center;gap:12px;padding:12px 4px"><button type="button" class="btn btn-secondary btn-sm" onclick="_auditShown+=500;renderReports()">Show ${Math.min(500,more)} More</button><span class="lp-muted">Showing ${_auditShown} of ${rows.length}</span></div>`:''}</div>`;
 }
-function exportAuditLogCSV(){
+let _auditShown=500;
+async function exportAuditLogCSV(){
+  if(AuditLog.state==='loading'){ toast('Loading older entries first…','info'); await AuditLog.rest; }
+  if(AuditLog.state==='partial') toast('Some older entries did not load, so this file is incomplete. Refresh the page and export again.','warning');
   const rows=_auditApplyFilters(AuditLog.all());
   if(!rows.length){ toast('No audit log entries to export.','info'); return; }
   const headers=['When','Who','Action','Module','Details'];
