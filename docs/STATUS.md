@@ -1,6 +1,6 @@
 # Development Status — LEAP Insights
 
-**Last updated: 2026-12-24.** Handing over to another agent? Read [Handover](HANDOVER.md) first. Update this file whenever something moves between sections.
+**Last updated: 2026-12-28.** Handing over to another agent? Read [Handover](HANDOVER.md) first. Update this file whenever something moves between sections.
 
 Four categories, and the distinction matters:
 
@@ -187,6 +187,24 @@ Making Method drive Level needs one unified method list where each entry carries
 
 ---
 
+## 1g. Release to Live — v5.135 (28 Dec 2026)
+
+`preview/index.html` copied to root `index.html` unchanged, approved by the owner ("can we push everything in live now?"). Live and Preview are the same file, md5 `46c8c3a2…`, commit `9465b67`. Previous Live file: v5.96, commit `b97c8e2`, md5 `78adc6d5…`, also saved in the owner's project folder as `Back Up/index_LIVE_v5.96_pre_v5.135_2026-12-28.html`. Roll back with `git checkout b97c8e2 -- index.html`.
+
+**Live gains** everything logged from v5.97 to v5.135. Rows below marked Preview only for these versions are now live. **Still Preview only:** Compliance and QA Calibration. Setup Mode stays ON.
+
+**Session details lock is now a database rule** (`20261228040000_session_details_lock`, **APPLIED 28 Dec**; owner: "enforce session details lock in the database"). Same rule as the screen (v5.128). The app sends `details_correction: {reason}` with a correction; the database refuses one without a reason and adds who and when. Local tests passed, then a self-cancelling trial on production as a real trainer and supervisor. Work in the SQL Editor is not checked, so resetting TS-2026-102 is not blocked.
+
+**LMS Course Link before publishing:** already required, in the app (`_lpActivationIssues`) and in `lp_publish_issue()`; confirmed on production 28 Dec. It applies when a draft is submitted or published. 12 of the 13 published trainings have no link yet; they are not affected until a new version is published.
+
+**Knowledge Base:** six articles brought up to v5.135 (`20261228041000_kb_v5135_release`, **APPLIED 28 Dec**).
+
+**Not doing for now (owner, 28 Dec):** an Evaluator field for L2 tests and general activities.
+
+**Tested before release** running as Live with saving switched off: every page, all 70 sessions on every step, every training, as an admin and as a trainer; and the correction flow.
+
+---
+
 ## 1f. Release to Live — v5.80 (22 Dec 2026)
 
 `preview/index.html` copied to root `index.html` unchanged, at the owner's explicit instruction ("please apply everything in live as I will demo the new functions to the IDs"). Pre-release Live file (v5.25): **`d1a89c2`** — roll back with `git checkout d1a89c2 -- index.html`, then run the undo file of `20261222190000`.
@@ -274,7 +292,7 @@ Releasing them is a **sequencing decision, not a fix**. The recommended order in
 **Open, not built:**
 
 - **Issue raised.** Deferred by the owner to a second pass. A per-item action with a reason, routed to the owner of the gap (program owner, admin/IT, or the requesting department), showing the item as *Issue raised* rather than Overdue while open, and **not** excusing the deadline. Two kinds were discussed: *blocked* (nothing to act on — clock stops) and *dependency* (chasing is the job — clock runs), with the template deciding which an item may be, not the trainer. This replaces the retired waiver; waivers are not to be reinstated.
-- **Litmos course link** as a required field on the learning program, mandatory at publish, so *Program Materials Accessible* is verifiable and a missing course surfaces at development time. Agreed in principle.
+- ~~LMS course link required at publish~~ — **in place**, confirmed 28 Dec 2026. See 1g.
 - ~~New Employee Orientation template to be retired~~ — **done 11 Dec 2026.** LP-2026-001 now defaults to the Standard ILT Checklist and the NEO template is inactive (kept, not deleted: completed and cancelled NEO sessions hold their own snapshots, and the program FK is `ON DELETE RESTRICT`). The NEO-specific rows — new-hire and manager notices, the HR roster steps, site access — have no counterpart on the standard list and will not appear on future sessions; trainers can add them per session as custom items.
 - **Lead-time reporting** — confirmation lead time (`training_date − confirmed_at`) and roster lead time by department, to replace checklist compliance as the headline measure. Note `confirmed_at` latches at the *first* confirmation and is never re-stamped, so a session confirmed and later moved out looks better than it was; `checklist_schedule_history` holds the date changes if both numbers are wanted.
 
@@ -319,7 +337,7 @@ Compliance, QA Calibration and the Knowledge Base remain preview-only; they are 
 | v5.131 Session steps like Create Training | **Per Sandra, 24 Dec** ("same as how creating a training works"; "can this be shown in the Overview instead?"). The session tabs are now the shared stepper (`leapStepper`): Overview, then Checklist, Delivery, Training Report and Follow-Through, with a green check when done and amber when overdue or left behind. All steps can be opened in any order. The More menu is gone: Trainer Evaluation and Audit History are links in an Evaluation and History card on Overview, and Training Design opens from Training Resources. Those three pages have Back to Overview. **Preview only** | 24 Dec 2026 |
 | v5.130 Report title, status and actions in one card | **Per Sandra, 24 Dec** (from a layout she supplied; she kept the names Send the report and Confirm Email Sent). The title, last saved time, status and actions share one card at the top; the title scrolls away and the action row stays. One line of guidance replaces the three numbered steps. A tag shows Pending, Overdue, Sent on time or Sent late, with the due or SLA date. After sending, only View Report shows and Request Reopen is in the three-dot menu. The tab badge reads Pending or Overdue, then a check. Every main button in the card has an icon (Save Changes and Ready to Email added in v5.130a). Reports with no start and end time keep the dash. **Preview only** | 24 Dec 2026 |
 | v5.129 Report details and one Download button | **Per Sandra, 24 Dec.** In the PDF and image, Session Details shows the dates without a day count, the start and end time instead of the status, and the co-facilitator when there is one. The agenda's Facilitator column is centered. The preview has one Download button with a menu: PDF or Image. Both files are named with the session title, then the session ID. **Preview only** | 24 Dec 2026 |
-| v5.128 Session details lock at Delivery Complete; report bar at the top | **Per Sandra, 24 Dec** (supervisors and admins only, with a required reason). (1) Marking delivery complete locks the date, facilitator, venue and other session details. They stay locked if delivery is reopened (`delivery_finalized_at` marks this), so reopening is for attendance and scores only. A supervisor above the facilitator, or an admin, can choose Correct Session Details, with a required reason; the changes and the reason go to the audit log. Recording link, checklist, report and follow-through are not affected. **Screen rule only so far:** the database still accepts the change, and Live has no lock until release. A database rule needs her approval. Resetting TS-2026-102 must also clear `delivery_finalized_at`, or the real session starts locked. (2) The Training Report action bar moved from the bottom to the top and stays in view ("I still want Send the Report at the top"). **Preview only** | 24 Dec 2026 |
+| v5.128 Session details lock at Delivery Complete; report bar at the top | **Per Sandra, 24 Dec** (supervisors and admins only, with a required reason). (1) Marking delivery complete locks the date, facilitator, venue and other session details. They stay locked if delivery is reopened (`delivery_finalized_at` marks this), so reopening is for attendance and scores only. A supervisor above the facilitator, or an admin, can choose Correct Session Details, with a required reason; the changes and the reason go to the audit log. Recording link, checklist, report and follow-through are not affected. **Database rule added 28 Dec** (see 1g). Resetting TS-2026-102 must also clear `delivery_finalized_at`, or the real session starts locked. (2) The Training Report action bar moved from the bottom to the top and stays in view ("I still want Send the Report at the top"). **Preview only** | 24 Dec 2026 |
 | v5.127 Fewer actions on screen | **Per Sandra, 24 Dec** ("there are lots of actions here"). Edit Session shows on Overview only. After delivery is complete, or when a session is cancelled, it moves into a three-dot menu. On the report, Edit is a quiet button while the email is waiting to be confirmed. Who may edit a completed session has not changed; restricting it is an open question for Sandra. **Preview only** | 24 Dec 2026 |
 | v5.126 Next Steps by phase | **Per Sandra, 24 Dec** ("action required from the user based on the phase"). After delivery, pre-training checklist items and activities that are still open stay in Next Steps (they used to disappear). The report row shows its SLA date and says when it also ticks a checklist item. Coming Up lists the next three items with dates in every phase. **Preview only** | 24 Dec 2026 |
 | v5.125 One action bar on the Training Report | **Per Sandra, 24 Dec** ("buttons are outside, then edit, then moves in"). View Report, Edit or Save Changes, and the next step (Ready to Email, Confirm Email Sent, Request Reopen) always sit in one bar at the bottom in that order, as on Delivery. The three email steps are one line in that bar. Confirm Email Sent opens a small dialog, filled with today's date, that shows the Report SLA result before saving. Edit after Ready to Email opens the report for editing in one click. No SLA rule changed: it counts working days from the session's end date to the first sent date entered, not the time of the click. **Preview only** | 24 Dec 2026 |
