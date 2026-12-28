@@ -4860,6 +4860,7 @@ const _FIELD_MAPS = {
     // free-text "duration" HH:MM column above, which the original Training Sessions module
     // still owns -- kept separate to avoid format collisions), and a training category.
     durationHours:'duration_hours', durationBasis:'duration_basis', deliveryPlan:'delivery_plan', deliveryPartDates:'delivery_part_dates', programInfoSnapshot:'program_info_snapshot', evaluationPlan:'evaluation_plan', l3Followups:'l3_followups', l4Results:'l4_results', category:'category',
+    detailsCorrection:'details_correction', // v5.135 (2026-12-28, per Sandra): {reason} sent with a correction after delivery; the database checks it and adds who and when
     cancelReason:'cancel_reason', cancelNote:'cancel_note', // v5.16 (2026-10-30, per Sandra): why a session was cancelled (Session Delivery Rate)
     // External Facilitator/Provider split (2026-07-31): free-text fields used only when
     // deliveryType==='External' (replaces sharing the Owner field with Self-led).
@@ -5100,6 +5101,7 @@ function patchToSnake(table,patch){
    which part of the form to go and fix; anything unrecognised still shows the raw text, since a
    message nobody wrote is better than a wrong guess. */
 const DB_RULE_MESSAGES={
+  'Session details are locked because delivery is complete':'Session details are locked because delivery is complete. Ask your supervisor to correct them.',
   learning_programs_l2_valid:'Each L2 assessment needs an activity name. When it has a passing score, that score must be from 0 to 100.',
   learning_programs_levels_valid:'An evaluation row is incomplete. Every L3 row needs a method and a timing (days after training, or Baseline), and every L4 row needs a measure. Open Training Design and check the Post-Training rows.',
   learning_programs_assessments_valid:'An L2 assessment row is incomplete. Each one needs a name, Pre or Post ticked, and a passing score from 0 to 100% unless it is set to No Passing Score.',
@@ -19691,7 +19693,7 @@ async function _tdDetailPerformSave(d,deliveryType,checklistRowToDelete,trigger,
       if(!d.batchNo) throw new Error('A batch number could not be assigned. Try saving again.');
     }
     const before={...TrSessionDB.byId(_tdDetailId)}, fix=_tdDetailsLocked(before)&&_tdCorrecting(before)?_tdCorrect:null;
-    await TrSessionDB.update(_tdDetailId,d);
+    await TrSessionDB.update(_tdDetailId,fix?{...d,detailsCorrection:{reason:fix.reason}}:d);   // v5.135: the database asks for the reason too
     if(fix){ await AuditLog.record('session_corrected','Training Session',_tdDetailId,`${before.code||'Session'}: details corrected after delivery. ${_tdCorrectSummary(before,TrSessionDB.byId(_tdDetailId))}. Reason: ${fix.reason}`); _tdCorrect=null; }
     if(checklistRowToDelete){
       await SessionChecklistDB.delete(checklistRowToDelete.id);
