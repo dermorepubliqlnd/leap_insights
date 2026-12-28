@@ -5165,6 +5165,8 @@ const Cache = {
       else if(res.error){ if(!firstErr) firstErr=res.error; this.data[tables[i]]=[]; }
       else this.data[tables[i]]=rowsToCamel(tables[i],res.data);
     });
+    // v5.136: participants stay in the order they were entered; the database returns them in any order.
+    this.data.session_participants.sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
     this.loaded=true;
     if(firstErr) throw firstErr;
   }
@@ -18414,7 +18416,7 @@ function _tdFuOpen(el,id,d){
   if(!pop){ pop=document.createElement('div'); pop.id='td-fu-pop'; pop.className='td-fu-pop'; pop.setAttribute('popover','auto'); pop.setAttribute('role','dialog'); pop.setAttribute('aria-labelledby','td-fu-pop-t'); document.body.appendChild(pop); }
   pop.innerHTML=`<div class="td-fu-ph">${one?_tdFuBadges(l):''}<h3 id="td-fu-pop-t">${e(one?l[0].title:`${l.length} activities due`)}</h3>${one?chip(l[0]):''}<button type="button" class="lt-ibtn" aria-label="Close" onclick="document.getElementById('td-fu-pop').hidePopover()">${_tdIconSvg('x','currentColor',14)}</button></div>
     <dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${e(v)}</dd>`).join('')}</dl>
-    ${one?'':`<ul>${l.map(o=>`<li><button type="button" onclick="${go(o)}">${_lpDesignLevelBadge(o.level)}<span><strong>${e(o.title)}</strong><small>${e([o.who,prog(o)].filter(Boolean).join(' · '))}</small></span>${chip(o)}</button></li>`).join('')}</ul>`}
+    ${one?'':`<ul>${l.map(o=>`<li><button type="button" onclick="${go(o)}">${_lpDesignLevelBadge(o.level)||'<span class="td-act is-na">Activity</span>'}<span><strong>${e(o.title)}</strong><small>${e([o.who,prog(o)].filter(Boolean).join(' · '))}</small></span>${chip(o)}</button></li>`).join('')}</ul>`}
     <button type="button" class="btn btn-primary btn-sm" onclick="${go(l.find(o=>o.state!=='done'&&o.state!=='na')||l[0])}">Open Follow-Through</button>`;
   if(pop.matches(':popover-open')) pop.hidePopover();
   pop.showPopover();
